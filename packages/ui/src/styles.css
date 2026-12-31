@@ -70,7 +70,7 @@ body { margin: 0; background: var(--bg-table); }
 /* Edges of things to type in or press need to stand out more than lines between things. */
 .bg-app { --bg-field-line: color-mix(in srgb, var(--bg-sunken), var(--bg-ink) 45%); }
 
-* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--bg-surface), var(--bg-ink) 45%) transparent; }
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--bg-surface), var(--bg-accent) 60%) transparent; }
 
 .bg-app input:not([type]), .bg-app input[type="search"], .bg-app select, .bg-app textarea {
   min-height: 2.75rem; padding: 0.5rem 0.75rem; font-weight: 400; min-width: 0;
@@ -85,6 +85,33 @@ body { margin: 0; background: var(--bg-table); }
 }
 .bg-app input[type="checkbox"] { flex: none; width: 1.5rem; height: 1.5rem; margin: 0; accent-color: var(--bg-accent); }
 .bg-app select:disabled { cursor: not-allowed; }
+.bg-app option { background: var(--bg-surface); color: var(--bg-ink); }
+/* The list of choices. Browsers without this show their own. */
+@supports (appearance: base-select) {
+  .bg-app select, .bg-app select::picker(select) { appearance: base-select; }
+  /* It would otherwise change width with every choice. */
+  .bg-app select { align-items: center; min-width: 9.5rem; }
+  .bg-app select::picker-icon { display: none; }
+  .bg-app select::picker(select) {
+    /* Below the box and level with its right edge, or wherever else there is room. */
+    position-area: block-end span-inline-start; position-try-order: normal;
+    position-try-fallbacks: block-start span-inline-start, block-end span-inline-end, block-start span-inline-end;
+    margin-block: 0.35rem; padding: 0.35rem; max-height: min(22rem, 60dvh); overflow: hidden auto;
+    color: var(--bg-ink); background: var(--bg-surface); border: 1px solid var(--bg-field-line); border-radius: var(--bg-radius);
+    box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.35);
+    scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--bg-surface), var(--bg-accent) 60%) transparent;
+  }
+  .bg-app option {
+    display: flex; align-items: center; min-height: 2.5rem; padding: 0.3rem 0.7rem; cursor: pointer;
+    font-weight: 400; background: transparent; border-radius: calc(var(--bg-radius) - 0.25rem);
+  }
+  .bg-app option:hover, .bg-app option:focus-visible { background: color-mix(in srgb, transparent, var(--bg-ink) 12%); outline: none; }
+  .bg-app option:focus-visible { box-shadow: inset 0 0 0 2px var(--bg-accent); }
+  .bg-app option:checked { font-weight: 700; background: var(--bg-accent); color: var(--bg-on-accent); }
+  .bg-app option:checked:focus-visible { box-shadow: inset 0 0 0 2px var(--bg-accent), inset 0 0 0 4px var(--bg-on-accent); }
+  /* On the right, so that every choice lines up. */
+  .bg-app option::checkmark { order: 1; margin-left: auto; padding-left: 0.75rem; }
+}
 .bg-app option { background: var(--bg-surface); color: var(--bg-ink); }
 
 /* Buttons lie flat, rise when pointed at, and sink when pressed. */
@@ -149,7 +176,7 @@ body { margin: 0; background: var(--bg-table); }
 .bg-field { display: grid; gap: 0.25rem; font-weight: 700; }
 .bg-field input, .bg-field select, .bg-field textarea { width: 100%; }
 
-.bg-select { display: grid; grid-template-columns: 1fr minmax(8rem, auto); gap: 0 0.75rem; align-items: center; font-weight: 700; }
+.bg-select { display: grid; grid-template-columns: 1fr minmax(9.5rem, auto); gap: 0 0.75rem; align-items: center; font-weight: 700; }
 .bg-select small { grid-column: 1 / -1; font-weight: 400; color: var(--bg-muted); }
 
 .bg-segments { display: inline-flex; border: 1px solid var(--bg-field-line); border-radius: var(--bg-radius); background: var(--bg-sunken); }
