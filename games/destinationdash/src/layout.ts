@@ -58,8 +58,24 @@ const tall: Layout = {
 
 export const makeLayout = (isWide: boolean) => (isWide ? wide : tall);
 
-/** Spreads cards over a width, overlapping only as much as needed. Gives the distance from the middle. */
-export function spread(count: number, index: number, card: number, width: number): number {
-  const step = Math.min(card * 1.06, (width - card) / Math.max(1, count - 1));
-  return (index - (count - 1) / 2) * step;
+/**
+ * Lays cards of these widths in a row, overlapping only as much as needed to fit. Every card keeps its left edge in
+ * view. Gives their middles, measured from the middle of the row, and how much of each stays in view.
+ */
+export function row(widths: readonly number[], space: number): { middles: number[]; showing: number } {
+  const GAP = 0.06;
+  let lefts: number[] = [];
+  let end = 0;
+  for (const width of widths) {
+    lefts.push(end);
+    end += width + GAP;
+  }
+  end -= GAP;
+  let showing = Infinity;
+  if (end > space) {
+    showing = Math.min(...widths.map((width, i) => (i === 0 ? Infinity : (space - width) / i)));
+    lefts = widths.map((_, i) => i * showing);
+    end = Math.max(...widths.map((width, i) => i * showing + width));
+  }
+  return { middles: widths.map((width, i) => lefts[i]! + width / 2 - end / 2), showing };
 }

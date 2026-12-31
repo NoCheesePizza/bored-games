@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Euler, Quaternion, Vector3, type PerspectiveCamera } from "three";
 import type { Face } from "./face.js";
 import { handIndex, handLayout, keepOrder, moveTo } from "./layout.js";
-import { CARD_HEIGHT, CARD_THICKNESS, CardBody, Slab, useCardWidth } from "./parts.js";
+import { CARD_HEIGHT, CARD_THICKNESS, CardBody, Label, Slab, useCardWidth } from "./parts.js";
 import { FACE_DOWN, type Pose, type Vec3 } from "./pose.js";
 import { useTable, useTableState, type Item, type Pointer, type Verdict } from "./store.js";
 import { Thing, type ThingProps } from "./Thing.js";
@@ -12,13 +12,27 @@ export interface CardThingProps extends Omit<ThingProps, "children"> {
   face?: Face;
   back?: Face;
   shadow?: boolean;
+  /** A few letters on a tag at the left edge, for when other cards cover the rest. */
+  tag?: { text: string; width: number };
 }
 
 /** One card on the table. */
-export function CardThing({ face, back, shadow, kind = "card", ...thing }: CardThingProps) {
+export function CardThing({ face, back, shadow, tag, kind = "card", ...thing }: CardThingProps) {
+  const cardWidth = useCardWidth();
   return (
     <Thing kind={kind} sound="card" {...thing}>
       <CardBody face={face} back={back} shadow={shadow} />
+      {tag && (
+        <Label
+          text={tag.text}
+          width={tag.width}
+          height={0.36}
+          color="#fff"
+          background="#3a3f42"
+          font="ui-rounded, 'Segoe UI', system-ui, sans-serif"
+          position={[(tag.width - cardWidth) / 2 + 0.02, CARD_THICKNESS + 0.01, 0]}
+        />
+      )}
     </Thing>
   );
 }
@@ -27,6 +41,8 @@ export interface HandCard {
   id: string;
   face: Face;
   data?: unknown;
+  /** Shown at the edge of the card while others cover it, for cards with their value in the middle. */
+  tag?: string;
   /** Where a new card comes from: a place, or the id of something on the table such as the deck. */
   from?: Vec3 | string;
 }
@@ -55,6 +71,9 @@ export function Hand({ cards, back, kind = "card", accepts, onDrop }: HandProps)
   const [order, setOrder] = useState<string[]>([]);
   const ids = keepOrder(order, cards.map((c) => c.id));
   const layout = handLayout(size.width, size.height, ids.length, cardWidth / CARD_HEIGHT);
+
+  /** How much of a card the next one leaves in view. */
+  const showing = (layout.spacing / layout.cardHeight) * CARD_HEIGHT;
 
   /** Screen pixels to a pose in front of the camera. */
   const inFront = useMemo(() => {
@@ -112,6 +131,9 @@ export function Hand({ cards, back, kind = "card", accepts, onDrop }: HandProps)
         data={card.data}
         face={card.face}
         {...(back && { back })}
+        {...(card.tag && showing < cardWidth * 0.65 && i < ids.length - 1 && {
+          tag: { text: card.tag, width: Math.min(0.36, showing * 0.9) },
+        })}
         {...(card.from !== undefined && { from: card.from })}
         // The hand floats in front of the camera, so its shadow would fall somewhere odd.
         shadow={active?.id === id && dragging}

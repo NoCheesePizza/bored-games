@@ -9,7 +9,7 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { canister, describe, DESTINATIONS, isFortune, type DestinationId } from "./cards.js";
-import { CARD_WIDTH, makeLayout, spread, type Layout } from "./layout.js";
+import { CARD_WIDTH, makeLayout, row, type Layout } from "./layout.js";
 import { BACKS, faceOf, pictureOf } from "./pictures.js";
 import {
   flightProblem, fuelNeeded, MOST_BY_CHOICE, SEATS,
@@ -33,6 +33,7 @@ const TOKEN = "#3a3f42";
 const GOOD = "#c9f2b0";
 /** Long enough to see what was rolled. */
 const SHOW_ROLL_MS = 1700;
+const TANK_SCALE = 0.94;
 
 export default function Board(props: Props) {
   const { view } = props;
@@ -256,7 +257,7 @@ function Controls({ view, canAct, act, result, lookAt, onChoose }: Props & { loo
       const ready = flights(view);
       const left = view.actionsLeft === null ? "Unlimited actions" : `${view.actionsLeft} ${view.actionsLeft === 1 ? "action" : "actions"} left`;
       return (
-        <Tray title={left} text={ready.length > 0 ? "You can fly!" : "Add fuel or play a fortune. Tap any card to read it."}>
+        <Tray title={left} text={ready.length > 0 ? "You can fly!" : view.hand.length > 0 ? "Add fuel or play a fortune. Tap any card to read it." : "You have no cards left to play."}>
           {ready.map((id) => (
             <Button key={id} kind="primary" icon={faPlaneDeparture} onClick={() => void act({ type: "fly", destination: id })}>
               {ready.length === 1 ? `Fly to ${DESTINATIONS[id].name}` : DESTINATIONS[id].name}
@@ -355,6 +356,8 @@ function Everything({ view, me, canAct, act, lookAt }: Props & { lookAt: LookAt 
     }
   };
 
+  const tankWidths = view.tank.map((t) => (t.doubled ? CARD_HEIGHT : CARD_WIDTH) * TANK_SCALE);
+  const tankRow = row(tankWidths, tank.width - 0.1);
   const dice = "dice" in phase ? phase.dice : [];
   // Dice stay as they fell until the next roll.
   const lastRoll = useRef<number[]>([]);
@@ -434,22 +437,37 @@ function Everything({ view, me, canAct, act, lookAt }: Props & { lookAt: LookAt 
         />
       ))}
 
-      {view.tank.map(({ card, doubled }, i) => {
+      {view.tank.map(({ card, value, doubled }, i) => {
         const [x, y, z] = tank.at;
-        const width = doubled ? CARD_HEIGHT : CARD_WIDTH;
+        const at = x + tankRow.middles[i]!;
+        const height = y + i * CARD_THICKNESS * 1.2 + 0.02;
+        const tag = Math.min(0.36, tankRow.showing * 0.92);
+        const covered = i < view.tank.length - 1 && tankRow.showing < tankWidths[i]!;
         return (
-          <CardThing
-            key={card}
-            id={card}
-            face={faceOf(card)}
-            back={BACKS.boneyard}
-            position={[x + spread(view.tank.length, i, view.tank.some((t) => t.doubled) ? CARD_HEIGHT : width, tank.width - 0.15), y + i * CARD_THICKNESS * 1.2 + 0.02, z]}
-            rotation={[0, doubled ? Math.PI / 2 : 0, 0]}
-            scale={tank.scale * 0.94}
-            kind="look"
-            grab
-            onTap={() => (can("drain") ? void act({ type: "drain", card }) : lookAt("Fuel Tank", view.tank.map((t) => t.card)))}
-          />
+          <group key={card}>
+            <CardThing
+              id={card}
+              face={faceOf(card)}
+              back={BACKS.boneyard}
+              position={[at, height, z]}
+              rotation={[0, doubled ? Math.PI / 2 : 0, 0]}
+              scale={TANK_SCALE}
+              kind="look"
+              grab
+              onTap={() => (can("drain") ? void act({ type: "drain", card }) : lookAt("Fuel Tank", view.tank.map((t) => t.card)))}
+            />
+            {/* What it is worth, where the next card does not cover it. */}
+            {(covered || doubled) && (
+              <Words
+                text={`${value}`}
+                width={tag}
+                height={0.36}
+                color={CREAM}
+                background={TOKEN}
+                position={[at - tankWidths[i]! / 2 + tag / 2 + 0.02, height + CARD_THICKNESS + 0.01, z]}
+              />
+            )}
+          </group>
         );
       })}
 
@@ -463,7 +481,7 @@ function Everything({ view, me, canAct, act, lookAt }: Props & { lookAt: LookAt 
             face={faceOf(id)}
             back={BACKS.boneyard}
             from="boneyard"
-            position={[x + spread(all.length, i, CARD_WIDTH * play.scale, play.width - 0.1), y + i * CARD_THICKNESS * 1.2 + 0.02, z]}
+            position={[x + row(all.map(() => CARD_WIDTH * play.scale), play.width - 0.1).middles[i]!, y + i * CARD_THICKNESS * 1.2 + 0.02, z]}
             scale={play.scale}
             {...looking([id], describe(id).name, lookAt)}
           />
@@ -517,7 +535,7 @@ function Everything({ view, me, canAct, act, lookAt }: Props & { lookAt: LookAt 
         onDrop={(item) => act({ type: "discard", card: item.data })}
       />
 
-      {me && <Hand back={BACKS.boneyard} cards={view.hand.map((id) => ({ id, face: faceOf(id), data: id, from: "boneyard" }))} />}
+      {me && <Hand back={BACKS.boneyard} cards={view.hand.map((id) => ({ id, face: faceOf(id), data: id, from: "boneyard", ...(canister(id) && { tag: `${canister(id)}` }) }))} />}
     </>
   );
 }

@@ -225,18 +225,21 @@ function faceCrisis(state: State, ctx: Ctx): void {
         state.map.push(id);
         ++state.mapFaceUp;
         state.news.push(`${DESTINATIONS[id].name} is back on the Map.`);
-      }
+      } else state.news.push("You have not cleared a destination yet, so nothing happened.");
       return endCrisis(state);
     }
     case "switcheroo":
       if (state.scrapyard.length > 0) {
         [state.boneyard, state.scrapyard] = [state.scrapyard, state.boneyard.toReversed()];
         shuffleBoneyard(state, ctx);
-      }
+      } else state.news.push("The Scrapyard was empty, so nothing happened.");
       return endCrisis(state);
     case "out-of-bounds": {
       const open = state.itinerary.filter((slot): slot is Slot => !!slot && !slot.closed);
-      if (open.length < 2) return endCrisis(state);
+      if (open.length < 2) {
+        state.news.push("Only 1 destination is open, so nothing happened.");
+        return endCrisis(state);
+      }
       open.sort((a, b) => DESTINATIONS[b.id].fuel - DESTINATIONS[a.id].fuel)[0]!.closed = true;
       return endCrisis(state, true);
     }

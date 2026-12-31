@@ -242,6 +242,59 @@ it("applies the DLC crises and fortunes", () => {
   expect(avarice.state.scrapyard.at(-1)).toBe("avarice");
 });
 
+it("handles cards that have little or nothing to work on", () => {
+  const anomaly = facing(["temporal-anomaly"], { map: ["lonely-hills"] });
+  anomaly.act({ type: "face" });
+  expect(anomaly.view()).toMatchObject({ map: { count: 1, top: null }, phase: { name: "action" }, scrapyard: ["temporal-anomaly"] });
+  expect(anomaly.state.news.join()).toContain("nothing happened");
+
+  const bounds = facing(["out-of-bounds"], { itinerary: [...open("sunset-island"), null, null] });
+  bounds.act({ type: "face" });
+  expect(bounds.state).toMatchObject({ itinerary: [{ closed: false }, null, null], effects: [], scrapyard: ["out-of-bounds"] });
+
+  const garbage = table({ hand: ["garbage-collector", "fuel-1"], scrapyard: ["sabotaged"] });
+  garbage.act({ type: "play", card: "garbage-collector" });
+  expect(garbage.state).toMatchObject({ hand: ["fuel-1"], actions: 1, phase: { name: "action" } });
+
+  const karen = facing(["attack-on-karen"]);
+  karen.act({ type: "face" });
+  expect(karen.state).toMatchObject({ passengers: 0, planes: 3 });
+});
+
+it("adds a normal card picked with Crystal Ball to the hand", () => {
+  const { state, act } = table({ hand: ["crystal-ball"], boneyard: ["fuel-8", "sabotaged", "fuel-1"], faceUp: 2 });
+  act({ type: "play", card: "crystal-ball" });
+  act({ type: "choose", card: "fuel-8" });
+  expect(state).toMatchObject({ hand: ["fuel-8"], scrapyard: ["crystal-ball"], faceUp: 0 });
+  expect(state.boneyard.toSorted()).toEqual(["fuel-1", "sabotaged"]);
+});
+
+it("counts fortunes, Crisis Averted and fuel for Forced Contract, but not flying", () => {
+  const { state, act } = facing(["bad-weather", "forced-contract"], {
+    hand: ["crisis-averted", "overdrive", "fuel-3"], boneyard: Array(9).fill("fuel-1"), passengers: 6, itinerary: open("sunset-island"), map: [],
+    scrapyard: ["sabotaged", "switcheroo", "misguided-bird", "fuel-leak"],
+  }, true);
+  act({ type: "avert" });
+  act({ type: "face" });
+  act({ type: "play", card: "overdrive" });
+  act({ type: "fuel", card: "fuel-3" });
+  act({ type: "fly", destination: "sunset-island" });
+  act({ type: "finish" });
+  act({ type: "roll" });
+  act({ type: "keep" });
+  // Three cards were played, so the bottom three crises go back.
+  expect(state.scrapyard.filter(isCrisis)).toEqual(["fuel-leak", "bad-weather", "forced-contract"]);
+});
+
+it("opens a new destination when the closed one is rerouted", () => {
+  const { state, act } = facing(["out-of-bounds"], { hand: ["reroute"], itinerary: open("sunset-island", "mount-ignis"), map: ["lonely-hills"] });
+  act({ type: "face" });
+  act({ type: "play", card: "reroute" });
+  act({ type: "choose", card: "mount-ignis" });
+  expect(state).toMatchObject({ itinerary: open("sunset-island", "lonely-hills"), map: ["mount-ignis"], effects: [] });
+  expect(state.scrapyard).toContain("out-of-bounds");
+});
+
 it("applies the models", () => {
   const rusty = table({ hangar: ["rusty-skybucket"], itinerary: open("sunset-island"), tank: tank(4), passengers: 6 }, true);
   expect(flightProblem(rusty.view(), "sunset-island")).toBe("Needs 1 more fuel");

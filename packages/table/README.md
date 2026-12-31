@@ -9,7 +9,7 @@ is in [AGENTS.md](../../AGENTS.md). `games/lostcities` is a complete example.
 | Name | Use it for |
 |---|---|
 | `Table` | The table, light and camera. `home` is the area that must fit on screen, and `places` adds buttons that look at other areas. `overlay` is flat UI on top. |
-| `Hand` | The player's cards along the bottom of the screen. Players can sort them, and drag them to a drop zone. |
+| `Hand` | The player's cards along the bottom of the screen. Players can sort them, and drag them to a drop zone. Give cards a `tag` if their value is hard to see once they overlap. |
 | `Pile` | A deck or discard pile that gets thinner. The top card can be dragged off or tapped. |
 | `CardThing` | One card on the table. |
 | `DropZone` | A place that accepts things. `accepts` returns true, false, or the reason why not, which the player sees. Give it a `label` such as "Discard". |
