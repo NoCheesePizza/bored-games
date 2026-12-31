@@ -8,8 +8,8 @@ is in [AGENTS.md](../../AGENTS.md). `games/lostcities` is a complete example.
 
 | Name | Use it for |
 |---|---|
-| `Table` | The table, light and camera. `home` is the area that must fit on screen, and `places` adds buttons that look at other areas. The table ends just past them, and players cannot zoom out further. If something lies outside, say how much table there is with `field`. `overlay` is flat UI on top. |
-| `Hand` | The player's cards along the bottom of the screen. Players can sort them, and drag them to a drop zone. The one under the mouse grows until it can be read. Open a `CardDialog` from `onTap`, with buttons to use the card. Give cards a `tag` if their value is hard to see once they overlap. |
+| `Table` | The table, light and camera. `home` is the area that must fit on screen, and `places` adds buttons that look at other areas. The table ends just past them, and players cannot zoom out further. If something lies outside, say how much table there is with `field`. `closeUp` floats one card in front of the player, who can turn it in the light, with your buttons to use it under it. `overlay` is flat UI on top. |
+| `Hand` | The player's cards along the bottom of the screen. Players can sort them, and drag them to a drop zone. The one under the mouse grows until it can be read. In `onTap`, show the card with the table's `closeUp`. Give cards a `tag` if their value is hard to see once they overlap. |
 | `Pile` | A deck or discard pile that gets thinner. The top card can be dragged off or tapped, or only played with if it is a `toy`. |
 | `CardThing` | One card on the table. Under the mouse it grows until it can be read, or only hops with `hover="hop"`, for cards that are just a number. |
 | `DropZone` | A place that accepts things. `accepts` returns true, false, or the reason why not, which the player sees. Give it a `label` such as "Discard". |
@@ -28,6 +28,7 @@ is in [AGENTS.md](../../AGENTS.md). `games/lostcities` is a complete example.
 | `Label` | Words lying on the table. |
 | `usePicked` | The card or piece the player has tapped, to describe it and offer buttons in the `tray`. |
 | `useWide` | Whether the space is wider than tall, to choose a layout. |
+| `FloatingCard`, `CloseUpScreen` | The two halves of `closeUp`. `Table` uses them itself, so set that instead. |
 
 `cluster` spreads out several pieces that share one spot.
 

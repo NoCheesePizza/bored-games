@@ -1,9 +1,9 @@
 import {
   CardThing, cluster, Disc, DropZone, Hand, Label, Pawn, Piece, Pile, Slab, Table, Thing, useWide,
-  CARD_HEIGHT, CARD_THICKNESS, CARD_WIDTH, faceImage, plainBack, Spotlight, type LitArea, type Item, type Vec3,
+  CARD_HEIGHT, CARD_THICKNESS, CARD_WIDTH, plainBack, Spotlight, type CloseUpProps, type LitArea, type Item, type Vec3,
 } from "@bored/table";
 import { faBan, faHatCowboy, faPersonHiking, faPlay, faTrash } from "@fortawesome/free-solid-svg-icons";
-import { Button, CardDialog, Prompt, useColor, useSoundWhen, type BoardProps, type PlayerInfo } from "@bored/ui";
+import { Button, Prompt, useColor, useSoundWhen, type BoardProps, type PlayerInfo } from "@bored/ui";
 import { useState } from "react";
 import { makeLayout, type Layout } from "./layout.js";
 import { BRASS, cardFace, coinFace, crestFace, INK, PAINT, PARCHMENT, slotFace, stoneFace, tileFace } from "./look.js";
@@ -29,48 +29,45 @@ export default function Board(props: Props) {
   useSoundWhen("chime", view.crossings.length);
   useSoundWhen("chime", canAct && (view.phase.name === "arrow" || view.phase.name === "city"));
   return (
-    <>
     <Table
       home={(wide) => makeLayout(wide).home}
       places={(wide) =>
         others.map((p, i) => ({ label: p.name, area: makeLayout(wide).area(i, others.length) }))
       }
       overlay={canAct && <Instructions {...props} />}
+      closeUp={looking && closeUpOf({ ...props, card: looking, onClose: () => setLooking(null) })}
     >
       <Everything {...props} others={others} look={setLooking} />
     </Table>
-    {looking && <Closeup {...props} card={looking} onClose={() => setLooking(null)} />}
-    </>
   );
 }
 
 /** A card from the hand up close, with buttons to use it. */
-function Closeup({ view, me, canAct, act, card, onClose }: Props & { card: Card; onClose: () => void }) {
+function closeUpOf({ view, me, canAct, act, card, onClose }: Props & { card: Card; onClose: () => void }): CloseUpProps {
   const mine = canAct && view.phase.name === "play" && !!me && view.hand.some((c) => c.id === card.id);
-  const problem = mine ? refusal(view.seats[me]!.columns[card.color], card, view.descending) : null;
+  const playable = mine && !refusal(view.seats[me]!.columns[card.color], card, view.descending);
   const use = (type: "play" | "discard") => () => {
     onClose();
     void act({ type, card: card.id });
   };
-  return (
-    <CardDialog
-      title={`${card.color[0]!.toUpperCase()}${card.color.slice(1)} ${card.value}`}
-      src={faceImage(cardFace(card), CARD_WIDTH / CARD_HEIGHT)}
-      {...(problem && { text: `You cannot play this now. ${problem}.` })}
-      onClose={onClose}
-    >
-      {mine && (
-        <>
-          <Button kind="primary" icon={faPlay} disabled={!!problem} onClick={use("play")}>
+  return {
+    id: card.id,
+    face: cardFace(card),
+    label: `${card.color} ${card.value}`,
+    onClose,
+    children: mine && (
+      <>
+        {playable && (
+          <Button kind="primary" icon={faPlay} onClick={use("play")}>
             Play
           </Button>
-          <Button icon={faTrash} onClick={use("discard")}>
-            Discard
-          </Button>
-        </>
-      )}
-    </CardDialog>
-  );
+        )}
+        <Button icon={faTrash} onClick={use("discard")}>
+          Discard
+        </Button>
+      </>
+    ),
+  };
 }
 
 /** What to do now, for every step after playing a card. */

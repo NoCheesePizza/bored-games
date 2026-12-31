@@ -6,6 +6,7 @@ import { CuboidCollider, Physics, RigidBody } from "@react-three/rapier";
 import { createContext, useContext, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
 import { Box3, Vector3, type PerspectiveCamera } from "three";
 import { CARD_WIDTH, CardWidthContext, Slab } from "./parts.js";
+import { CloseUpScreen, FloatingCard, type CloseUpProps } from "./CloseUp.js";
 import { around, fitArea, type Area } from "./layout.js";
 import { TableContext, TableStore, useTable, useTableState } from "./store.js";
 
@@ -28,6 +29,8 @@ export interface TableProps {
   overlay?: ReactNode;
   /** HTML in a strip under the table, where it never covers anything. See `Tray`. */
   tray?: ReactNode;
+  /** A card for the player to look at closely. They can turn it around, and tapping puts it back. */
+  closeUp?: CloseUpProps | null;
   /** For cards of an unusual shape. They are always 1.76 tall. */
   cardWidth?: number;
 }
@@ -48,7 +51,7 @@ const styles = {
  * A table seen from above. Drag it to look around, pinch or scroll to zoom, and use two fingers or
  * the right mouse button to turn it.
  */
-export function Table({ home, places, field, tilt = 0.32, color = "#16302a", children, overlay, tray, cardWidth = CARD_WIDTH }: TableProps) {
+export function Table({ home, places, field, tilt = 0.32, color = "#16302a", children, overlay, tray, closeUp, cardWidth = CARD_WIDTH }: TableProps) {
   const store = useMemo(() => new TableStore(), []);
   const { simpleGraphics } = usePrefs();
   return (
@@ -66,7 +69,10 @@ export function Table({ home, places, field, tilt = 0.32, color = "#16302a", chi
           onPointerMissed={() => store.letGo()}
         >
           <Scene home={home} field={field ?? ((wide) => around([home(wide), ...(places?.(wide).map((p) => p.area) ?? [])], EDGE))} tilt={tilt} color={color}>
-            <CardWidthContext value={cardWidth}>{children}</CardWidthContext>
+            <CardWidthContext value={cardWidth}>
+              {children}
+              {closeUp && <FloatingCard key={closeUp.id} id={closeUp.id} face={closeUp.face} back={closeUp.back} />}
+            </CardWidthContext>
           </Scene>
         </Canvas>
         <Controls store={store} places={places} />
@@ -75,6 +81,7 @@ export function Table({ home, places, field, tilt = 0.32, color = "#16302a", chi
             <div style={{ pointerEvents: "auto" }}>{overlay}</div>
           </div>
         )}
+        {closeUp && <CloseUpScreen key={closeUp.id} label={closeUp.label} onClose={closeUp.onClose}>{closeUp.children}</CloseUpScreen>}
         </div>
         {tray}
       </div>

@@ -4,6 +4,7 @@ import { createContext, useContext, useSyncExternalStore } from "react";
 import { Plane, Raycaster, Vector2, Vector3, type Camera } from "three";
 import type { Area } from "./layout.js";
 import { copyPose, type Pose, type Vec3 } from "./pose.js";
+import { facingPlayer, type Turning } from "./turning.js";
 
 /** Something being held, or picked by tapping it. */
 export interface Item {
@@ -51,6 +52,8 @@ export interface TableState {
   reason: string | null;
   /** The card under the mouse. Always null on touch screens. */
   hovered: string | null;
+  /** The card floating in front of the player. */
+  closeUp: string | null;
 }
 
 /** How long a thing that disappeared is remembered, so it can reappear elsewhere and fly there. */
@@ -75,11 +78,13 @@ export class TableStore {
   readonly hoverable = new Map<string, (pointer: Pointer) => number | null>();
   /** Where the mouse is, if there is one. */
   mouse: Pointer | null = null;
+  /** How the card floating in front of the player is turned. */
+  turning: Turning = facingPlayer();
   #waiting: { id: string; timer: ReturnType<typeof setTimeout> } | null = null;
   readonly #poses = new Map<string, Pose & { at: number }>();
   readonly #listeners = new Set<() => void>();
   readonly #raycaster = new Raycaster();
-  #state: TableState = { active: null, dragging: false, over: null, reason: null, hovered: null };
+  #state: TableState = { active: null, dragging: false, over: null, reason: null, hovered: null, closeUp: null };
 
   subscribe = (listener: () => void) => {
     this.#listeners.add(listener);

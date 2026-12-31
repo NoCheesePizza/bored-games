@@ -3,6 +3,7 @@ export { cluster, type Area } from "./layout.js";
 export { faceImage, picture, printIcon, printParagraph, printText, useFace, type Draw, type Face } from "./face.js";
 export { CARD_HEIGHT, CARD_THICKNESS, CARD_WIDTH, CardBody, Disc, Label, Pawn, plainBack, Block, Slab, useCardWidth } from "./parts.js";
 export { CardThing, Hand, Pile, type HandCard, type HandProps, type PileProps } from "./Cards.js";
+export type { CloseUpProps } from "./CloseUp.js";
 export { Cutout, type CutoutProps } from "./Cutout.js";
 export { Die, type DieProps } from "./Die.js";
 export { DropZone, type DropZoneProps } from "./DropZone.js";

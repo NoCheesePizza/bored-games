@@ -1,8 +1,8 @@
 import {
   CARD_HEIGHT, CARD_THICKNESS, CardThing, Cutout, Die, DropZone, FACE_DOWN, Hand, Label, Pawn, Piece, Pile, Slab,
-  Spotlight, Table, useWide, type Face, type Item, type LitArea, type Vec3,
+  Spotlight, Table, useWide, type CloseUpProps, type Face, type Item, type LitArea, type Vec3,
 } from "@bored/table";
-import { Button, CardDialog, Dialog, PictureGrid, Tray, useSoundWhen, type BoardProps } from "@bored/ui";
+import { Button, Dialog, PictureGrid, Tray, useSoundWhen, type BoardProps } from "@bored/ui";
 import {
   faArrowRight, faArrowRotateRight, faBan, faBolt, faCheck, faDice, faEye, faFlagCheckered, faGasPump,
   faPlane, faPlaneDeparture, faPlay, faTrash,
@@ -61,13 +61,9 @@ export default function Board(props: Props) {
     <div style={{ position: "relative", width: "100%", height: "100%" }}>
       <Table
         home={(wide) => makeLayout(wide).home}
-        // The passengers who have not boarded wait on the right.
-        field={(wide) => {
-          const { left, right, far, near } = makeLayout(wide).home;
-          return { left: left - 0.7, right: right + 3.2, far: far - 0.7, near: near + 0.7 };
-        }}
         color={FELT}
         cardWidth={CARD_WIDTH}
+        closeUp={look?.ids.length === 1 ? closeUpOf({ ...props, id: look.ids[0]!, onClose: () => setLook(null) }) : null}
         tray={<Controls {...props} onChoose={() => setChoosing(true)} />}
       >
         <Everything {...props} lookAt={lookAt} />
@@ -82,7 +78,6 @@ export default function Board(props: Props) {
         </div>
       )}
       {canAct && choosing && view.choices.length > 0 && <Choice {...props} onClose={() => setChoosing(false)} />}
-      {look?.ids.length === 1 && <Closeup {...props} id={look.ids[0]!} onClose={() => setLook(null)} />}
       {look && look.ids.length > 1 && (
         <Dialog title={look.title} onClose={() => setLook(null)}>
           <PictureGrid pictures={look.ids.map(pictureInfo)} />
@@ -107,21 +102,20 @@ const pictureInfo = (id: string) => {
 const isFuel = (view: View, id: string) => !!canister(id) || (view.hangar[0] === "neon-stargazer" && isFortune(id));
 
 /** A card up close, with buttons to use it. */
-function Closeup({ id, view, canAct, act, onClose }: Props & { id: string; onClose: () => void }) {
+function closeUpOf({ id, view, canAct, act, onClose }: Props & { id: string; onClose: () => void }): CloseUpProps {
   const { name, text } = describe(id);
   const { phase } = view;
   const can = (...names: View["phase"]["name"][]) => canAct && names.includes(phase.name);
   const slot = can("action") && view.itinerary.find((s) => s?.id === id);
-  const problem = slot && flightProblem(view, id as DestinationId);
   const mine = view.hand.includes(id);
   const use = (action: Action) => () => {
     onClose();
     void act(action);
   };
-  return (
-    <CardDialog title={name} src={pictureOf(id)} text={problem ? `${text} ${problem}.` : text} onClose={onClose}>
-      {slot && (
-        <Button kind="primary" icon={faPlaneDeparture} disabled={!!problem} onClick={use({ type: "fly", destination: slot.id })}>
+  const buttons = (
+    <>
+      {slot && !flightProblem(view, slot.id) && (
+        <Button kind="primary" icon={faPlaneDeparture} onClick={use({ type: "fly", destination: slot.id })}>
           Fly here
         </Button>
       )}
@@ -145,8 +139,10 @@ function Closeup({ id, view, canAct, act, onClose }: Props & { id: string; onClo
           Discard
         </Button>
       )}
-    </CardDialog>
+    </>
   );
+  const back = id in DESTINATIONS ? BACKS.map : view.hangar.some((plane) => plane === id) ? BACKS.hangar : BACKS.boneyard;
+  return { id, face: faceOf(id), back, label: `${name}. ${text}`, onClose, children: buttons };
 }
 
 /** Choosing from a pile for Garbage Collector, Crystal Ball or 20/20 Vision. */
@@ -586,8 +582,7 @@ function Plane({ layout, view, grab, highlight }: { layout: Layout; view: View; 
         <Piece
           key={i}
           id={`passenger ${i}`}
-          // The others wait beside the table.
-          position={i < view.passengers ? seatAt(layout.plane, i, top) : [layout.home.right + 1.2 + (i % 4) * 0.5, 0, Math.floor(i / 4) * 0.6 - 0.5]}
+          position={i < view.passengers ? seatAt(layout.plane, i, top) : layout.waiting(i)}
         >
           <group scale={0.46}>
             <Pawn color={PEOPLE} />

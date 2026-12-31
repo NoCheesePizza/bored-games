@@ -20,12 +20,21 @@ export interface SpotlightProps {
 
 const MOST = 32;
 const DARKNESS = 0.68;
+/** How far from the camera the darkness hangs. The hand is 3 away, and the table always further than 4. */
+const BEHIND_HAND = 3.5;
+const NEAR = 0.2;
 
 const vertexShader = `
 varying vec2 at;
-void main() { at = position.xy; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+uniform float distance;
+void main() {
+  at = position.xy;
+  vec4 depth = projectionMatrix * vec4(0.0, 0.0, -distance, 1.0);
+  gl_Position = vec4(position.xy, depth.z / depth.w, 1.0);
+}`;
 
-// For each pixel, finds how far the point behind it is from a lit area, at the bottom, middle and top of that area.
+// Each lit area is a box, as high as what stands in it. Seen from the eye, the line behind a pixel crosses the
+// heights of the box from `low` to `high`. How near that line gets to the box gives one smooth outline.
 const fragmentShader = `
 varying vec2 at;
 uniform mat4 toWorld;
@@ -34,21 +43,37 @@ uniform vec4 areas[${MOST}];
 uniform vec2 levels[${MOST}];
 uniform int count;
 uniform float dark;
-uniform float handTop;
+float beside(vec2 p, vec2 size) { return length(max(abs(p) - size, 0.0)); }
+float fromLine(vec2 corner, vec2 a, vec2 b) {
+  vec2 along = b - a;
+  float t = clamp(dot(corner - a, along) / max(dot(along, along), 1e-8), 0.0, 1.0);
+  return distance(corner, a + along * t);
+}
+bool crosses(vec2 a, vec2 b, vec2 size) {
+  vec2 along = b - a;
+  along += vec2(equal(along, vec2(0.0))) * 1e-6;
+  vec2 one = (-size - a) / along;
+  vec2 two = (size - a) / along;
+  vec2 enter = min(one, two);
+  vec2 leave = max(one, two);
+  return max(max(enter.x, enter.y), 0.0) <= min(min(leave.x, leave.y), 1.0);
+}
 void main() {
   vec4 far = toWorld * vec4(at, 1.0, 1.0);
   vec3 ray = far.xyz / far.w - eye;
   float nearest = 100.0;
   for (int i = 0; i < ${MOST}; ++i) {
     if (i >= count) break;
-    for (int step = 0; step < 3; ++step) {
-      float height = levels[i].x + levels[i].y * float(step) * 0.5;
-      vec2 point = eye.xz + ray.xz * (height - eye.y) / ray.y;
-      nearest = min(nearest, length(max(abs(point - areas[i].xy) - areas[i].zw, 0.0)));
-    }
+    vec2 size = areas[i].zw;
+    vec2 low = eye.xz + ray.xz * (levels[i].x - eye.y) / ray.y - areas[i].xy;
+    vec2 high = eye.xz + ray.xz * (levels[i].x + levels[i].y - eye.y) / ray.y - areas[i].xy;
+    float away = min(beside(low, size), beside(high, size));
+    away = min(away, min(fromLine(size, low, high), fromLine(-size, low, high)));
+    away = min(away, min(fromLine(vec2(size.x, -size.y), low, high), fromLine(vec2(-size.x, size.y), low, high)));
+    if (crosses(low, high, size)) away = 0.0;
+    nearest = min(nearest, away);
   }
   float amount = smoothstep(0.0, 0.25, nearest);
-  amount *= smoothstep(handTop - 0.01, handTop + 0.03, at.y);
   gl_FragColor = vec4(0.01, 0.03, 0.03, amount * dark);
 }`;
 
@@ -58,14 +83,13 @@ void main() {
  */
 export function Spotlight({ areas, hand = false }: SpotlightProps) {
   const table = useTable();
-  const { active, dragging, hovered } = useTableState();
+  const { active, dragging, hovered, closeUp } = useTableState();
   const material = useMemo(
     () =>
       new ShaderMaterial({
         vertexShader,
         fragmentShader,
         transparent: true,
-        depthTest: false,
         depthWrite: false,
         uniforms: {
           toWorld: { value: new Matrix4() },
@@ -74,17 +98,17 @@ export function Spotlight({ areas, hand = false }: SpotlightProps) {
           levels: { value: Array.from({ length: MOST }, () => new Vector2()) },
           count: { value: 0 },
           dark: { value: 0 },
-          handTop: { value: -2 },
+          distance: { value: NEAR },
         },
       }),
     [],
   );
 
-  useFrame(({ camera, size }, delta) => {
+  useFrame(({ camera }, delta) => {
     const lit = active ? [...table.zones.values()].flatMap((z) => (z.area && z.accepts(active) === true ? [z.area()] : [])) : areas;
     const u = material.uniforms;
     // What you are dragging or reading has to stay visible everywhere.
-    const goal = lit && !dragging && !hovered ? DARKNESS : 0;
+    const goal = lit && !dragging && !hovered && !closeUp ? DARKNESS : 0;
     u.dark!.value += (goal - u.dark!.value) * (1 - Math.exp(-9 * delta));
     if (lit) {
       u.count!.value = Math.min(lit.length, MOST);
@@ -92,7 +116,7 @@ export function Spotlight({ areas, hand = false }: SpotlightProps) {
         u.areas!.value[i].set(x, z, w / 2, h / 2);
         u.levels!.value[i].set(y, tall);
       });
-      u.handTop!.value = (hand || active) && table.hand ? (2 * table.hand.height) / size.height - 1 : -2;
+      u.distance!.value = hand || active ? BEHIND_HAND : NEAR;
     }
     (u.toWorld!.value as Matrix4).copy(camera.matrixWorld).multiply(camera.projectionMatrixInverse);
     u.eye!.value.copy(camera.position);

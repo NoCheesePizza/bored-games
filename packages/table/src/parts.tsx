@@ -8,6 +8,7 @@ import type { Vec3 } from "./pose.js";
 export const CARD_WIDTH = 1.26;
 export const CARD_HEIGHT = 1.76;
 export const CARD_THICKNESS = 0.024;
+export const CARD_RADIUS = 0.1;
 export const CardWidthContext = createContext(CARD_WIDTH);
 /** How wide this table's cards are. */
 export const useCardWidth = () => useContext(CardWidthContext);
@@ -29,7 +30,7 @@ function roundedShape(width: number, height: number, radius: number): Shape {
 }
 
 /** A rounded rectangle lying flat, facing up, with its picture stretched over it. */
-const flat = (width: number, height: number, radius: number) =>
+export const flat = (width: number, height: number, radius: number) =>
   once(`flat ${width} ${height} ${radius}`, () => {
     const geometry = new ShapeGeometry(roundedShape(width, height, radius), 6);
     const [at, uv] = [geometry.attributes.position!, geometry.attributes.uv!];
@@ -123,7 +124,7 @@ export const plainBack: Face = {
 export function CardBody({ face = plainBack, back = plainBack, shadow = true }: {
   face?: Face | undefined; back?: Face | undefined; shadow?: boolean | undefined;
 }) {
-  return <Slab size={[useCardWidth(), CARD_HEIGHT]} thickness={CARD_THICKNESS} radius={0.1} color="#d8c9a4" face={face} back={back} shadow={shadow} />;
+  return <Slab size={[useCardWidth(), CARD_HEIGHT]} thickness={CARD_THICKNESS} radius={CARD_RADIUS} color="#d8c9a4" face={face} back={back} shadow={shadow} />;
 }
 
 export interface DiscProps {

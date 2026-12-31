@@ -90,6 +90,9 @@ export function Thing(props: ThingProps) {
     glide();
   }, [key]);
 
+  /** Whether it was floating in front of the player just now. */
+  const away = useRef(false);
+
   /** Seconds since it started to wobble. */
   const shaking = useRef(SHAKE_SECONDS);
   const shakeKey = props.shake?.key ?? null;
@@ -133,6 +136,18 @@ export function Thing(props: ThingProps) {
   useFrame((_, delta) => {
     const m = motion.current;
     if (!m || !group.current) return;
+    // While it floats in front of the player, it is not here.
+    const lent = table.getState().closeUp === id;
+    group.current.visible = !lent;
+    if (lent) {
+      away.current = true;
+      return;
+    }
+    if (away.current) {
+      away.current = false;
+      m.now = table.recall(id) ?? m.now;
+      glide();
+    }
     if (drag.held.current) {
       const pointer = drag.held.current;
       const turned = makePose([0, 0, 0], rotation);

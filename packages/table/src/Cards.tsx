@@ -116,7 +116,7 @@ export interface HandProps {
   /** Lets things be dropped into the hand, such as a card being drawn. */
   accepts?: (item: Item) => Verdict;
   onDrop?: (item: Item) => Promise<boolean> | boolean | void;
-  /** Shows a card up close, usually in a `CardDialog` with buttons to use it. Without it, a tap picks the card. */
+  /** Shows a card up close, usually with the table's `closeUp`. Without it, a tap picks the card. */
   onTap?: (card: HandCard) => void;
 }
 

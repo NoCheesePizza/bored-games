@@ -1,9 +1,9 @@
 import { HEX_DIRECTIONS } from "@bored/engine";
 import {
   Block, CARD_HEIGHT, CARD_WIDTH, CardThing, Cutout, Die, Disc, DropZone, FACE_DOWN, faceImage, Hand, HexGlow, hexPlace, HexTile, Label,
-  Pawn, Piece, Pile, Slab, Table, Thing, usePicked, useWide, type Vec3,
+  Pawn, Piece, Pile, Slab, Table, Thing, usePicked, useWide, type CloseUpProps, type Vec3,
 } from "@bored/table";
-import { Button, CardDialog, Dialog, PictureGrid, Tray, useSoundWhen, type BoardProps, type PictureInfo } from "@bored/ui";
+import { Button, Dialog, PictureGrid, Tray, useSoundWhen, type BoardProps, type PictureInfo } from "@bored/ui";
 import {
   faArrowRight, faArrowRotateLeft, faCaretUp, faCheck, faCrown, faFlagCheckered, faHeart, faLocust, faPersonWalking,
   faShoePrints, faStore, faTriangleExclamation, faXmark,
@@ -31,8 +31,8 @@ interface Local {
   setDraft: (draft: Draft | null) => void;
   look: (at: Look) => void;
 }
-/** What is being looked at closely: one of the player's cards, or some pictures. */
-type Look = { card: string } | { title: string; pictures: PictureInfo[] };
+/** What is being looked at closely: one card, or some pictures. */
+type Look = { card: string } | { calamity: Calamity } | { title: string; pictures: PictureInfo[] };
 
 const GROUND = { spring: "#47603f", summer: "#8b6a35", autumn: "#7c4a2a", winter: "#5d7488" };
 const NAMES = { spring: "Spring", summer: "Summer", autumn: "Autumn", winter: "Winter" };
@@ -66,9 +66,11 @@ export default function Board(props: Props) {
   useSoundWhen("chime", view.gold);
 
   const local: Local = { draft, setDraft, look: setLook };
+  const onClose = () => setLook(null);
+  const closeUp = !look || "pictures" in look ? null : "card" in look ? closeUpOf({ ...props, setDraft, id: look.card, onClose }) : calamityUpClose(look.calamity, onClose);
   return (
     <div style={{ position: "relative", width: "100%", height: "100%" }}>
-      <Table home={(wide) => makeLayout(wide).home} tilt={0.45} color={GROUND[view.season]} tray={<Controls {...props} {...local} onChoose={() => setChoosing(true)} />}>
+      <Table home={(wide) => makeLayout(wide).home} tilt={0.45} color={GROUND[view.season]} closeUp={closeUp} tray={<Controls {...props} {...local} onChoose={() => setChoosing(true)} />}>
         <Everything {...props} {...local} />
       </Table>
       {view.news.length > 0 && read !== happened && !draft && (
@@ -85,20 +87,12 @@ export default function Board(props: Props) {
           <PictureGrid pictures={cardPictures(view, view.used.filter((id) => id !== "rejuvenate"))} onPick={(card) => void act({ type: "recover", card })} />
         </Dialog>
       )}
-      {look && "card" in look && <Closeup {...props} setDraft={setDraft} id={look.card} onClose={() => setLook(null)} />}
-      {look && "pictures" in look && <Pictures {...look} onClose={() => setLook(null)} />}
+      {look && "pictures" in look && (
+        <Dialog title={look.title} onClose={() => setLook(null)}>
+          <PictureGrid pictures={look.pictures} />
+        </Dialog>
+      )}
     </div>
-  );
-}
-
-/** One picture up close, or several to look through. */
-function Pictures({ title, pictures, onClose }: { title: string; pictures: PictureInfo[]; onClose: () => void }) {
-  const [only, another] = pictures;
-  if (only && !another) return <CardDialog title={only.name} src={only.src} {...(only.text && { text: only.text })} onClose={onClose} />;
-  return (
-    <Dialog title={title} onClose={onClose}>
-      <PictureGrid pictures={pictures} />
-    </Dialog>
   );
 }
 
@@ -124,14 +118,13 @@ function describe(view: View, id: string): string {
 }
 
 /** A card up close, with buttons to use it. */
-function Closeup({ view, canAct, act, id, setDraft, onClose }: Props & Pick<Local, "setDraft"> & { id: string; onClose: () => void }) {
+function closeUpOf({ view, canAct, act, id, setDraft, onClose }: Props & Pick<Local, "setDraft"> & { id: string; onClose: () => void }): CloseUpProps {
   const mine = canAct && view.phase.name === "move" && view.hand.includes(id);
   const usable = canUse(view, id);
   const walkable = usable && walks(view, id).length > 0;
-  const problem = !mine ? "" : !usable ? "Too slippery for wildcards. " : !walkable ? "No way to walk this from here. " : "";
   const instead = mine && usable && cardOf(id).power?.instead && isUnlocked(view, id) && (id !== "rainbows" || view.calamities.length > 0);
-  return (
-    <CardDialog title={nameOf(id)} src={pictureOf(view, id)} text={problem + describe(view, id)} onClose={onClose}>
+  const buttons = (
+    <>
       {mine && walkable && (
         <Button
           kind="primary"
@@ -156,8 +149,9 @@ function Closeup({ view, canAct, act, id, setDraft, onClose }: Props & Pick<Loca
           Use power
         </Button>
       )}
-    </CardDialog>
+    </>
   );
+  return { id, face: cardFace(id, view.idols[cardOf(id).color]), back: CARD_BACK, label: `${nameOf(id)}. ${describe(view, id)}`, onClose, children: buttons };
 }
 
 type Calamity = View["calamities"][number];
@@ -168,6 +162,11 @@ const calamityPicture = (calamity: Calamity): PictureInfo => ({
   name: calamityOf(calamity.id!).name,
   text: calamityOf(calamity.id!).text,
 });
+
+const calamityUpClose = (calamity: Calamity, onClose: () => void): CloseUpProps => {
+  const { name, text } = calamityOf(calamity.id!);
+  return { id: calamity.key, face: calamityFaceOf(calamity), back: calamityBack(seasonOf(calamity.id!)), label: `${name}. ${text}`, onClose };
+};
 
 /** The calamity about to happen, if it is not going to be ignored. */
 const threat = (view: View) => (view.cover > 0 ? null : (view.calamities.at(-1) ?? null));
@@ -484,7 +483,7 @@ function Everything({ view, me, canAct, act, draft, setDraft, look }: Props & Lo
         top={newest ? { id: newest, face: cardFace(newest, owned(newest)) } : null}
         kind="look"
         grab
-        onTap={() => look({ title: "Used cards, newest first", pictures: cardPictures(view, view.used.toReversed()) })}
+        onTap={() => look(view.used.length === 1 ? { card: newest! } : { title: "Used cards, newest first", pictures: cardPictures(view, view.used.toReversed()) })}
       />
       {draft && (
         <CardThing
@@ -509,7 +508,7 @@ function Everything({ view, me, canAct, act, draft, setDraft, look }: Props & Lo
               id={calamity.key}
               kind="look"
               {...(calamity.id
-                ? { face: calamityFaceOf(calamity), grab: true, onTap: () => look({ title: "", pictures: [calamityPicture(calamity)] }) }
+                ? { face: calamityFaceOf(calamity), grab: true, onTap: () => look({ calamity }) }
                 : { toy: true })}
               from={deckId(stormy)}
               back={calamityBack(stormy)}
@@ -529,7 +528,7 @@ function Everything({ view, me, canAct, act, draft, setDraft, look }: Props & Lo
               id={calamity.key}
               kind="look"
               grab
-              onTap={() => look({ title: "", pictures: [calamityPicture(calamity)] })}
+              onTap={() => look({ calamity })}
               face={calamityFaceOf(calamity)}
               back={calamityBack(stormy)}
               position={position}
@@ -557,7 +556,7 @@ function Everything({ view, me, canAct, act, draft, setDraft, look }: Props & Lo
           top={{ id: view.past.at(-1)!.key, face: calamityFaceOf(view.past.at(-1)!) }}
           kind="look"
           grab
-          onTap={() => look({ title: "Past calamities, newest first", pictures: view.past.toReversed().map(calamityPicture) })}
+          onTap={() => look(view.past.length === 1 ? { calamity: view.past[0]! } : { title: "Past calamities, newest first", pictures: view.past.toReversed().map(calamityPicture) })}
         />
       )}
       <Dice shown={shown} places={layout.dice} />

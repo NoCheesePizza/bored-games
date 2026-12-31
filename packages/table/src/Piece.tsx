@@ -17,6 +17,11 @@ const PLAY_SECONDS = 0.6;
 /** Even if it is still rolling. */
 const LONGEST_PLAY_SECONDS = 2.5;
 const SETTLE_MS = 1500;
+/** Less movement than this, in this time, is only the physics trembling. */
+const STILL_DISTANCE = 0.03;
+const STILL_SECONDS = 0.2;
+/** Long enough for a piece that walked home to be drawn there. */
+const ARRIVE_SECONDS = 0.05;
 /** Softer bumps, such as a piece settling, are silent. */
 const HEARD_SPEED = 1.2;
 const UPRIGHT = new Quaternion();
@@ -50,9 +55,10 @@ export function Piece({ id, position, kind = "piece", data, grab = true, onTap, 
   const home = useMemo(() => new Vector3(...position), [position.join()]);
   const first = useRef(position);
   const mode = useRef<"rest" | "held" | "walk" | "wait">("rest");
-  const walk = useRef({ from: new Vector3(), turned: new Quaternion(), progress: 0 });
+  const walk = useRef({ from: new Vector3(), turned: new Quaternion(), progress: 0, arrived: 0 });
   const away = useRef({ still: 0, total: 0 });
   const speed = useRef(new Vector3());
+  const calm = useRef({ at: new Vector3(), seconds: 0 });
 
   const ghost = (on: boolean) => {
     const b = body.current!;
@@ -64,7 +70,7 @@ export function Piece({ id, position, kind = "piece", data, grab = true, onTap, 
     if (!b) return;
     const { x, y, z } = b.translation();
     const r = b.rotation();
-    walk.current = { from: new Vector3(x, y, z), turned: new Quaternion(r.x, r.y, r.z, r.w), progress: 0 };
+    walk.current = { from: new Vector3(x, y, z), turned: new Quaternion(r.x, r.y, r.z, r.w), progress: 0, arrived: 0 };
     away.current = { still: 0, total: 0 };
     mode.current = next;
     b.setBodyType(KINEMATIC, true);
@@ -144,6 +150,7 @@ export function Piece({ id, position, kind = "piece", data, grab = true, onTap, 
       b.setNextKinematicTranslation(next);
       b.setNextKinematicRotation(new Quaternion().slerpQuaternions(w.turned, UPRIGHT, t));
       if (w.progress < 1) return;
+      if ((w.arrived += delta) < ARRIVE_SECONDS) return;
       if (w.from.distanceTo(home) > 0.4) playSound("place");
       mode.current = "rest";
       ghost(false);
@@ -152,14 +159,26 @@ export function Piece({ id, position, kind = "piece", data, grab = true, onTap, 
       b.setBodyType(DYNAMIC, true);
       b.setLinvel({ x: 0, y: 0, z: 0 }, true);
       b.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      // It stays exactly here until something bumps into it, even if its place touches another piece's.
+      b.sleep();
     } else if (mode.current === "rest") {
       const at = new Vector3().copy(b.translation() as Vector3);
+      if (calm.current.seconds >= STILL_SECONDS) {
+        if (b.isSleeping()) return;
+        // Something bumped into it.
+        calm.current = { at, seconds: 0 };
+      }
       const r = b.rotation();
       const tilted = new Vector3(0, 1, 0).applyQuaternion(new Quaternion(r.x, r.y, r.z, r.w)).y < 0.95;
       if (!tilted && at.distanceTo(home) < 0.12) {
         away.current = { still: 0, total: 0 };
+        const c = calm.current;
+        c.seconds += delta;
+        if (at.distanceTo(c.at) > STILL_DISTANCE) calm.current = { at, seconds: 0 };
+        else if (c.seconds >= STILL_SECONDS) b.sleep();
         return;
       }
+      calm.current.seconds = 0;
       const v = b.linvel();
       const moving = Math.hypot(v.x, v.y, v.z) > 0.15;
       away.current.total += delta;
