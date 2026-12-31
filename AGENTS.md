@@ -88,6 +88,8 @@ Asking players to rotate their phone is a last resort.
 - Players are trusted friends. Do not add security measures, but do handle mistakes and lost
   connections.
 - Error messages thrown as `RuleError` are shown to players, so write them for players.
+- `render.yaml` lists the folders that restart the server when they change. If the server starts using a
+  new package, add it there.
 - Commit whenever you think it makes sense, without asking. Run `npm run check` first, and keep each
   commit to one finished piece of work. Ask before pushing, since that can update the live site.
 - Keep this file and `packages/ui/README.md` up to date when you change how things work.

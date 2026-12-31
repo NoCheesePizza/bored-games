@@ -1,0 +1,27 @@
+# The game server on Render. See DEPLOY.md.
+services:
+  - type: web
+    name: bored-games
+    runtime: node
+    plan: free
+    region: singapore # cannot be changed after the service is created
+    buildCommand: npm ci --include=dev && npm run build -w @bored/app-server
+    # Run node directly, so Render's stop signal reaches the server and it can send final saves.
+    startCommand: node apps/server/dist/index.cjs
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass
+    # Each deploy interrupts games in progress, so skip changes that only affect the website.
+    buildFilter:
+      paths:
+        - apps/server/**
+        - games/**
+        - packages/engine/**
+        - packages/protocol/**
+        - packages/server/**
+        - package.json
+        - package-lock.json
+      ignoredPaths:
+        - "**/*.tsx"
+        - "**/*.css"
+        - "**/*.md"
+        - "**/test/**"

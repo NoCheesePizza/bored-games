@@ -28,6 +28,8 @@ can open the network address that `npm run dev` prints.
 
 ## Settings
 
+[DEPLOY.md](DEPLOY.md) explains how to put it online.
+
 | Where | Name | Meaning |
 |---|---|---|
 | Server | `ENABLED_GAMES` | Comma-separated game ids to run. Unset runs all of them. |
