@@ -1,0 +1,192 @@
+import { CylinderCollider, RigidBody } from "@react-three/rapier";
+import { useMemo } from "react";
+import { ExtrudeGeometry, LatheGeometry, Shape, ShapeGeometry, Vector2, type BufferGeometry } from "three";
+import { printText, useFace, type Face } from "./face.js";
+import type { Vec3 } from "./pose.js";
+
+/** Card size in table units. */
+export const CARD_WIDTH = 1.26;
+export const CARD_HEIGHT = 1.76;
+export const CARD_THICKNESS = 0.024;
+
+const geometries = new Map<string, BufferGeometry>();
+function once(key: string, make: () => BufferGeometry): BufferGeometry {
+  if (!geometries.has(key)) geometries.set(key, make());
+  return geometries.get(key)!;
+}
+
+function roundedShape(width: number, height: number, radius: number): Shape {
+  const [x, y] = [width / 2, height / 2];
+  const r = Math.min(radius, x, y);
+  return new Shape()
+    .moveTo(-x + r, -y).lineTo(x - r, -y).quadraticCurveTo(x, -y, x, -y + r)
+    .lineTo(x, y - r).quadraticCurveTo(x, y, x - r, y)
+    .lineTo(-x + r, y).quadraticCurveTo(-x, y, -x, y - r)
+    .lineTo(-x, -y + r).quadraticCurveTo(-x, -y, -x + r, -y);
+}
+
+/** A rounded rectangle lying flat, facing up, with its picture stretched over it. */
+const flat = (width: number, height: number, radius: number) =>
+  once(`flat ${width} ${height} ${radius}`, () => {
+    const geometry = new ShapeGeometry(roundedShape(width, height, radius), 6);
+    const [at, uv] = [geometry.attributes.position!, geometry.attributes.uv!];
+    for (let i = 0; i < at.count; ++i) uv.setXY(i, at.getX(i) / width + 0.5, at.getY(i) / height + 0.5);
+    return geometry.rotateX(-Math.PI / 2);
+  });
+
+const block = (width: number, height: number, thickness: number, radius: number) =>
+  once(`block ${width} ${height} ${thickness} ${radius}`, () =>
+    new ExtrudeGeometry(roundedShape(width, height, radius), {
+      depth: thickness,
+      bevelEnabled: false,
+      curveSegments: 6,
+    }).rotateX(-Math.PI / 2),
+  );
+
+function Printed({ face, width, height, radius, y, down = false }: {
+  face: Face; width: number; height: number; radius: number; y: number; down?: boolean;
+}) {
+  const map = useFace(face, width / height);
+  return (
+    <mesh geometry={flat(width, height, radius)} position={[0, y, 0]} rotation={[0, 0, down ? Math.PI : 0]} receiveShadow>
+      <meshStandardMaterial map={map} roughness={0.75} />
+    </mesh>
+  );
+}
+
+export interface SlabProps {
+  /** Left to right, and near to far. */
+  size: [width: number, height: number];
+  thickness?: number;
+  radius?: number;
+  color?: string;
+  /** Printed on top. */
+  face?: Face;
+  /** Printed underneath. */
+  back?: Face;
+  position?: Vec3;
+  /** Whether it casts a shadow. */
+  shadow?: boolean;
+}
+
+/** A flat piece with rounded corners: a tile, a board, a plank, a name plate. */
+export function Slab({ size: [w, h], thickness = 0.06, radius = 0.08, color = "#e9dcbe", face, back, position = [0, 0, 0], shadow = true }: SlabProps) {
+  return (
+    <group position={position}>
+      <mesh geometry={block(w, h, thickness, radius)} castShadow={shadow} receiveShadow>
+        <meshStandardMaterial color={color} roughness={0.8} />
+      </mesh>
+      {face && <Printed face={face} width={w} height={h} radius={radius} y={thickness + 0.002} />}
+      {back && <Printed face={back} width={w} height={h} radius={radius} y={-0.002} down />}
+    </group>
+  );
+}
+
+export const plainBack: Face = {
+  key: "plain back",
+  draw: (c, w, h) => {
+    c.fillStyle = "#1f3a34";
+    c.fillRect(0, 0, w, h);
+    c.strokeStyle = "rgba(232,194,90,.35)";
+    c.lineWidth = w * 0.012;
+    for (let i = -h; i < w + h; i += w * 0.09) {
+      c.beginPath();
+      c.moveTo(i, 0);
+      c.lineTo(i + h, h);
+      c.moveTo(i, 0);
+      c.lineTo(i - h, h);
+      c.stroke();
+    }
+    c.strokeStyle = "#c9a227";
+    c.lineWidth = w * 0.05;
+    c.strokeRect(w * 0.06, w * 0.06, w * 0.88, h - w * 0.12);
+  },
+};
+
+/** The body of a playing card. Put it in a Thing, or use CardThing. */
+export function CardBody({ face = plainBack, back = plainBack, shadow = true }: {
+  face?: Face | undefined; back?: Face | undefined; shadow?: boolean | undefined;
+}) {
+  return <Slab size={[CARD_WIDTH, CARD_HEIGHT]} thickness={CARD_THICKNESS} radius={0.1} color="#d8c9a4" face={face} back={back} shadow={shadow} />;
+}
+
+export interface DiscProps {
+  radius: number;
+  height?: number;
+  color: string;
+  face?: Face;
+  position?: Vec3;
+  /** Pieces can stand on it. */
+  solid?: boolean;
+}
+
+/** Something round and flat: a coin, a stepping stone, a counter. */
+export function Disc({ radius, height = 0.08, color, face, position = [0, 0, 0], solid = false }: DiscProps) {
+  const body = (
+    <group position={solid ? [0, 0, 0] : position}>
+      <mesh position={[0, height / 2, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[radius * 0.95, radius, height, 28]} />
+        <meshStandardMaterial color={color} roughness={0.7} />
+      </mesh>
+      {face && <Printed face={face} width={radius * 1.8} height={radius * 1.8} radius={radius * 0.9} y={height + 0.002} />}
+    </group>
+  );
+  if (!solid) return body;
+  return (
+    <RigidBody type="fixed" colliders={false} position={position}>
+      <CylinderCollider args={[height / 2, radius]} position={[0, height / 2, 0]} />
+      {body}
+    </RigidBody>
+  );
+}
+
+/** Words lying on the table. */
+export function Label({ text, width, height = width / 4, color = "#ece0bd", position, background }: {
+  text: string; width: number; height?: number; color?: string; position: Vec3; background?: string;
+}) {
+  const face: Face = {
+    key: `label ${text} ${color} ${background}`,
+    draw: (c, w, h) => {
+      if (background) {
+        c.fillStyle = background;
+        c.fillRect(0, 0, w, h);
+      }
+      printText(c, text, { x: w / 2, y: h / 2, size: h * 0.7, maxWidth: w * 0.92, color });
+    },
+  };
+  const map = useFace(face, width / height);
+  return (
+    <mesh geometry={flat(width, height, 0.06)} position={position}>
+      <meshBasicMaterial map={map} transparent />
+    </mesh>
+  );
+}
+
+/** A standing playing piece, about one unit tall. Put it in a Piece. */
+export function Pawn({ color, ring }: { color: string; ring?: string }) {
+  const geometry = useMemo(
+    () =>
+      once("pawn", () => {
+        const outline: [number, number][] = [
+          [0, 0], [0.29, 0], [0.3, 0.07], [0.25, 0.14], [0.17, 0.24], [0.13, 0.42], [0.12, 0.54],
+          [0.19, 0.58], [0.14, 0.63], [0.2, 0.74], [0.19, 0.85], [0.11, 0.94], [0, 0.97],
+        ];
+        return new LatheGeometry(outline.map(([x, y]) => new Vector2(x, y)), 24);
+      }),
+    [],
+  );
+  return (
+    <group>
+      <mesh geometry={geometry} castShadow>
+        <meshStandardMaterial color={color} roughness={0.35} metalness={0.05} />
+      </mesh>
+      {ring && (
+        <mesh position={[0, 0.6, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+          <torusGeometry args={[0.2, 0.055, 10, 28]} />
+          <meshStandardMaterial color={ring} roughness={0.25} metalness={0.6} />
+        </mesh>
+      )}
+    </group>
+  );
+}
+

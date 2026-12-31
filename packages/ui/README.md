@@ -12,11 +12,14 @@ Check here before building something for a game. How to add to it is in [AGENTS.
 | `useToast` | Short messages. Moves refused by the rules already show one. |
 | `PlayerBadge` | A player's name and colour, with room for extras such as a score. |
 | `Timer` | Time left on a named timer. The frame already shows every timer in the bar. |
+| `ScoreTable` | Where everyone's points came from. Use it in a game's `Summary`. |
+| `useColor` | Turning `player.color` into a colour a canvas or 3D scene understands. |
 | `FitBoard` | Keeping a board of a fixed shape as large as possible. |
 | `Grid` | A board of square cells that can be tapped, such as tic-tac-toe or chess. |
 
-Not built yet, so the first game to need one should add it: cards and hands, dice, hex cells, tokens,
-text answers, voting, pan and zoom.
+For a game on a 3D table (cards, pieces, piles, zooming), use [`@bored/table`](../table/README.md).
+
+Not built yet, so the first game to need one should add it: hex cells, text answers, voting.
 
 ## Frame
 
@@ -27,10 +30,14 @@ connection messages. A game plugs into it with `defineGameUI`:
 |---|---|
 | `id` | The same as in the rules |
 | `Board` | Draws the game. Its props are described by `BoardProps`. |
-| `Settings` | A form for the game's config, shown in the lobby |
+| `settings` | Yes or no choices for the game's config. The lobby draws them, the leader changes them, everyone sees them. |
+| `Settings` | Your own form, for settings that `settings` cannot draw yet |
 | `howToPlay` | Shown in the lobby and the menu |
 | `Status` | Replaces "Your turn" in the bar, for example "Round 2 of 5" |
+| `PlayerStatus` | Shown next to each player's name, such as their score |
+| `Summary` | Score details, which open when the game ends |
 | `theme` | Overrides for the `--bg-*` variables in `src/styles.css` |
+| `edgeToEdge` | Lets the board touch the edges, for a 3D table |
 | `fullscreen` | Hides the player list to give the board more room |
 
 `act` from `BoardProps` sends a move, explains a refusal to the player, and resolves to whether it worked.

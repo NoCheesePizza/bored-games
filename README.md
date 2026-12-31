@@ -12,6 +12,7 @@ and saving, so a game only needs its rules and a UI.
 | `packages/client` | Keeps a browser connected. No UI, works with any framework. |
 | `packages/protocol` | Message types shared by the server and client. |
 | `packages/ui` | The screens around every game, and pieces to build boards from (React). |
+| `packages/table` | A 3D table with cards and pieces to pick up (Three.js). |
 | `games/*` | One folder per game: its rules and its board. |
 | `apps/server`, `apps/web` | The one server and the one website, which load every game. |
 

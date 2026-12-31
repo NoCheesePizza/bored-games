@@ -1,0 +1,40 @@
+# 3D table
+
+A table that games put cards and pieces on. Players drag things with a finger or mouse, look around and
+zoom, and knock pieces over when bored. Check here before building something for a game. How to add to it
+is in [AGENTS.md](../../AGENTS.md). `games/lostcities` is a complete example.
+
+## Parts
+
+| Name | Use it for |
+|---|---|
+| `Table` | The table, light and camera. `home` is the area that must fit on screen, and `places` adds buttons that look at other areas. `overlay` is flat UI on top. |
+| `Hand` | The player's cards along the bottom of the screen. Players can sort them, and drag them to a drop zone. |
+| `Pile` | A deck or discard pile that gets thinner. The top card can be dragged off or tapped. |
+| `CardThing` | One card on the table. |
+| `DropZone` | A place that accepts things. `accepts` returns true, false, or the reason why not, which the player sees. |
+| `Piece` | A solid piece that can be thrown and knocked over. It returns to its place by itself. |
+| `Thing` | Anything else that should glide when its position changes. |
+| `Pawn` | The body of a standing piece. Goes inside a `Piece`. |
+| `CardBody` | The body of a card, for use inside a `Thing`. |
+| `Slab` | A flat piece with rounded corners: a tile, board, plank or name plate. |
+| `Disc` | A coin, counter or stepping stone. Set `solid` if pieces stand on it. |
+| `Label` | Words lying on the table. |
+| `useWide` | Whether the space is wider than tall, to choose a layout. |
+
+`cluster` spreads out several pieces that share one spot.
+
+## How it works
+
+- **Units:** a card is 1.26 wide and 1.76 tall. `x` goes right, `y` goes up, and `z` comes towards the player.
+- **Ids:** give a thing the same `id` wherever it appears, and it flies from a hand to a pile by itself. Use
+  `from` for something new, such as a card coming from the deck.
+- **Pictures:** a `Face` draws onto a canvas. Its `key` must be different for every different picture.
+- **Playing is separate from the game:** throwing a piece around changes nothing. Only a `DropZone` or
+  `onTap` sends an action. If the game refuses it, the thing goes back.
+- **Input:** dragging a thing moves it, dragging the table looks around, and pinching or scrolling zooms.
+  Tapping a card picks it, then tapping a glowing place puts it there. Double-tapping looks closer.
+- **Colours:** use `useColor` from `@bored/ui` for `player.color`.
+
+Not built yet: dice, hex cells, tokens shared between hands. Moves need touch or a mouse for now, not a
+keyboard. Other players cannot see you playing with pieces.

@@ -1,5 +1,5 @@
 import type { RoomSnapshot } from "@bored/client";
-import { Component, useState, type ReactNode } from "react";
+import { Component, Suspense, useState, type ReactNode } from "react";
 import { Button, Dialog } from "../blocks/basics.js";
 import { PlayerBadge } from "../blocks/players.js";
 import {
@@ -20,8 +20,13 @@ export function Play({ room, ui }: { room: RoomSnapshot; ui: GameUI }) {
   const client = useClient();
   const { playerId } = useClientState();
   const attempt = useAttempt();
-  const [dialog, setDialog] = useState<"menu" | "rules" | null>(null);
+  const [dialog, setDialog] = useState<"menu" | "rules" | "summary" | null>(null);
+  const [ended, setEnded] = useState(!!room.game!.result);
   const game = room.game!;
+  if (!!game.result !== ended) {
+    setEnded(!!game.result);
+    setDialog(game.result && ui.Summary ? "summary" : null);
+  }
   const player = playerInfo(room, playerId);
   const players = game.players.map(player);
   const isLeader = room.leaderId === playerId;
@@ -40,7 +45,7 @@ export function Play({ room, ui }: { room: RoomSnapshot; ui: GameUI }) {
   };
 
   return (
-    <div className={`bg-play ${ui.fullscreen ? "bg-play-minimal" : ""}`} style={themeStyle(ui)}>
+    <div className={`bg-play ${ui.fullscreen ? "bg-play-minimal" : ""} ${ui.edgeToEdge ? "bg-play-edge" : ""}`} style={themeStyle(ui)}>
       <header className="bg-bar">
         <div className="bg-bar-status" role="status">
           {ui.Status && !game.result ? <ui.Status {...board} /> : <DefaultStatus {...board} />}
@@ -54,7 +59,15 @@ export function Play({ room, ui }: { room: RoomSnapshot; ui: GameUI }) {
       <div className="bg-strip">
         {players.map((p) => (
           <PlayerBadge key={p.id} player={p} active={game.active.includes(p.id)}>
-            {game.result?.scores?.[p.id] !== undefined && <strong>{game.result.scores[p.id]}</strong>}
+            {game.result?.scores?.[p.id] !== undefined ? (
+              <strong>{game.result.scores[p.id]}</strong>
+            ) : (
+              ui.PlayerStatus && (
+                <span className="bg-player-extra">
+                  <ui.PlayerStatus {...board} id={p.id} />
+                </span>
+              )
+            )}
           </PlayerBadge>
         ))}
       </div>
@@ -74,6 +87,7 @@ export function Play({ room, ui }: { room: RoomSnapshot; ui: GameUI }) {
               {game.result.reason && `${game.result.reason}. `}
               {isLeader ? "Play again?" : `Waiting for ${player(room.leaderId).name} to choose what is next.`}
             </span>
+            {ui.Summary && <Button onClick={() => setDialog("summary")}>Scores</Button>}
             {isLeader && (
               <span className="bg-row">
                 <Button kind="primary" onClick={() => void attempt(() => client.start())}>
@@ -88,7 +102,9 @@ export function Play({ room, ui }: { room: RoomSnapshot; ui: GameUI }) {
 
       <main className="bg-stage">
         <BoardGuard>
-          <ui.Board {...board} />
+          <Suspense fallback={<p className="bg-muted">Setting up the table...</p>}>
+            <ui.Board {...board} />
+          </Suspense>
         </BoardGuard>
       </main>
 
@@ -120,6 +136,11 @@ export function Play({ room, ui }: { room: RoomSnapshot; ui: GameUI }) {
             )}
             <LeaveButton room={room} />
           </div>
+        </Dialog>
+      )}
+      {dialog === "summary" && ui.Summary && game.result && (
+        <Dialog title="Final scores" onClose={() => setDialog(null)}>
+          <ui.Summary {...board} />
         </Dialog>
       )}
       {dialog === "rules" && (

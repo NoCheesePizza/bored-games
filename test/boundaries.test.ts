@@ -32,6 +32,15 @@ it("registers every game with both the server and the website", () => {
   expect(webGames.map((g) => g.id).sort()).toEqual(serverGames.map((g) => g.id).sort());
 });
 
+it("lists every part of the 3D table in its guide", () => {
+  const guide = readFileSync("packages/table/README.md", "utf8");
+  for (const file of globSync("packages/table/src/*.tsx")) {
+    for (const [, name] of readFileSync(file, "utf8").matchAll(/export function (\w+)/g)) {
+      expect(guide, `${name} is missing from packages/table/README.md`).toContain(`\`${name}\``);
+    }
+  }
+});
+
 it("lists every UI block in the UI guide", () => {
   const guide = readFileSync("packages/ui/README.md", "utf8");
   for (const file of globSync("packages/ui/src/blocks/*.tsx")) {

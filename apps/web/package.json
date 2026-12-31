@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@bored/client": "*",
+    "@bored/game-lostcities": "*",
     "@bored/game-tictactoe": "*",
     "@bored/ui": "*",
     "react": "^19.3.1",

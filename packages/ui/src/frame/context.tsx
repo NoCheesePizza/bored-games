@@ -38,18 +38,35 @@ export interface SettingsProps<Config = any> {
   onChange: (config: Config) => void;
 }
 
+/** One thing the leader can change about a game. The lobby draws it, and everyone can see it. */
+export interface Setting<Config = any> {
+  /** The name of a yes or no value in the game's config. */
+  key: keyof Config & string;
+  label: string;
+  help?: string;
+}
+
 /** The browser half of a game. Only `id` and `Board` are required. */
 export interface GameUI<View = any, Action = any, Config = any> {
   /** The same id as in the game's rules. */
   id: string;
   Board: ComponentType<BoardProps<View, Action, Config>>;
+  /** Yes or no choices, drawn by the library. */
+  settings?: Setting<Config>[];
+  /** Your own form, for settings the library cannot draw yet. */
   Settings?: ComponentType<SettingsProps<Config>>;
   /** How to play, shown from the menu. */
   howToPlay?: ReactNode;
   /** Replaces the status text in the bar, such as "Round 2 of 5". */
   Status?: ComponentType<BoardProps<View, Action, Config>>;
+  /** Shown next to each player's name during the game, such as their score. */
+  PlayerStatus?: ComponentType<BoardProps<View, Action, Config> & { id: PlayerId }>;
+  /** Details for the end of the game, such as a ScoreTable. Opens by itself when the game ends. */
+  Summary?: ComponentType<BoardProps<View, Action, Config>>;
   /** Override the shared look, for example `{ "--bg-accent": "#b3261e" }`. */
-  theme?: Record<`--${string}`, string>;
+  theme?: Record<`--${string}`, string> & { colorScheme?: "light" | "dark" };
+  /** Let the board touch the edges, for a table that is looked around rather than scrolled. */
+  edgeToEdge?: boolean;
   /** Give the board the whole screen below the bar. */
   fullscreen?: boolean;
 }

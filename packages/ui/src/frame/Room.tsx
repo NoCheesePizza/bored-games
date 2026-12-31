@@ -4,6 +4,7 @@ import { Button, Dialog, Field, useToast } from "../blocks/basics.js";
 import { PlayerBadge } from "../blocks/players.js";
 import { playerInfo, themeStyle, useAttempt, useClient, useClientState, type GameUI } from "./context.js";
 import { playerCount } from "./Home.js";
+import { SettingsForm } from "./SettingsForm.js";
 
 export function Lobby({ room, games }: { room: RoomSnapshot; games: GameUI[] }) {
   const client = useClient();
@@ -15,6 +16,11 @@ export function Lobby({ room, games }: { room: RoomSnapshot; games: GameUI[] }) 
   const leader = playerInfo(room, playerId)(room.leaderId);
   const { minPlayers, maxPlayers } = room.gameInfo;
   const ready = room.members.filter((m) => m.connected && !m.spectating).length;
+  const settings = {
+    config: room.config as any,
+    disabled: !isLeader,
+    onChange: (config: unknown) => void attempt(() => client.setConfig(config)),
+  };
   const problem =
     ready < minPlayers
       ? `Waiting for ${minPlayers - ready} more ${minPlayers - ready === 1 ? "player" : "players"}`
@@ -59,14 +65,12 @@ export function Lobby({ room, games }: { room: RoomSnapshot; games: GameUI[] }) 
               </select>
             </Field>
           )}
-          {ui?.Settings && (
+          {(ui?.settings || ui?.Settings) && (
             <>
               <h2>Settings</h2>
-              <ui.Settings
-                config={room.config}
-                disabled={!isLeader}
-                onChange={(config) => void attempt(() => client.setConfig(config))}
-              />
+              {!isLeader && <p className="bg-muted">Only the leader can change these.</p>}
+              {ui.settings && <SettingsForm settings={ui.settings} {...settings} />}
+              {ui.Settings && <ui.Settings {...settings} />}
             </>
           )}
           {ui?.howToPlay && <Button onClick={() => setReading(true)}>How to play</Button>}

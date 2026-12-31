@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import { useLayoutEffect, useState, type CSSProperties, type ReactNode } from "react";
 
 export interface PlayerInfo {
   id: string;
@@ -34,4 +34,20 @@ export function PlayerBadge({ player, active, children }: PlayerBadgeProps) {
       {children}
     </span>
   );
+}
+
+/**
+ * Turns a colour such as `player.color` into one that a canvas or 3D scene understands. Looks it up
+ * inside the running game, so it follows the game's theme.
+ */
+export function useColor(color: string): string {
+  const [real, setReal] = useState("#888888");
+  useLayoutEffect(() => {
+    const probe = document.createElement("span");
+    probe.style.color = color;
+    (document.querySelector(".bg-play") ?? document.body).append(probe);
+    setReal(getComputedStyle(probe).color);
+    probe.remove();
+  }, [color]);
+  return real;
 }

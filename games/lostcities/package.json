@@ -1,0 +1,17 @@
+{
+  "name": "@bored/game-lostcities",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./rules": "./src/rules.ts",
+    "./ui": "./src/ui.tsx"
+  },
+  "dependencies": {
+    "@bored/engine": "*",
+    "@bored/table": "*",
+    "@bored/ui": "*",
+    "react": "^19.3.1",
+    "zod": "^4.6.7"
+  }
+}

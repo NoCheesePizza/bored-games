@@ -78,6 +78,17 @@ body { margin: 0; background: var(--bg-table); }
 .bg-app .bg-button-danger { color: var(--bg-danger); }
 .bg-app .bg-button-quiet { background: transparent; border-color: transparent; }
 .bg-button-wide { width: 100%; }
+.bg-app .bg-button-small { min-height: 2.25rem; padding: 0.15rem 0.7rem; font-size: 0.85rem; }
+
+.bg-check { display: grid; grid-template-columns: auto 1fr; gap: 0 0.6rem; align-items: center; min-height: 2.75rem; font-weight: 700; }
+.bg-check input { width: 1.4rem; height: 1.4rem; accent-color: var(--bg-accent); }
+.bg-check small { grid-column: 2; font-weight: 400; color: var(--bg-muted); }
+
+.bg-scores { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.bg-scores th, .bg-scores td { padding: 0.35rem 0.4rem; text-align: right; border-bottom: 1px solid var(--bg-line); }
+.bg-scores th { font-weight: 700; overflow-wrap: anywhere; }
+.bg-scores th:first-child { text-align: left; }
+.bg-scores tfoot * { font-weight: 800; font-size: 1.15rem; border-bottom: none; }
 
 .bg-field { display: grid; gap: 0.25rem; font-weight: 700; }
 .bg-field input, .bg-field select, .bg-field textarea {
@@ -161,20 +172,24 @@ body { margin: 0; background: var(--bg-table); }
   background: var(--bg-surface); border-bottom: 1px solid var(--bg-line);
 }
 .bg-bar-status { flex: 1; min-width: 0; font-weight: 800; }
-.bg-strip { grid-area: players; display: flex; gap: 0.4rem; padding: 0.4rem 0.75rem; overflow-x: auto; }
-.bg-strip > * { flex: none; max-width: 12rem; padding: 0.2rem 0.6rem 0.2rem 0.2rem; border-radius: 2rem; border: 2px solid transparent; }
+.bg-strip { grid-area: players; display: flex; gap: 0.4rem; padding: 0.4rem 0.75rem; overflow-x: auto; scrollbar-width: none; }
+.bg-player-extra { white-space: nowrap; }
+.bg-strip > * { flex: none; max-width: 17rem; padding: 0.2rem 0.6rem 0.2rem 0.2rem; border-radius: 2rem; border: 2px solid transparent; }
 .bg-strip .bg-player-active { border-color: var(--player); background: var(--bg-surface); }
 .bg-alerts { grid-area: alerts; display: grid; gap: 0.4rem; padding: 0 0.75rem; }
 .bg-alerts:empty { display: none; }
 .bg-alerts > * { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; margin-block: 0.2rem; }
 .bg-stage { grid-area: stage; min-width: 0; min-height: 0; overflow: auto; padding: 0.75rem; }
+.bg-play-edge .bg-stage { padding: 0; overflow: hidden; }
+.bg-play-edge .bg-bar-status { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 @media (orientation: landscape) {
   .bg-play {
     grid-template: "bar bar" auto "players alerts" auto "players stage" minmax(0, 1fr) / clamp(8rem, 20vw, 16rem) minmax(0, 1fr);
   }
   .bg-strip { flex-direction: column; overflow: hidden auto; border-right: 1px solid var(--bg-line); }
-  .bg-strip > * { max-width: 100%; }
+  .bg-strip > * { max-width: 100%; flex-wrap: wrap; row-gap: 0; }
+  .bg-player-extra { flex-basis: 100%; padding-left: 2.6rem; }
 }
 /* A phone on its side has very little height. */
 @media (orientation: landscape) and (max-height: 30rem) {

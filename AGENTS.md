@@ -2,7 +2,8 @@
 
 One server and one website run many turn-based games for a small group of friends. Read this before
 adding or changing a game. [README.md](README.md) covers the rules API, saves and settings, and
-[packages/ui/README.md](packages/ui/README.md) lists the UI pieces that already exist.
+[packages/ui/README.md](packages/ui/README.md) and [packages/table/README.md](packages/table/README.md)
+list the UI pieces that already exist.
 
 ## Where code goes
 
@@ -22,12 +23,17 @@ this. If a check gets in the way, the missing feature probably belongs in a pack
 
 ## Building UI
 
+A game that would be a physical board or card game goes on the 3D table in `packages/table`. Word games,
+quizzes and other games made of text use the flat blocks in `packages/ui`. On the table, make things
+physical where you can: drag cards and pieces, print values on them, and let players look closer instead
+of opening a panel. Fall back to flat UI over the table when that would be awkward.
+
 For each thing the board needs:
 
-1. **Look for it** in [packages/ui/README.md](packages/ui/README.md). Use it if it fits.
+1. **Look for it** in the README of `packages/ui` or `packages/table`. Use it if it fits.
 2. **Nearly fits?** Extend the shared one with an optional prop. Existing games must look the same.
 3. **Missing, but generic** (cards, hands, dice, hex cells, voting, text answers, pan and zoom)?
-   Build a generic version in `packages/ui/src/blocks` first, then customise it from the game.
+   Build a generic version in `packages/ui/src/blocks` or `packages/table/src` first, then customise it from the game.
 4. **Only makes sense in this game?** Keep it in the game. Move the common part to the library when a
    second game wants it.
 
@@ -39,7 +45,7 @@ What makes a block generic:
 - Only build what the current game uses. Do not add options in case they are useful one day.
 - Colours, radii and fonts come from the `--bg-*` variables in `styles.css`, so games can restyle it.
 - It works by touch, mouse and keyboard, and has a label for screen readers.
-- It is exported from `packages/ui/src/index.ts` and listed in `packages/ui/README.md`.
+- It is exported from the package's `index.ts` and listed in its README.
 
 The frame already shows whose turn it is, timers, players, scores, pausing, reconnecting, resuming
 and game over. Do not rebuild these in a board. If every game would benefit from a change to them,
@@ -47,13 +53,14 @@ change the frame.
 
 ## Adding a game
 
-Copy `games/tictactoe`, which is a complete example.
+Copy `games/tictactoe` for a flat game, or `games/lostcities` for one on the 3D table.
 
 1. **Agree on the rules** with the user first: player count, turn order, hidden information, timers,
    how it ends, and what happens if someone leaves.
 2. **Write `src/rules.ts`** with no UI or networking. Test it in `test/` using `GameSession`,
    including illegal moves, every way the game can end, and that `view` hides what it should.
-3. **Write `src/ui.tsx`** with a `Board`. Add `Settings` and `howToPlay` if they apply.
+3. **Write `src/ui.tsx`** with a `Board`. Add `settings` (yes or no choices
+   the lobby draws for you), `howToPlay`, `PlayerStatus` and `Summary` if they apply.
 4. **Register it** in `apps/server/src/games.ts` and `apps/web/src/games.ts`, and add the package to
    the `dependencies` of both apps. Then run `npm install`.
 5. **Play it** with `npm run dev`, in two tabs, the second with `?player=2`. Check a phone in portrait
@@ -79,6 +86,8 @@ the device. Choose one approach:
 - **Fixed shape:** wrap it in `FitBoard`, or use `Grid`.
 - **Text or lists:** let it reflow. The board area scrolls by itself.
 - **Needs all the space:** set `fullscreen: true`.
+- **3D table:** set `edgeToEdge: true`, load the board with `lazy`, and use `useWide` to lay it out
+  differently for tall and wide screens.
 
 Asking players to rotate their phone is a last resort.
 
@@ -92,4 +101,4 @@ Asking players to rotate their phone is a last resort.
   new package, add it there.
 - Commit whenever you think it makes sense, without asking. Run `npm run check` first, and keep each
   commit to one finished piece of work. Ask before pushing, since that can update the live site.
-- Keep this file and `packages/ui/README.md` up to date when you change how things work.
+- Keep this file and the package READMEs up to date when you change how things work.

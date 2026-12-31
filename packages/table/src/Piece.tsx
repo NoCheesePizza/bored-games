@@ -1,0 +1,166 @@
+import { useFrame } from "@react-three/fiber";
+import { RigidBody, type RapierRigidBody } from "@react-three/rapier";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { Euler, MathUtils, Quaternion, Vector3 } from "three";
+import { useDrag } from "./drag.js";
+import { easeOut, type Vec3 } from "./pose.js";
+import { useTable, type Zone } from "./store.js";
+
+// Rapier's own numbers for these.
+const DYNAMIC = 0;
+const KINEMATIC = 2;
+
+const WALK_SECONDS = 0.5;
+/** How long a knocked-over piece lies there before it stands up again. */
+const PLAY_SECONDS = 2.5;
+const LONGEST_PLAY_SECONDS = 7;
+const SETTLE_MS = 1500;
+const UPRIGHT = new Quaternion();
+
+export interface PieceProps {
+  id: string;
+  /** Where it belongs. When this changes, the piece walks there. */
+  position: Vec3;
+  kind?: string;
+  data?: unknown;
+  /** Whether it can be picked up. It is only a toy unless a drop zone accepts it. */
+  grab?: boolean;
+  /** Replaces the usual tap, which knocks it over. */
+  onTap?: () => void;
+  /** Draws attention to it. */
+  highlight?: boolean;
+  children: ReactNode;
+}
+
+/**
+ * A solid piece that can be picked up, thrown and knocked over. Playing with it never changes the
+ * game: it goes back to its place by itself after a while.
+ */
+export function Piece({ id, position, kind = "piece", data, grab = true, onTap, highlight, children }: PieceProps) {
+  const table = useTable();
+  const body = useRef<RapierRigidBody>(null);
+  const home = useMemo(() => new Vector3(...position), [position.join()]);
+  const first = useRef(position);
+  const mode = useRef<"rest" | "held" | "walk" | "wait">("rest");
+  const walk = useRef({ from: new Vector3(), turned: new Quaternion(), progress: 0 });
+  const away = useRef({ still: 0, total: 0 });
+  const speed = useRef(new Vector3());
+
+  const goTo = (next: "held" | "walk" | "wait") => {
+    const b = body.current;
+    if (!b) return;
+    const { x, y, z } = b.translation();
+    const r = b.rotation();
+    walk.current = { from: new Vector3(x, y, z), turned: new Quaternion(r.x, r.y, r.z, r.w), progress: 0 };
+    away.current = { still: 0, total: 0 };
+    mode.current = next;
+    b.setBodyType(KINEMATIC, true);
+  };
+
+  const mounted = useRef(false);
+  useEffect(() => {
+    if (mounted.current && mode.current !== "held") goTo("walk");
+    mounted.current = true;
+  }, [home]);
+
+  const release = (zone: Zone | null) => {
+    const b = body.current;
+    if (!b) return;
+    if (zone) {
+      goTo("wait");
+      const walkHome = () => mode.current === "wait" && goTo("walk");
+      void Promise.resolve(zone.onDrop({ id, kind, data })).then((worked) =>
+        worked === false ? walkHome() : setTimeout(walkHome, SETTLE_MS),
+      );
+      return;
+    }
+    // Let it fly.
+    mode.current = "rest";
+    b.setBodyType(DYNAMIC, true);
+    const v = speed.current.clone().multiplyScalar(0.8).clampLength(0, 16);
+    b.setLinvel({ x: v.x, y: Math.min(5, v.length() * 0.3), z: v.z }, true);
+    b.setAngvel({ x: v.z * 1.2, y: v.x * 0.5, z: -v.x * 1.2 }, true);
+  };
+
+  const poke = () => {
+    const b = body.current;
+    if (!b || mode.current !== "rest") return;
+    const angle = Math.random() * Math.PI * 2;
+    b.setLinvel({ x: Math.cos(angle) * 1.5, y: 2.5, z: Math.sin(angle) * 1.5 }, true);
+    b.setAngvel({ x: Math.sin(angle) * 9, y: 4, z: -Math.cos(angle) * 9 }, true);
+  };
+
+  const drag = useDrag({
+    item: { id, kind, data },
+    grab,
+    onRelease: release,
+    onTap: onTap ?? poke,
+    onMove: () => {
+      if (mode.current === "held") return;
+      speed.current.set(0, 0, 0);
+      goTo("held");
+    },
+  });
+
+  useFrame((_, frame) => {
+    const b = body.current;
+    if (!b) return;
+    const delta = Math.min(frame, 0.05);
+    if (mode.current === "held" && drag.held.current) {
+      const at = new Vector3().copy(b.translation() as Vector3);
+      const next = at.clone().lerp(table.heldPosition(drag.held.current), 1 - Math.exp(-20 * delta));
+      speed.current.lerp(next.clone().sub(at).divideScalar(Math.max(delta, 0.004)), 0.35);
+      b.setNextKinematicTranslation(next);
+      // Swings as if held by the head.
+      const swing = (v: number) => MathUtils.clamp(v * 0.06, -0.7, 0.7);
+      b.setNextKinematicRotation(
+        new Quaternion().setFromEuler(new Euler(swing(speed.current.z), 0, -swing(speed.current.x))),
+      );
+    } else if (mode.current === "walk") {
+      const w = walk.current;
+      w.progress = Math.min(1, w.progress + delta / WALK_SECONDS);
+      const t = easeOut(w.progress);
+      const next = new Vector3().lerpVectors(w.from, home, t);
+      next.y += Math.sin(Math.PI * t) * Math.min(1.2, 0.35 + w.from.distanceTo(home) * 0.12);
+      b.setNextKinematicTranslation(next);
+      b.setNextKinematicRotation(new Quaternion().slerpQuaternions(w.turned, UPRIGHT, t));
+      if (w.progress < 1) return;
+      mode.current = "rest";
+      b.setTranslation(home, true);
+      b.setRotation(UPRIGHT, true);
+      b.setBodyType(DYNAMIC, true);
+      b.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      b.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    } else if (mode.current === "rest") {
+      const at = new Vector3().copy(b.translation() as Vector3);
+      const r = b.rotation();
+      const tilted = new Vector3(0, 1, 0).applyQuaternion(new Quaternion(r.x, r.y, r.z, r.w)).y < 0.95;
+      if (!tilted && at.distanceTo(home) < 0.12) {
+        away.current = { still: 0, total: 0 };
+        return;
+      }
+      const v = b.linvel();
+      const moving = Math.hypot(v.x, v.y, v.z) > 0.15;
+      away.current.total += delta;
+      away.current.still = moving ? 0 : away.current.still + delta;
+      const { still, total } = away.current;
+      if (at.y < -1.5 || still > PLAY_SECONDS || total > LONGEST_PLAY_SECONDS) goTo("walk");
+    }
+  });
+
+  return (
+    <RigidBody
+      ref={body}
+      colliders="hull"
+      position={first.current}
+      friction={0.8}
+      restitution={0.25}
+      linearDamping={0.4}
+      angularDamping={0.8}
+      ccd
+    >
+      <group onPointerDown={drag.onPointerDown}>{children}</group>
+      {highlight && <pointLight position={[0, 1.3, 0]} color="#ffd76a" intensity={2.5} distance={2.2} />}
+    </RigidBody>
+  );
+}
