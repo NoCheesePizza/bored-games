@@ -1,17 +1,18 @@
-import { createHash, randomInt } from "node:crypto";
+import { randomInt } from "node:crypto";
 import { createServer, type Server as HttpServer } from "node:http";
-import type { AddressInfo } from "node:net";
+import type { AddressInfo, Socket as TcpSocket } from "node:net";
 import { RuleError, type GameDefinition, type PlayerId } from "@bored/engine";
 import type {
   ClientToServerEvents,
   NoRoomReason,
   Request,
   Response,
+  RoomSave,
   ServerToClientEvents,
 } from "@bored/protocol";
 import { Server, type Socket } from "socket.io";
 import { RequestError } from "./errors.js";
-import { requestIdSchema, requestSchema, tokenSchema } from "./requests.js";
+import { requestIdSchema, requestSchema, playerIdSchema } from "./requests.js";
 import { gameInfo, Room } from "./room.js";
 
 export interface GameServerOptions {
@@ -27,12 +28,15 @@ export interface GameServerOptions {
   /** How long a room survives with nobody connected. */
   emptyRoomMs?: number;
   maxRooms?: number;
+  /** Send saves at most this often per room, so rapid changes do not use much bandwidth. */
+  saveIntervalMs?: number;
 }
 
 export interface GameServer {
   http: HttpServer;
   /** Returns the port, which is useful when asking for port 0. */
   listen(port: number): Promise<number>;
+  /** Sends everyone a final save first, so call this when the host asks the server to stop. */
   close(): Promise<void>;
 }
 
@@ -44,10 +48,13 @@ interface Player {
   room: Room | null;
   /** Last snapshot sent on this socket, so unchanged ones can be skipped. */
   lastSent: string;
+  lastSave: string;
   /** Replies to recent requests, for when one is sent again because its reply got lost. */
   replies: Map<string, Response>;
 }
 
+/** Enough for the final saves to go out. */
+const SHUTDOWN_MS = 1000;
 const REMEMBERED_REPLIES = 100;
 /** No vowels, so codes never spell words, and no letters that are easily confused. */
 const CODE_LETTERS = "BCDFGHJKLMNPQRSTVWXZ";
@@ -62,6 +69,7 @@ export function createGameServer(options: GameServerOptions): GameServer {
     leaderTimeoutMs = 60_000,
     emptyRoomMs = 10 * 60_000,
     maxRooms = 500,
+    saveIntervalMs = 1000,
   } = options;
 
   const games = new Map(options.games.map((game) => [game.id, game]));
@@ -70,6 +78,8 @@ export function createGameServer(options: GameServerOptions): GameServer {
   const players = new Map<PlayerId, Player>();
   const rooms = new Map<string, Room>();
   const emptyTimers = new Map<Room, ReturnType<typeof setTimeout>>();
+  /** Rooms that sent a save recently. The next one waits for the timer. */
+  const saveTimers = new Map<Room, ReturnType<typeof setTimeout>>();
 
   const http = createServer((req, res) => {
     const path = req.url?.split("?")[0];
@@ -91,6 +101,12 @@ export function createGameServer(options: GameServerOptions): GameServer {
     }
   });
 
+  const connections = new Set<TcpSocket>();
+  http.on("connection", (connection) => {
+    connections.add(connection);
+    connection.on("close", () => connections.delete(connection));
+  });
+
   const io = new Server<ClientToServerEvents, ServerToClientEvents, Record<string, never>, { playerId: PlayerId }>(
     http,
     {
@@ -102,7 +118,7 @@ export function createGameServer(options: GameServerOptions): GameServer {
       },
       pingInterval: pingIntervalMs,
       pingTimeout: pingTimeoutMs,
-      maxHttpBufferSize: 64 * 1024,
+      maxHttpBufferSize: 5 * 1024 * 1024, // saves can be large
       serveClient: false,
     },
   );
@@ -116,12 +132,35 @@ export function createGameServer(options: GameServerOptions): GameServer {
     player.socket.emit("room", { you: player.id, serverNow: Date.now(), room, ...(reason && { reason }) });
   }
 
-  function createRoom(definition: GameDefinition): Room {
+  function sendSaves(room: Room): void {
+    const key = `${room.uid}.${room.saveKey}`;
+    const waiting = room.memberIds
+      .map((id) => players.get(id))
+      .filter((player) => player?.socket && player.room === room && player.lastSave !== key) as Player[];
+    if (waiting.length === 0) return;
+    const update = room.save();
+    for (const player of waiting) {
+      player.lastSave = key;
+      player.socket!.emit("save", update);
+    }
+  }
+
+  function scheduleSaves(room: Room): void {
+    if (saveTimers.has(room)) return;
+    sendSaves(room);
+    const timer = setTimeout(() => {
+      saveTimers.delete(room);
+      if (rooms.get(room.code) === room) sendSaves(room);
+    }, saveIntervalMs);
+    saveTimers.set(room, timer);
+  }
+
+  function createRoom(definition: GameDefinition, preferredCode?: string): Room {
     if (rooms.size >= maxRooms) throw new RequestError("server_full", "The server is full, try again later");
-    let code: string;
-    do {
+    let code = preferredCode ?? "";
+    while (!code || rooms.has(code)) {
       code = Array.from({ length: CODE_LENGTH }, () => CODE_LETTERS[randomInt(CODE_LETTERS.length)]).join("");
-    } while (rooms.has(code));
+    }
 
     const room: Room = new Room(
       code,
@@ -130,8 +169,9 @@ export function createGameServer(options: GameServerOptions): GameServer {
         onChange: () => {
           for (const id of room.memberIds) {
             const member = players.get(id);
-            if (member) sendRoom(member);
+            if (member?.room === room) sendRoom(member);
           }
+          scheduleSaves(room);
         },
         logError,
       },
@@ -144,11 +184,13 @@ export function createGameServer(options: GameServerOptions): GameServer {
   function closeRoom(room: Room): void {
     clearTimeout(emptyTimers.get(room));
     emptyTimers.delete(room);
+    clearTimeout(saveTimers.get(room));
+    saveTimers.delete(room);
     rooms.delete(room.code);
     room.dispose();
     for (const id of room.memberIds) {
       const player = players.get(id);
-      if (!player) continue;
+      if (player?.room !== room) continue;
       player.room = null;
       sendRoom(player, "closed");
       forgetIfGone(player);
@@ -183,6 +225,42 @@ export function createGameServer(options: GameServerOptions): GameServer {
     forgetIfGone(player);
   }
 
+  function restoreRoom(player: Player, save: RoomSave, stoppedAt: number, name: string): void {
+    const definition = requireGame(save.gameId);
+    let room = [...rooms.values()].find((r) => r.uid === save.uid);
+
+    if (!room || room.isMissing(save)) {
+      if ((definition.saveVersion ?? 1) !== save.gameVersion) {
+        throw new RequestError("bad_save", "This game has been updated, so the save no longer works");
+      }
+      const target = room ?? createRoom(definition, save.code);
+      try {
+        target.load(save, definition, stoppedAt);
+      } catch (error) {
+        logError(`Could not restore a save of ${save.gameId}`, error);
+        if (!room) closeRoom(target);
+        throw new RequestError("bad_save", "That save could not be loaded");
+      }
+      room = target;
+
+      // Bring back everyone who is online now, and hold the seats of those who are not.
+      for (const id of room.memberIds) {
+        const member = getPlayer(id);
+        if (member.room && member.room !== room) continue;
+        member.room = room;
+        if (member.socket) room.setConnected(id, true);
+      }
+    }
+
+    if (player.room !== room) enterRoom(player, room, name);
+    for (const id of room.memberIds) {
+      const member = players.get(id);
+      if (member?.room === room) sendRoom(member);
+    }
+    checkEmpty(room);
+    scheduleSaves(room);
+  }
+
   function requireGame(id: string): GameDefinition {
     const game = games.get(id);
     if (!game) throw new RequestError("game_not_found", "That game is not available");
@@ -201,6 +279,8 @@ export function createGameServer(options: GameServerOptions): GameServer {
       }
       case "leaveRoom":
         return exitRoom(player, "left");
+      case "restoreRoom":
+        return restoreRoom(player, request.save, request.stoppedAt, request.name);
     }
 
     const room = player.room;
@@ -212,6 +292,10 @@ export function createGameServer(options: GameServerOptions): GameServer {
         return room.setSpectating(player.id, request.spectating);
       case "act":
         return room.act(player.id, request.action, request.stamp);
+      case "setPaused":
+        return room.setPaused(request.paused);
+      case "continueGame":
+        return room.continueGame();
       case "setGame":
         return room.setGame(player.id, requireGame(request.gameId));
       case "setConfig":
@@ -225,7 +309,7 @@ export function createGameServer(options: GameServerOptions): GameServer {
       case "kick": {
         room.kick(player.id, request.playerId);
         const kicked = players.get(request.playerId);
-        if (kicked) {
+        if (kicked?.room === room) {
           kicked.room = null;
           sendRoom(kicked, "kicked");
           forgetIfGone(kicked);
@@ -249,28 +333,33 @@ export function createGameServer(options: GameServerOptions): GameServer {
     }
   }
 
+  function getPlayer(id: PlayerId): Player {
+    let player = players.get(id);
+    if (!player) {
+      player = { id, socket: null, room: null, lastSent: "", lastSave: "", replies: new Map() };
+      players.set(id, player);
+    }
+    return player;
+  }
+
   io.use((socket, next) => {
-    const token = tokenSchema.safeParse(socket.handshake.auth.token);
-    if (!token.success) return next(new Error("invalid token"));
-    // The public id is derived from the secret token, so it can be shown to everyone but not used
-    // to impersonate the player, and it stays the same after a server restart.
-    socket.data.playerId = createHash("sha256").update(token.data).digest("base64url").slice(0, 16);
+    // Players choose their own id and are trusted with it. That lets them keep it after a server
+    // restart, and take over their old seat from another device.
+    const id = playerIdSchema.safeParse(socket.handshake.auth.playerId);
+    if (!id.success) return next(new Error("invalid player id"));
+    socket.data.playerId = id.data;
     next();
   });
 
   io.on("connection", (socket) => {
     const id = socket.data.playerId;
-    let player = players.get(id);
-    if (!player) {
-      player = { id, socket: null, room: null, lastSent: "", replies: new Map() };
-      players.set(id, player);
-    }
-    const self = player;
+    const self = getPlayer(id);
 
     // Either a second tab, or an old connection the server has not noticed is dead.
     const old = self.socket;
     self.socket = socket;
     self.lastSent = "";
+    self.lastSave = "";
     if (old) {
       old.emit("replaced");
       old.disconnect(true);
@@ -311,6 +400,7 @@ export function createGameServer(options: GameServerOptions): GameServer {
       checkEmpty(self.room);
     }
     sendRoom(self, self.room ? undefined : "none");
+    if (self.room) scheduleSaves(self.room);
   });
 
   return {
@@ -324,12 +414,22 @@ export function createGameServer(options: GameServerOptions): GameServer {
         });
       }),
     close: async () => {
-      for (const room of rooms.values()) room.dispose();
+      for (const room of rooms.values()) {
+        sendSaves(room);
+        room.dispose();
+      }
+      for (const timer of saveTimers.values()) clearTimeout(timer);
+      saveTimers.clear();
       for (const timer of emptyTimers.values()) clearTimeout(timer);
       rooms.clear();
       emptyTimers.clear();
       players.clear();
+      // A connection that died silently never confirms that it is closed, so do not wait for it.
+      const force = setTimeout(() => {
+        for (const connection of connections) connection.destroy();
+      }, SHUTDOWN_MS);
       await io.close();
+      clearTimeout(force);
     },
   };
 }

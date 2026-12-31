@@ -1,5 +1,6 @@
-import { GameSession, type GameDefinition, type PlayerId } from "@bored/engine";
-import type { GameInfo, RoomMember, RoomSnapshot, RoomStatus } from "@bored/protocol";
+import { randomUUID } from "node:crypto";
+import { GameSession, type GameDefinition, type PlayerId, type SessionSave } from "@bored/engine";
+import type { GameInfo, RoomMember, RoomSave, RoomSnapshot, RoomStatus, SaveUpdate } from "@bored/protocol";
 import { RequestError } from "./errors.js";
 
 export interface RoomHooks {
@@ -22,6 +23,15 @@ export class Room {
   #leaderId: PlayerId = "";
   #leaderTimer: ReturnType<typeof setTimeout> | undefined;
   #notice: string | null = null;
+  #stopped: RoomSave["stopped"] = null;
+  /** Resume by itself once every player is back. Off when someone paused on purpose. */
+  #autoUnpause = false;
+
+  #uid: string = randomUUID();
+  #epoch = 0;
+  #revision = 0;
+  #lastSaved = "";
+  #restoredFrom: SaveUpdate["restoredFrom"] = null;
 
   constructor(
     readonly code: string,
@@ -31,6 +41,79 @@ export class Room {
   ) {
     this.#definition = definition;
     this.#config = structuredClone(definition.defaultConfig);
+  }
+
+  get uid(): string {
+    return this.#uid;
+  }
+
+  /** Changes whenever there is something new to save. */
+  get saveKey(): string {
+    this.#updateRevision();
+    return `${this.#epoch}.${this.#revision}.${this.#restoredFrom !== null}`;
+  }
+
+  save(): SaveUpdate {
+    this.#updateRevision();
+    const save: RoomSave = {
+      ...this.#content(),
+      format: 1,
+      uid: this.#uid,
+      epoch: this.#epoch,
+      revision: this.#revision,
+      savedAt: Date.now(),
+    };
+    return { save: structuredClone(save), restoredFrom: this.#restoredFrom };
+  }
+
+  /** Whether this save has progress from before the restart that the restored room is missing. */
+  isMissing(save: RoomSave): boolean {
+    const from = this.#restoredFrom;
+    if (!from || save.epoch >= this.#epoch) return false;
+    return save.epoch > from.epoch || (save.epoch === from.epoch && save.revision > from.revision);
+  }
+
+  /**
+   * Become the saved room. People already here stay connected. Throws, changing nothing, if the
+   * save does not work with the current rules.
+   */
+  load(save: RoomSave, definition: GameDefinition, stoppedAt: number): void {
+    const config = definition.config.parse(save.config);
+    const session = save.session && this.#restoreSession(definition, save.session, Math.max(stoppedAt, save.savedAt));
+
+    this.#session?.dispose();
+    this.#session = session;
+    this.#autoUnpause = true;
+    this.#definition = definition;
+    this.#config = config;
+    this.#notice = save.notice;
+    this.#stopped = save.stopped;
+    this.#leaderId = save.leaderId;
+
+    const here = new Map(this.#members);
+    this.#members.clear();
+    for (const { id, name, spectating } of save.members) {
+      this.#members.set(id, { id, name, spectating, connected: here.get(id)?.connected ?? false });
+    }
+    for (const [id, member] of here) if (!this.#members.has(id)) this.#members.set(id, member);
+
+    this.#uid = save.uid;
+    this.#epoch = Math.max(this.#epoch, save.epoch + 1);
+    this.#revision = save.revision;
+    this.#restoredFrom = { epoch: save.epoch, revision: save.revision };
+    this.#lastSaved = JSON.stringify(this.#content());
+
+    for (const player of session?.players ?? []) {
+      session!.setConnected(player, this.#members.get(player)?.connected ?? false);
+    }
+    clearTimeout(this.#leaderTimer);
+    this.#leaderTimer = undefined;
+    if (!this.#members.get(this.#leaderId)?.connected) this.#startLeaderTimer();
+    this.#unpauseIfReady();
+  }
+
+  has(id: PlayerId): boolean {
+    return this.#members.has(id);
   }
 
   get status(): RoomStatus {
@@ -56,10 +139,13 @@ export class Room {
       config: this.#config,
       game: this.#session?.snapshot(viewer) ?? null,
       notice: this.#notice,
+      canContinue: this.#stopped !== null,
     };
   }
 
   add(id: PlayerId, name: string): void {
+    // Someone from a restored game, coming back by typing the code.
+    if (this.#members.has(id)) return this.setConnected(id, true);
     this.#members.set(id, { id, name, connected: true, spectating: false });
     if (!this.#leaderId) this.#leaderId = id;
     const session = this.#session;
@@ -71,6 +157,7 @@ export class Room {
     const member = this.#members.get(id);
     if (!member) return;
     this.#members.delete(id);
+    this.#restoredFrom = null;
     if (id === this.#leaderId) this.#chooseLeader();
     this.#removeFromGame(member);
     this.hooks.onChange();
@@ -83,10 +170,7 @@ export class Room {
 
     const leader = this.#members.get(this.#leaderId);
     if (id === this.#leaderId && !connected) {
-      this.#leaderTimer = setTimeout(() => {
-        this.#chooseLeader();
-        this.hooks.onChange();
-      }, this.leaderTimeoutMs);
+      this.#startLeaderTimer();
     } else if (id === this.#leaderId) {
       clearTimeout(this.#leaderTimer);
       this.#leaderTimer = undefined;
@@ -96,6 +180,7 @@ export class Room {
     }
 
     this.#guard("onPresence", () => this.#session?.setConnected(id, connected));
+    this.#unpauseIfReady();
     this.hooks.onChange();
   }
 
@@ -114,6 +199,42 @@ export class Room {
   act(id: PlayerId, action: unknown, stamp: string): void {
     if (!this.#session) throw new RequestError("not_allowed", "No game is being played");
     this.#session.act(id, action, stamp);
+    this.#restoredFrom = null;
+    this.hooks.onChange();
+  }
+
+  /** Anyone can pause, and anyone can carry on without waiting for missing players. */
+  setPaused(paused: boolean): void {
+    const session = this.#session;
+    if (!session || this.status !== "playing") throw new RequestError("not_allowed", "No game is being played");
+    this.#autoUnpause = false;
+    if (paused) session.pause();
+    else this.#guard("onPresence", () => session.unpause());
+    this.hooks.onChange();
+  }
+
+  /** Undo a game ending early, for example because someone left by accident. */
+  continueGame(): void {
+    this.#requireNotPlaying();
+    const stopped = this.#stopped;
+    if (!stopped) throw new RequestError("not_allowed", "There is no game to continue");
+    let session: GameSession;
+    try {
+      session = this.#restoreSession(this.#definition, stopped.session, Date.now());
+    } catch (error) {
+      this.hooks.logError(`Could not continue ${this.#definition.id} (room ${this.code})`, error);
+      throw new RequestError("bad_save", "That game cannot be continued");
+    }
+    this.#endSession(null);
+    this.#session = session;
+    this.#autoUnpause = true;
+    const names = new Map(stopped.names);
+    for (const id of session.players) {
+      const member = this.#members.get(id);
+      if (!member) this.#members.set(id, { id, name: names.get(id) ?? "?", connected: false, spectating: false });
+      session.setConnected(id, member?.connected ?? false);
+    }
+    this.#unpauseIfReady();
     this.hooks.onChange();
   }
 
@@ -134,6 +255,7 @@ export class Room {
     } catch {
       throw new RequestError("bad_request", "Those settings are not valid");
     }
+    this.#restoredFrom = null;
     this.hooks.onChange();
   }
 
@@ -146,11 +268,7 @@ export class Room {
     const session = new GameSession(this.#definition, {
       players,
       config: this.#config,
-      onChange: () => this.hooks.onChange(),
-      onCrash: (error) => {
-        this.#crash("onTimer", error);
-        this.hooks.onChange();
-      },
+      ...this.#sessionHooks,
     });
     this.#endSession(null);
     this.#session = session;
@@ -160,7 +278,7 @@ export class Room {
   /** Also lets the leader abandon a game in progress. */
   backToLobby(id: PlayerId): void {
     this.#requireLeader(id);
-    this.#endSession(this.status === "playing" ? "The leader ended the game" : null);
+    this.#stopSession(this.status === "playing" ? "The leader ended the game" : null);
     this.hooks.onChange();
   }
 
@@ -186,6 +304,60 @@ export class Room {
     this.#endSession(null);
   }
 
+  readonly #sessionHooks = {
+    onChange: () => {
+      this.#restoredFrom = null;
+      this.hooks.onChange();
+    },
+    onCrash: (error: unknown) => {
+      this.#crash("onTimer", error);
+      this.hooks.onChange();
+    },
+  };
+
+  #restoreSession(definition: GameDefinition, save: SessionSave, stoppedAt: number): GameSession {
+    return GameSession.restore(definition, save, stoppedAt, this.#sessionHooks);
+  }
+
+  /** Everything worth saving, without the parts that change by themselves. */
+  #content(): Omit<RoomSave, "format" | "uid" | "epoch" | "revision" | "savedAt"> {
+    return {
+      code: this.code,
+      gameId: this.#definition.id,
+      gameName: this.#definition.name,
+      gameVersion: this.#definition.saveVersion ?? 1,
+      config: this.#config,
+      leaderId: this.#leaderId,
+      members: [...this.#members.values()].map(({ id, name, spectating }) => ({ id, name, spectating })),
+      status: this.status,
+      notice: this.#notice,
+      session: this.#session?.save() ?? null,
+      stopped: this.#stopped,
+    };
+  }
+
+  #updateRevision(): void {
+    const content = JSON.stringify(this.#content());
+    if (content === this.#lastSaved) return;
+    this.#lastSaved = content;
+    ++this.#revision;
+  }
+
+  #unpauseIfReady(): void {
+    const session = this.#session;
+    if (!session?.paused || !this.#autoUnpause) return;
+    if (!session.players.every((id) => this.#members.get(id)?.connected)) return;
+    this.#autoUnpause = false;
+    this.#guard("onPresence", () => session.unpause());
+  }
+
+  #startLeaderTimer(): void {
+    this.#leaderTimer = setTimeout(() => {
+      this.#chooseLeader();
+      this.hooks.onChange();
+    }, this.leaderTimeoutMs);
+  }
+
   #requireLeader(id: PlayerId): void {
     if (id !== this.#leaderId) throw new RequestError("not_allowed", "Only the leader can do that");
   }
@@ -205,9 +377,10 @@ export class Room {
   #removeFromGame(member: RoomMember): void {
     this.#guard("onLeave", () => {
       if (this.#session?.leave(member.id) === false) {
-        this.#endSession(`The game ended because ${member.name} left`);
+        this.#stopSession(`The game ended because ${member.name} left`, member);
       }
     });
+    this.#unpauseIfReady();
   }
 
   /** For changes nobody asked for as a move. If the rules fail here the game cannot carry on. */
@@ -221,12 +394,27 @@ export class Room {
 
   #crash(what: string, error: unknown): void {
     this.hooks.logError(`${this.#definition.id} failed in ${what} (room ${this.code})`, error);
-    this.#endSession("The game ended because of a bug");
+    this.#stopSession("The game ended because of a bug");
+  }
+
+  /** End a game that was not over yet, keeping it so it can be continued. */
+  #stopSession(notice: string | null, leaving?: RoomMember): void {
+    const session = this.status === "playing" ? this.#session!.save() : null;
+    this.#endSession(notice);
+    if (!session) return;
+    const names = session.players.map((id): [PlayerId, string] => [
+      id,
+      (this.#members.get(id) ?? (leaving?.id === id ? leaving : undefined))?.name ?? "?",
+    ]);
+    this.#stopped = { session, names };
   }
 
   #endSession(notice: string | null): void {
     this.#session?.dispose();
     this.#session = null;
     this.#notice = notice;
+    this.#stopped = null;
+    this.#restoredFrom = null;
+    this.#autoUnpause = false;
   }
 }

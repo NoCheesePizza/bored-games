@@ -1,3 +1,4 @@
+import { decode, encode } from "./encode.js";
 import { secureRandom, type Random } from "./random.js";
 import {
   RuleError,
@@ -6,10 +7,13 @@ import {
   type GameResult,
   type GameSnapshot,
   type PlayerId,
+  type SessionSave,
 } from "./types.js";
 
 /** setTimeout fires immediately for anything longer than this. */
 const MAX_TIMER_MS = 2 ** 31 - 1;
+/** After a restore, nobody should lose their turn the moment the game resumes. */
+const MIN_RESTORED_TIMER_MS = 5000;
 
 export interface SessionOptions<Config> {
   players: PlayerId[];
@@ -21,8 +25,9 @@ export interface SessionOptions<Config> {
   onCrash?: (error: unknown) => void;
 }
 
-interface Committed<State> {
-  state: State;
+interface Committed {
+  /** Kept encoded, so a restored game behaves exactly like one that never stopped. */
+  state: string;
   players: PlayerId[];
   timers: Map<string, number>;
   active: PlayerId[];
@@ -37,12 +42,58 @@ interface Committed<State> {
 export class GameSession<State extends object = any, Action = any, View = any, Config = any> {
   readonly #definition: GameDefinition<State, Action, View, Config>;
   readonly #options: SessionOptions<Config>;
-  readonly #id = secureRandom.int(2 ** 32).toString(36);
-  #current: Committed<State>;
+  readonly #id: string;
+  readonly #connected: Map<PlayerId, boolean>;
+  readonly #wanted: Map<PlayerId, boolean>;
+  #pausedAt: number | null = null;
+  #current: Committed;
   #timeout: ReturnType<typeof setTimeout> | undefined;
   #disposed = false;
 
-  constructor(definition: GameDefinition<State, Action, View, Config>, options: SessionOptions<Config>) {
+  /**
+   * Carry on from a save. The game starts paused, with its timers as they were at `stoppedAt`.
+   * Throws if the save does not fit the rules.
+   */
+  static restore<State extends object, Action, View, Config>(
+    definition: GameDefinition<State, Action, View, Config>,
+    save: SessionSave,
+    stoppedAt: number,
+    options: Omit<SessionOptions<Config>, "players" | "config"> = {},
+  ): GameSession<State, Action, View, Config> {
+    const config = definition.config.parse(save.config);
+    return new GameSession(definition, { ...options, players: save.players, config }, { save, stoppedAt });
+  }
+
+  constructor(
+    definition: GameDefinition<State, Action, View, Config>,
+    options: SessionOptions<Config>,
+    restored?: { save: SessionSave; stoppedAt: number },
+  ) {
+    this.#definition = definition;
+    this.#options = options;
+    if (restored) {
+      const { save, stoppedAt } = restored;
+      this.#id = save.id;
+      this.#connected = new Map(save.connected);
+      this.#wanted = new Map(save.connected);
+      const pausedAt = save.pausedAt ?? stoppedAt;
+      this.#pausedAt = pausedAt;
+      const timers = new Map(
+        save.timers.map(([name, endsAt]) => [name, Math.max(endsAt, pausedAt + MIN_RESTORED_TIMER_MS)]),
+      );
+      this.#current = this.#evaluate(decode(save.state) as State, [...save.players], timers, {
+        active: save.active,
+        activations: new Map(save.activations),
+        step: save.step,
+        stepCount: save.stepCount,
+      });
+      if (this.#current.result) this.#pausedAt = null;
+      return;
+    }
+
+    this.#id = secureRandom.int(2 ** 32).toString(36);
+    this.#connected = new Map(options.players.map((id) => [id, true]));
+    this.#wanted = new Map(this.#connected);
     const count = options.players.length;
     if (count < definition.minPlayers || count > definition.maxPlayers) {
       throw new RuleError(
@@ -51,8 +102,6 @@ export class GameSession<State extends object = any, Action = any, View = any, C
           : `This game needs ${definition.minPlayers} to ${definition.maxPlayers} players`,
       );
     }
-    this.#definition = definition;
-    this.#options = options;
 
     const players = [...options.players];
     const timers = new Map<string, number>();
@@ -71,14 +120,61 @@ export class GameSession<State extends object = any, Action = any, View = any, C
 
   /** Anyone who is not a player gets the spectator's view. */
   snapshot(viewer: PlayerId | null): GameSnapshot<View> {
-    const { snapshots } = this.#current;
-    return structuredClone(snapshots.get(viewer) ?? snapshots.get(null)!) as GameSnapshot<View>;
+    const { snapshots, timers } = this.#current;
+    const pausedAt = this.#pausedAt;
+    return {
+      ...structuredClone(snapshots.get(viewer) ?? snapshots.get(null)!),
+      timers: [...timers].map(([name, endsAt]) => ({
+        name,
+        endsAt,
+        pausedMsLeft: pausedAt === null ? null : Math.max(0, endsAt - pausedAt),
+      })),
+      paused: pausedAt !== null,
+    } as GameSnapshot<View>;
+  }
+
+  save(): SessionSave {
+    const { state, players, timers, active, activations, step, stepCount } = this.#current;
+    return structuredClone({
+      id: this.#id,
+      config: this.#options.config,
+      state,
+      players,
+      timers: [...timers],
+      active,
+      activations: [...activations],
+      step,
+      stepCount,
+      connected: [...this.#connected],
+      pausedAt: this.#pausedAt,
+    });
+  }
+
+  get paused(): boolean {
+    return this.#pausedAt !== null;
+  }
+
+  /** Stops timers and moves until `unpause`. */
+  pause(): void {
+    if (this.#pausedAt !== null || this.#current.result) return;
+    this.#pausedAt = Date.now();
+    this.#schedule();
+  }
+
+  unpause(): void {
+    if (this.#pausedAt === null) return;
+    const pausedFor = Date.now() - this.#pausedAt;
+    this.#pausedAt = null;
+    for (const [name, endsAt] of this.#current.timers) this.#current.timers.set(name, endsAt + pausedFor);
+    this.#schedule();
+    for (const [player, connected] of this.#wanted) this.setConnected(player, connected);
   }
 
   /** Throws a RuleError if the move is not allowed. */
   act(player: PlayerId, input: unknown, stamp?: string): void {
     const current = this.#current;
     if (current.result) throw new RuleError("The game is over");
+    if (this.paused) throw new RuleError("The game is paused");
     if (!current.players.includes(player)) throw new RuleError("You are not playing in this game");
     if (stamp !== undefined && stamp !== this.#stamp(current, player)) {
       throw new RuleError("Too late, the game has moved on");
@@ -108,6 +204,8 @@ export class GameSession<State extends object = any, Action = any, View = any, C
       (state, ctx) => this.#definition.onJoin!(state, player, ctx),
       [...this.#current.players, player],
     );
+    this.#connected.set(player, true);
+    this.#wanted.set(player, true);
   }
 
   /** Returns false if the game cannot continue without this player. */
@@ -117,11 +215,18 @@ export class GameSession<State extends object = any, Action = any, View = any, C
     const remaining = players.filter((id) => id !== player);
     if (!this.#definition.onLeave || remaining.length === 0) return false;
     this.#change((state, ctx) => this.#definition.onLeave!(state, player, ctx), remaining);
+    this.#connected.delete(player);
+    this.#wanted.delete(player);
     return true;
   }
 
   setConnected(player: PlayerId, connected: boolean): void {
-    if (this.#current.result || !this.#definition.onPresence || !this.#current.players.includes(player)) return;
+    if (this.#current.result || !this.#current.players.includes(player)) return;
+    this.#wanted.set(player, connected);
+    // While paused, people coming and going should not affect the game. `unpause` catches up.
+    if (this.paused || this.#connected.get(player) === connected) return;
+    this.#connected.set(player, connected);
+    if (!this.#definition.onPresence) return;
     this.#change((state, ctx) => this.#definition.onPresence!(state, player, connected, ctx));
   }
 
@@ -131,7 +236,7 @@ export class GameSession<State extends object = any, Action = any, View = any, C
   }
 
   #context(players: PlayerId[], timers: Map<string, number>): GameContext<Config> {
-    const now = Date.now();
+    const now = this.#pausedAt ?? Date.now();
     return {
       players: [...players],
       config: structuredClone(this.#options.config),
@@ -153,7 +258,7 @@ export class GameSession<State extends object = any, Action = any, View = any, C
     timers = new Map(this.#current.timers),
   ): void {
     if (this.#disposed) throw new RuleError("The game has ended");
-    const state = structuredClone(this.#current.state);
+    const state = decode(this.#current.state) as State;
     if (run(state, this.#context(players, timers)) instanceof Promise) {
       throw new Error("Game rules must not be async");
     }
@@ -165,8 +270,8 @@ export class GameSession<State extends object = any, Action = any, View = any, C
     state: State,
     players: PlayerId[],
     timers: Map<string, number>,
-    previous: Committed<State> | null,
-  ): Committed<State> {
+    previous: Pick<Committed, "active" | "activations" | "step" | "stepCount"> | null,
+  ): Committed {
     const definition = this.#definition;
     const result = definition.result(state);
     const active = result ? [] : [...new Set(definition.activePlayers(state))];
@@ -186,8 +291,8 @@ export class GameSession<State extends object = any, Action = any, View = any, C
       if (!previous?.active.includes(id)) activations.set(id, (activations.get(id) ?? 0) + 1);
     }
 
-    const next: Committed<State> = {
-      state,
+    const next: Committed = {
+      state: encode(state),
       players,
       timers,
       active,
@@ -198,7 +303,6 @@ export class GameSession<State extends object = any, Action = any, View = any, C
       snapshots: new Map(),
     };
 
-    const timerList = [...timers].map(([name, endsAt]) => ({ name, endsAt }));
     for (const viewer of [...players, null]) {
       const view = definition.view(state, viewer);
       assertJson(view, "view");
@@ -210,7 +314,8 @@ export class GameSession<State extends object = any, Action = any, View = any, C
           active: result ? [] : (definition.visibleActive?.(state, viewer) ?? active),
           canAct: viewer !== null && active.includes(viewer),
           stamp: viewer === null ? "" : this.#stamp(next, viewer),
-          timers: timerList,
+          timers: [],
+          paused: false,
           result,
         }),
       );
@@ -218,13 +323,13 @@ export class GameSession<State extends object = any, Action = any, View = any, C
     return next;
   }
 
-  #stamp(committed: Committed<State>, player: PlayerId): string {
+  #stamp(committed: Committed, player: PlayerId): string {
     return `${this.#id}.${committed.activations.get(player) ?? 0}.${committed.stepCount}`;
   }
 
   #schedule(): void {
     clearTimeout(this.#timeout);
-    if (this.#disposed || this.#current.timers.size === 0) return;
+    if (this.#disposed || this.paused || this.#current.timers.size === 0) return;
     const [name, endsAt] = [...this.#current.timers].reduce((a, b) => (b[1] < a[1] ? b : a));
     this.#timeout = setTimeout(() => this.#fire(name, endsAt), Math.max(0, endsAt - Date.now()));
   }

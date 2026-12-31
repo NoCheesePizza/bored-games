@@ -14,7 +14,7 @@ it("plays a full game, then another", async () => {
   await until(b, (s) => s.room?.status === "playing" && s.room.game?.view.total === 0);
 });
 
-it("keeps secrets from other players, and never reveals tokens", async () => {
+it("keeps secrets from other players", async () => {
   const { a, b } = await startGame();
   expect(JSON.stringify(a.getState())).not.toContain(`secret of ${b.getState().playerId}`);
   expect(b.getState().room!.game!.view.secret).toBe(`secret of ${b.getState().playerId}`);

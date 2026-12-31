@@ -17,7 +17,7 @@ export interface GameContext<Config> {
   readonly players: readonly PlayerId[];
   readonly config: Config;
   readonly random: Random;
-  /** Current time in milliseconds. */
+  /** Current time in milliseconds. Stands still while the game is paused. */
   readonly now: number;
   /** Start a timer, replacing any timer with the same name. Players can see timer names. */
   setTimer(name: string, ms: number): void;
@@ -35,14 +35,20 @@ export interface GameResult {
  * The rules of one game. Functions change `state` directly: they are given a copy, which is
  * thrown away if they throw, so a rejected move can never leave the state half changed.
  *
- * `state` must be plain data (no functions or class instances). Maps and Sets are fine in state
- * but not in views, because views are sent as JSON.
+ * `state` must be plain data (no functions or class instances), because it is saved after every
+ * change. Maps and Sets are fine in state but not in views. Refer to things by id: if two parts of
+ * the state point at the same object, they become separate copies after the move.
  */
 export interface GameDefinition<State extends object = any, Action = any, View = any, Config = any> {
   id: string;
   name: string;
   minPlayers: number;
   maxPlayers: number;
+  /**
+   * Raise this when an update changes the shape of `state`, so older saves are refused with a
+   * clear message instead of misbehaving. Defaults to 1.
+   */
+  saveVersion?: number;
   defaultConfig: Config;
   config: Parser<Config>;
   action: Parser<Action>;
@@ -99,6 +105,8 @@ export interface TimerSnapshot {
   name: string;
   /** Server time in milliseconds. */
   endsAt: number;
+  /** Time left while the game is paused, otherwise null. */
+  pausedMsLeft: number | null;
 }
 
 /** Everything one viewer needs to draw the game from scratch. */
@@ -110,5 +118,23 @@ export interface GameSnapshot<View = unknown> {
   /** Sent back with each action so the game can tell when it is out of date. */
   stamp: string;
   timers: TimerSnapshot[];
+  paused: boolean;
   result: GameResult | null;
+}
+
+/** Everything needed to carry on a game later, even in another process. Plain JSON. */
+export interface SessionSave {
+  id: string;
+  config: unknown;
+  /** Made by `encode`. */
+  state: string;
+  players: PlayerId[];
+  timers: [name: string, endsAt: number][];
+  active: PlayerId[];
+  activations: [PlayerId, number][];
+  step: string;
+  stepCount: number;
+  /** What the rules were last told about who is connected. */
+  connected: [PlayerId, boolean][];
+  pausedAt: number | null;
 }

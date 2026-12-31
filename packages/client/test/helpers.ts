@@ -88,6 +88,14 @@ export class Proxy {
   loseReplies(lose: boolean) {
     this.#dropReplies = lose;
   }
+  /** Break every connection at once, as if the server had crashed. */
+  cut() {
+    for (const { up, down } of this.#links) {
+      up.destroy();
+      down.destroy();
+    }
+    this.#links.clear();
+  }
   close() {
     for (const { up, down } of this.#links) {
       up.destroy();
@@ -99,14 +107,16 @@ export class Proxy {
 
 export async function setup(options: Partial<GameServerOptions> = {}) {
   const errors: string[] = [];
-  const create = () =>
+  const create = (overrides: Partial<GameServerOptions> = {}) =>
     createGameServer({
       games: [adding],
       origins: "*",
       pingIntervalMs: 100,
       pingTimeoutMs: 200,
+      saveIntervalMs: 20,
       logError: (message) => errors.push(message),
       ...options,
+      ...overrides,
     });
   let server: GameServer = create();
   const port = await server.listen(0);
@@ -131,12 +141,24 @@ export async function setup(options: Partial<GameServerOptions> = {}) {
       storages.set(name, saved);
       const client: Client = new GameClient({
         url: `http://127.0.0.1:${viaProxy ? proxy.port : port}`,
-        storage: { getItem: (key) => saved.get(key) ?? null, setItem: (key, value) => void saved.set(key, value) },
+        storage: {
+          getItem: (key) => saved.get(key) ?? null,
+          setItem: (key, value) => void saved.set(key, value),
+          removeItem: (key) => void saved.delete(key),
+        },
         probeTimeoutMs: 100,
         connectTimeoutMs: 500,
       });
       clients.push(client);
       return client;
+    },
+    storages,
+    async stop() {
+      await server.close();
+    },
+    async start(overrides: Partial<GameServerOptions> = {}) {
+      server = create(overrides);
+      await server.listen(port);
     },
     async restart() {
       await server.close();
@@ -158,7 +180,7 @@ export function until(client: Client, check: (state: ClientState<View, any>) => 
 /** Two players in a started game. `a` leads and `b` goes through the proxy. */
 export async function startGame(config: { target?: number; turnMs?: number } = {}, options: Partial<GameServerOptions> = {}) {
   const env = await setup(options);
-  const a = env.connect("a");
+  const a = env.connect("a", { viaProxy: options.saveIntervalMs === 0 });
   const b = env.connect("b", { viaProxy: true });
   await a.createRoom("adding", "Ann");
   await b.joinRoom(a.getState().room!.code, "Bob");

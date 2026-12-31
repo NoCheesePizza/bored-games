@@ -1,7 +1,7 @@
 # Bored Games
 
-One server for many turn-based games. The shared packages handle rooms, turns, timers and
-reconnecting, so a game only needs its rules and a UI.
+One server for many turn-based games. The shared packages handle rooms, turns, timers, reconnecting
+and saving, so a game only needs its rules and a UI.
 
 | Package | What it does |
 |---|---|
@@ -58,14 +58,21 @@ Change `state` directly. If `act` throws, the move is undone completely.
 | Players leaving part way | Write `onLeave`, otherwise the game ends |
 | Players joining part way | Write `onJoin`, otherwise they watch |
 
-State must be plain data. Maps and Sets are allowed in state, but not in views.
+State must be plain data, because it is saved after every change. Maps and Sets are allowed in
+state, but not in views. Refer to things by id instead of pointing at the same object twice.
+
+If an update changes the shape of a game's state, raise its `saveVersion` so old saves are refused.
 
 ## Running a server
 
 ```ts
 import { createGameServer } from "@bored/server";
 
-await createGameServer({ games: [nim], origins: ["https://example.github.io"] }).listen(8080);
+const server = createGameServer({ games: [nim], origins: ["https://example.github.io"] });
+await server.listen(Number(process.env.PORT ?? 8080));
+
+// Sends everyone a final save before Render stops the server.
+process.on("SIGTERM", () => void server.close().then(() => process.exit()));
 ```
 
 `GET /health` and `GET /games` are also available.
@@ -88,9 +95,28 @@ reconnecting, refreshing and spectating need no extra code in a game.
 
 To be several players in one browser while testing, give each client a different `profile`.
 
+## Saves
+
+Rooms live in the server's memory, so every player's browser also keeps a copy of the whole room,
+updated after each change. Games get this for free. A UI needs these controls:
+
+| Situation | Show | Call |
+|---|---|---|
+| `room` is null and `saves` is not empty, for example after a server restart | "Resume" for each save | `restore(uid)` |
+| `room.game.paused` | Who is missing, and "Carry on" | `setPaused(false)` |
+| `room.canContinue`, after someone left by accident or a bug ended the game | "Continue last game" | `continueGame()` |
+| Someone returned on another device | "That's me" next to a disconnected player | `claimSeat(playerId)` |
+| Moving a save between devices | Export and import | `exportSave(uid)`, `importSave(text)` |
+
+Only one player needs to press Resume. Everyone else is brought back when they are online, and the
+game stays paused, with its timers stopped, until all its players have returned or someone chooses
+to carry on. If the restored save was out of date, a player with a newer one sends it automatically,
+as long as nobody has moved yet.
+
 ## Good to know
 
 - Dropped connections are noticed after about 7 seconds, or sooner when returning to the tab.
 - Moves made while offline are sent on reconnecting, unless the game has moved on.
-- A player's secret token stays in their browser. Other players only see an id made from it.
-- Rooms live in memory, so restarting the server ends every game in progress.
+- Players are trusted. Saves contain everyone's hidden cards, and ids work like passwords that all
+  players in a room can see. Do not use this for games between strangers.
+- A device keeps its five most recent rooms. Leaving a room on purpose deletes its save.
