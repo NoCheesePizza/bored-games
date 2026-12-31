@@ -11,10 +11,11 @@ import { useTable, type Zone } from "./store.js";
 const DYNAMIC = 0;
 const KINEMATIC = 2;
 
-const WALK_SECONDS = 0.5;
+const WALK_SECONDS = 0.4;
 /** How long a knocked-over piece lies there before it stands up again. */
-const PLAY_SECONDS = 2.5;
-const LONGEST_PLAY_SECONDS = 7;
+const PLAY_SECONDS = 0.6;
+/** Even if it is still rolling. */
+const LONGEST_PLAY_SECONDS = 2.5;
 const SETTLE_MS = 1500;
 /** Softer bumps, such as a piece settling, are silent. */
 const HEARD_SPEED = 1.2;
