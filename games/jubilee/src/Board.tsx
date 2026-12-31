@@ -447,7 +447,7 @@ function Everything({ view, me, canAct, act, draft, setDraft, lookAt }: Props & 
           </group>
         );
       })}
-      <Purse view={view} />
+      <Purse view={view} spending={shopping} />
 
       <Pile
         count={view.used.length}
@@ -590,9 +590,12 @@ function Idol({ color, great, owned }: { color: Color; great: boolean; owned: bo
 }
 
 const STACK = 5;
+const COIN = 0.07;
 /** The player's health and gold. */
-function Purse({ view }: { view: View }) {
+function Purse({ view, spending }: { view: View; spending: boolean }) {
   const [x, z] = CORNERS.purse;
+  const coins = Math.min(view.gold, STACK * 3);
+  const stackAt = (stack: number, y = 0): Vec3 => [x + (stack - 1) * 0.55, y, z + 0.25];
   return (
     <>
       {Array.from({ length: HEALTH }, (_, i) => (
@@ -600,10 +603,17 @@ function Purse({ view }: { view: View }) {
           <Cutout icon={faHeart} size={0.46} thickness={i < view.health ? 0.16 : 0.03} color={i < view.health ? "#d6352c" : "#4a3a33"} />
         </Thing>
       ))}
-      {Array.from({ length: Math.min(view.gold, STACK * 3) }, (_, i) => (
-        <Piece key={i} id={`coin ${i}`} kind="coin" position={[x + (Math.floor(i / STACK) - 1) * 0.55, (i % STACK) * 0.075, z + 0.25]}>
-          <Disc radius={0.23} height={0.07} color={GOLD} />
-        </Piece>
+      {/* Not loose pieces, or the stacks would keep toppling. */}
+      {Array.from({ length: coins }, (_, i) => {
+        const top = i === coins - 1 || i % STACK === STACK - 1;
+        return (
+          <Thing key={i} id={`coin ${i}`} kind="coin" position={stackAt(Math.floor(i / STACK), (i % STACK) * COIN)} grab={top && spending} toy={top && !spending} sound="place">
+            <Disc radius={0.23} height={COIN} color={i % 2 === 0 ? GOLD : "#d9b048"} />
+          </Thing>
+        );
+      })}
+      {Array.from({ length: Math.ceil(coins / STACK) }, (_, stack) => (
+        <Block key={stack} size={[0.42, 0.42]} height={Math.min(STACK, coins - stack * STACK) * COIN} position={stackAt(stack)} />
       ))}
       <Label text={`${view.gold} gold`} width={2} height={0.27} position={[x, 0.02, z + 0.68]} color="#fff6dc" />
     </>
