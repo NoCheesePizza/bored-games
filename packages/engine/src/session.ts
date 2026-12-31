@@ -205,22 +205,24 @@ export class GameSession<State extends object = any, Action = any, View = any, C
     this.#change((state, ctx) => this.#definition.act(state, player, action, ctx));
   }
 
-  /** Whether `join` would work right now. */
-  get canJoin(): boolean {
-    const { result, players } = this.#current;
-    return !this.#disposed && !result && !!this.#definition.onJoin && players.length < this.#definition.maxPlayers;
-  }
-
-  join(player: PlayerId): void {
-    if (!this.canJoin || this.#current.players.includes(player)) {
-      throw new RuleError("You cannot join this game right now");
+  /**
+   * Gives a player's place to someone who is not in the game, along with everything they have. Works because state
+   * only refers to players by their whole id. They count as disconnected until `setConnected`.
+   */
+  replacePlayer(from: PlayerId, to: PlayerId): void {
+    const { players } = this.#current;
+    if (!players.includes(from) || players.includes(to)) throw new RuleError("That seat cannot be taken");
+    const save = replaceInSave(this.save(), from, to);
+    this.#current = this.#evaluate(decode(save.state) as State, save.players, new Map(save.timers), {
+      active: save.active,
+      activations: new Map(save.activations),
+      step: save.step,
+      stepCount: save.stepCount,
+    });
+    for (const presence of [this.#connected, this.#wanted]) {
+      presence.set(to, presence.get(from)!);
+      presence.delete(from);
     }
-    this.#change(
-      (state, ctx) => this.#definition.onJoin!(state, player, ctx),
-      [...this.#current.players, player],
-    );
-    this.#connected.set(player, true);
-    this.#wanted.set(player, true);
   }
 
   /** Returns false if the game cannot continue without this player. */
@@ -364,6 +366,18 @@ export class GameSession<State extends object = any, Action = any, View = any, C
     }
     this.#options.onChange?.();
   }
+}
+
+/** The same game, with one player's place given to someone else. */
+export function replaceInSave(save: SessionSave, from: PlayerId, to: PlayerId): SessionSave {
+  const swap = (value: unknown): unknown => {
+    if (value === from) return to;
+    if (Array.isArray(value)) return value.map(swap);
+    if (typeof value !== "object" || value === null) return value;
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key === from ? to : key, swap(item)]));
+  };
+  const { id, config, state, ...rest } = save;
+  return { id, config, state: JSON.stringify(swap(JSON.parse(state))), ...(swap(rest) as typeof rest) };
 }
 
 /** Catches values that JSON would silently drop or change on the way to the browser. */

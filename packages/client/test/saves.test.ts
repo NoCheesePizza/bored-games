@@ -123,21 +123,62 @@ it("restores after everyone closed the page and the room expired", async () => {
   await until(friend, (s) => s.room?.game?.canAct && !s.room.game.paused);
 });
 
-it("lets someone take their seat back from a new device", async () => {
-  const { a, b, connect } = await startGame();
-  const { playerId } = b.getState();
+it("gives a disconnected player's seat to a newcomer for good", async () => {
+  const { a, b, connect, proxy, restart } = await startGame({ target: 8 });
+  const bob = b.getState().playerId!;
   const secret = b.getState().room!.game!.view.secret;
-  const phone = connect("new phone");
-  await phone.joinRoom(a.getState().room!.code, "Bob again");
-  await expect(phone.claimSeat(playerId!)).rejects.toThrow("still connected");
-  b.close();
-  await until(phone, (s) => s.room?.members.some((m) => m.id === playerId && !m.connected));
-  await phone.claimSeat(playerId!);
-  await until(phone, (s) => s.room?.game?.view.secret === secret);
-  expect(phone.getState().room!.members).toHaveLength(2);
-  phone.close();
-  await until(connect("new phone"), (s) => s.room?.game?.view.secret === secret); // remembered
-});
+  const { code } = a.getState().room!;
+  const c = connect("c");
+  await c.joinRoom(code, "Cat");
+  expect(c.getState().room!.game!.players).toHaveLength(2); // only watching
+  await expect(c.takeSeat(bob)).rejects.toThrow("is back");
+  proxy.block();
+  await until(c, (s) => s.room?.members.some((m) => m.id === bob && !m.connected));
+  await expect(a.takeSeat(bob)).rejects.toThrow("already have a seat");
+  await c.takeSeat(bob);
+  expect(c.getState().room!.game!.view.secret).toBe(secret);
+  expect(c.getState().room!.members.map((m) => m.name)).toEqual(["Ann", "Cat"]);
+  await a.act(4);
+  await until(c, (s) => s.room?.game?.canAct);
+
+  // Bob comes back as a newcomer, and can take Ann's seat once she is gone.
+  proxy.unblock();
+  await until(b, (s) => s.status === "online" && s.room?.members.length === 3, 8000);
+  expect(b.getState().room!.game!.canAct).toBe(false);
+  expect(b.getState().room!.game!.view.secret).toBeNull();
+  const ann = a.getState().playerId!;
+  await expect(b.takeSeat(ann)).rejects.toThrow("is back");
+  a.close();
+  await until(b, (s) => s.room?.members.some((m) => m.id === ann && !m.connected));
+  await b.takeSeat(ann);
+  expect(b.getState().room!.hostId).toBe(bob); // Ann was the host
+  await c.act(1);
+  await until(b, (s) => s.room?.game?.canAct);
+  await new Promise((r) => setTimeout(r, 100));
+
+  // It stays that way in the save.
+  await restart();
+  await lost(b);
+  await loadLast(b);
+  await until(b, (s) => s.room?.game && !s.room.game.paused, 8000);
+  await b.act(3);
+  await until(c, (s) => s.room?.totals);
+  expect(c.getState().room!.totals!.players.map((p) => p.name)).toEqual(["Host", "Cat"]);
+}, 25_000);
+
+it("lets a newcomer into a loaded game that is waiting for someone", async () => {
+  const { a, b, proxy, restart, connect } = await startGame({ turnMs: 60_000 });
+  const bob = b.getState().playerId!;
+  proxy.block();
+  await restart();
+  await lost(a);
+  await loadLast(a);
+  const c = connect("c");
+  await c.joinRoom(a.getState().room!.code, "Cat");
+  expect(c.getState().room!.game!.paused).toBe(true);
+  await c.takeSeat(bob);
+  expect(c.getState().room!.game!.paused).toBe(false);
+}, 15_000);
 
 it("moves a save to a device that was never in the game", async () => {
   const { a, connect, restart } = await startGame();

@@ -53,6 +53,7 @@ export const requestSchema: z.ZodType<Request> = z.discriminatedUnion("type", [
   z.object({ type: z.literal("joinRoom"), code: z.string().trim().toUpperCase().max(16), name }),
   z.object({ type: z.literal("leaveRoom") }),
   z.object({ type: z.literal("closeRoom"), code: z.string().max(16) }),
+  z.object({ type: z.literal("takeSeat"), playerId: id }),
   z.object({ type: z.literal("rename"), name }),
   z.object({ type: z.literal("setSpectating"), spectating: z.boolean() }),
   z.object({ type: z.literal("setTeam"), playerId: id, team: z.number().int().min(0).max(99) }),

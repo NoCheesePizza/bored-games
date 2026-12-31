@@ -90,7 +90,7 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
   readonly #memory: MemoryStore;
   /** The room that knows what this player remembers. A restored room has to be told again. */
   #sharedWith: string | null = null;
-  #id: PlayerId;
+  readonly #id: PlayerId;
   #clockOffset = 0;
   #probing = false;
   #roomUid: string | null = null;
@@ -218,22 +218,10 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
   };
 
   /**
-   * Become a disconnected player in this room, for when someone comes back on another device or
-   * with their browser data cleared. Join the room normally first.
+   * Take the place of a disconnected player in this room, along with their cards and points. It is for good: they
+   * come back as a newcomer. Also for someone who comes back on another device.
    */
-  claimSeat = async (playerId: PlayerId): Promise<void> => {
-    const { room } = this.#state;
-    const seat = room?.members.find((m) => m.id === playerId);
-    if (!room || !seat) throw new GameError("not_found", "That player is not in this room");
-    if (seat.connected) throw new GameError("not_allowed", "That player is still connected");
-    if (room.status === "playing" && room.game?.players.includes(this.#id)) {
-      throw new GameError("not_allowed", "You already have a seat in this game");
-    }
-    await this.leaveRoom();
-    this.#id = playerId;
-    this.#storage.setItem(this.#idKey, playerId);
-    this.#socket.disconnect().connect();
-  };
+  takeSeat = (playerId: PlayerId) => this.#request({ type: "takeSeat", playerId });
 
   /** Make a move. Rejects with a GameError if the rules do not allow it. */
   act = (action: Action) =>

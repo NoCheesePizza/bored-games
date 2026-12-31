@@ -1,4 +1,4 @@
-import { faBookOpen, faCrown, faEye, faFloppyDisk, faGear, faPlay, faRightFromBracket, faShareNodes, faTableCellsLarge, faUserCheck, faUserXmark } from "@fortawesome/free-solid-svg-icons";
+import { faBookOpen, faChair, faCrown, faEye, faFloppyDisk, faGear, faPlay, faRightFromBracket, faShareNodes, faTableCellsLarge, faUserXmark } from "@fortawesome/free-solid-svg-icons";
 import type { RoomSnapshot } from "@bored/client";
 import { useState } from "react";
 import { Button, Dialog, useToast } from "../blocks/basics.js";
@@ -184,7 +184,9 @@ export function MemberList({ room }: { room: RoomSnapshot }) {
   const attempt = useAttempt();
   const info = playerInfo(room, playerId);
   const isHost = room.hostId === playerId;
-  const iAmPlaying = room.status === "playing" && room.game!.players.includes(playerId!);
+  /** While playing, only people without a seat can take one, and only a seat in the game. */
+  const playing = room.status === "playing" ? room.game!.players : null;
+  const canTake = (id: string) => !playing || (playing.includes(id) && !playing.includes(playerId!));
 
   return (
     <ul className="bg-list">
@@ -195,14 +197,16 @@ export function MemberList({ room }: { room: RoomSnapshot }) {
             {member.spectating && <Icon icon={faEye} label="watching" />}
           </PlayerBadge>
           <span className="bg-row">
-            {!member.connected && !iAmPlaying && (
+            {!member.connected && canTake(member.id) && (
               <Button
-                icon={faUserCheck}
+                icon={faChair}
                 onClick={() => {
-                  if (confirm(`Take over as ${member.name}?`)) void attempt(() => client.claimSeat(member.id));
+                  if (confirm(`Take over from ${member.name}? They cannot get their place back while you have it.`)) {
+                    void attempt(() => client.takeSeat(member.id));
+                  }
                 }}
               >
-                That's me
+                Take over
               </Button>
             )}
             {isHost && member.id !== playerId && (

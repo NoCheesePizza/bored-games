@@ -102,9 +102,6 @@ export interface GameDefinition<State extends object = any, Action = any, View =
    */
   visibleActive?(state: State, viewer: PlayerId | null): PlayerId[];
 
-  /** Lets people join a game in progress. Without it, they watch until the next one. */
-  onJoin?(state: State, player: PlayerId, ctx: GameContext<Config>): void;
-
   /** A player left for good. `ctx.players` no longer has them. Without it, the game ends. */
   onLeave?(state: State, player: PlayerId, ctx: GameContext<Config>): void;
 

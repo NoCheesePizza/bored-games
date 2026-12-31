@@ -16,6 +16,7 @@ import {
   type GameUI,
 } from "./context.js";
 import { PersonalSettingsDialog } from "./PersonalSettings.js";
+import { SeatChoice } from "./SeatChoice.js";
 import { TotalsPanel } from "./TotalsPanel.js";
 import { Invite, LeaveButton, MemberList } from "./Room.js";
 
@@ -97,6 +98,7 @@ export function Play({ room, ui, onClose }: { room: RoomSnapshot; ui: GameUI; on
       </div>
 
       <div className="bg-alerts">
+        <SeatChoice room={room} />
         {game.paused && (
           <div className="bg-notice">
             {missing.length > 0 ? `Paused. Waiting for ${listNames(missing.map((p) => p.name))}.` : "Paused."}

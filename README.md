@@ -83,9 +83,11 @@ Change `state` directly. If `act` throws, the move is undone completely.
 | Something that changes from game to game | Use `ctx.gamesPlayed` in `setup` |
 | Questions that should not repeat | Return their ids from `remember`, and avoid `ctx.remembered` in `setup` |
 | Rounds where players stay active | Return the round number from `step`, so late moves are rejected |
-| Teams | Return true from `teams(config)`, and look up each player's team with `ctx.team(id)` in `setup` and `onJoin` |
+| Teams | Return true from `teams(config)`, and look up each player's team with `ctx.team(id)` in `setup` |
 | Players leaving part way | Write `onLeave`, otherwise the game ends |
-| Players joining part way | Write `onJoin`, otherwise they watch |
+
+Store player ids as whole values or keys, never inside a longer string that you take apart again. That is
+how someone new can take over a disconnected player's place without any code in the game.
 
 State must be plain data, because it is saved after every change. Maps and Sets are allowed in
 state, but not in views. Refer to things by id instead of pointing at the same object twice.
@@ -137,7 +139,7 @@ updated after each change. Games get this for free, and `packages/ui` already ha
 | The host is in a room with no game going, for example after a server restart | "Load" for each save where `hasGame` is true | `loadSave(uid)` |
 | `room.game.paused` | Who is missing, and "Carry on" | `setPaused(false)` |
 | `room.canContinue`, after someone left by accident or a bug ended the game | "Continue last game" | `continueGame()` |
-| Someone returned on another device | "That's me" next to a disconnected player | `claimSeat(playerId)` |
+| Someone without a seat is in a room with a game going | "Take over" for each disconnected player, or watch | `takeSeat(playerId)` |
 | Moving a save between devices | Export and import | `exportSave(uid)`, `importSave(text)` |
 
 Saves are loaded from inside a room, and only by its host. The room becomes the saved one but keeps its
@@ -154,6 +156,11 @@ as long as nobody has moved yet.
 | The host | The same. After a minute, someone who is connected becomes the host, and stays the host. |
 | Everyone | The room waits 10 minutes (`emptyRoomMs`), and anyone who opens the page is put straight back in. After that, load the save. |
 | The server | Everyone is sent to the main menu. The host of a new room loads the save, which brings everyone back. |
+
+Someone who joins during a game can take over a disconnected player's seat, with their cards, points and
+totals, or watch until the next game. The new player keeps the seat for good. When the original player comes
+back they are a newcomer too, and can take another disconnected player's seat or watch. This is also how
+someone comes back on another device.
 
 ## Totals
 

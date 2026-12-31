@@ -269,8 +269,12 @@ it("gives a seat back on another device", async () => {
   const phone = open("phone");
   await phone.type("Your name", "Bob");
   await phone.press(/^(?!Close).*Ann's room/);
-  await phone.press("Menu");
-  await phone.press("That's me");
+  await phone.see("This game has already started");
+  expect(await problems(phone.container)).toEqual([]);
+  await phone.press("Watch");
+  await phone.see("You are watching until the next game");
+  await phone.press("Take a seat");
+  await phone.press("Take over from Bob");
   await phone.press("Step");
   await phone.see("You won!");
 }, 15_000);

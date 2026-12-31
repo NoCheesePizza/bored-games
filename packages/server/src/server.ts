@@ -208,9 +208,8 @@ export function createGameServer(options: GameServerOptions): GameServer {
     rooms.delete(room.code);
     room.dispose();
     scheduleRooms();
-    for (const id of room.memberIds) {
-      const player = players.get(id);
-      if (player?.room !== room) continue;
+    for (const player of [...players.values()]) {
+      if (player.room !== room) continue;
       player.room = null;
       sendRoom(player, "closed");
       forgetIfGone(player);
@@ -326,6 +325,8 @@ export function createGameServer(options: GameServerOptions): GameServer {
         return loadSave(player, room, request.save, request.stoppedAt);
       case "offerSave":
         return offerSave(player, room, request.save, request.stoppedAt);
+      case "takeSeat":
+        return room.takeSeat(player.id, request.playerId);
       case "rename":
         return room.rename(player.id, request.name);
       case "setSpectating":

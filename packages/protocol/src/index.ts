@@ -126,6 +126,8 @@ export type Request =
   | { type: "leaveRoom" }
   /** Anyone can close any room, to free the server's memory. Players keep their saves. */
   | { type: "closeRoom"; code: string }
+  /** Take the place of someone who is disconnected, for good. */
+  | { type: "takeSeat"; playerId: PlayerId }
   | { type: "rename"; name: string }
   | { type: "setSpectating"; spectating: boolean }
   /** Only the host can choose for someone else. */

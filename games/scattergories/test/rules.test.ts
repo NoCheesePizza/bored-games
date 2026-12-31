@@ -112,7 +112,7 @@ it("keeps answers private while writing, and names private if asked", () => {
   expect(view().entries.every((e) => e.players === null)).toBe(true);
 });
 
-it("carries on when someone leaves, and lets them back in with their points", () => {
+it("carries on when someone leaves, and lets someone take over a player's answers, votes and points", () => {
   const { game, view, write, timeUp, vote, next } = begin();
   write("a", ["Snake"]);
   write("b", ["Seal"]);
@@ -120,10 +120,11 @@ it("carries on when someone leaves, and lets them back in with their points", ()
   timeUp();
   expect(view().phase).toBe("vote");
   vote("b", "Snake", 1);
-  next();
-  game.leave("a");
-  game.join("a");
-  expect(view().points).toEqual({ a: 1, b: 0 });
+  game.replacePlayer("a", "d");
+  expect(view("d").entries.find((e) => e.mine)).toMatchObject({ text: "Snake", players: ["d"] });
+  expect(JSON.stringify(game.save())).not.toContain('"a"');
+  next("d");
+  expect(view().points).toEqual({ d: 1, b: 0 });
 });
 
 it("changes the task every third game, and does not bring a letter straight back", () => {

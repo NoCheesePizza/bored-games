@@ -209,10 +209,6 @@ export const scattergories = defineGame({
   onPresence: (state, player, connected) => {
     if (!connected) delete state.editing[player];
   },
-  onJoin: (state, player, ctx) => {
-    state.players.push(player);
-    state.teams[player] = teamName(player, ctx.team(player));
-  },
   onLeave: (state, player, ctx) => {
     state.players = state.players.filter((id) => id !== player);
     state.done = state.done.filter((id) => id !== player);

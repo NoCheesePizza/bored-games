@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { GameSession, type GameDefinition, type PlayerId, type SessionSave } from "@bored/engine";
+import { GameSession, replaceInSave, type GameDefinition, type PlayerId, type SessionSave } from "@bored/engine";
 import type { GameInfo, Remembered, RoomListing, RoomMember, RoomSave, RoomSnapshot, RoomStatus, SaveUpdate, Totals } from "@bored/protocol";
 import { RequestError } from "./errors.js";
 
@@ -19,6 +19,8 @@ export class Room {
   readonly #members = new Map<PlayerId, RoomMember>();
   /** Everyone's team, including people who left, so they get it back if they return. */
   readonly #teams = new Map<PlayerId, number>();
+  /** Names of people who lost their place to someone else, for when they come back as a newcomer. */
+  readonly #replaced = new Map<PlayerId, string>();
   #definition: GameDefinition;
   #config: unknown;
   #session: GameSession | null = null;
@@ -115,7 +117,6 @@ export class Room {
     for (const [id, member] of here) {
       if (this.#members.has(id)) continue;
       this.#members.set(id, member);
-      if (session?.canJoin && member.connected) this.#guard("join", () => session.join(id));
     }
 
     this.#uid = save.uid;
@@ -231,8 +232,7 @@ export class Room {
     if (this.#members.has(id)) return this.setConnected(id, true);
     this.#members.set(id, { id, name, connected: true, spectating: false, team: this.#teamFor(id) });
     if (!this.#hostId) this.#hostId = id;
-    const session = this.#session;
-    if (session?.canJoin) this.#guard("join", () => session.join(id));
+    this.#replaced.delete(id);
     this.hooks.onChange();
   }
 
@@ -247,6 +247,8 @@ export class Room {
   }
 
   setConnected(id: PlayerId, connected: boolean): void {
+    const lostSeat = this.#replaced.get(id);
+    if (connected && lostSeat !== undefined) return this.add(id, lostSeat);
     const member = this.#members.get(id);
     if (!member || member.connected === connected) return;
     member.connected = connected;
@@ -263,6 +265,53 @@ export class Room {
     }
 
     this.#guard("onPresence", () => this.#session?.setConnected(id, connected));
+    this.#unpauseIfReady();
+    this.hooks.onChange();
+  }
+
+  /** Take the place of someone who is disconnected, for good. They come back as a newcomer. */
+  takeSeat(id: PlayerId, target: PlayerId): void {
+    const me = this.#members.get(id)!;
+    const seat = this.#members.get(target);
+    if (!seat || id === target) throw new RequestError("bad_request", "That player is not in this room");
+    if (seat.connected) throw new RequestError("not_allowed", `${seat.name} is back, so their seat is taken`);
+    const session = this.#session;
+    if (this.status === "playing") {
+      if (session!.players.includes(id)) throw new RequestError("not_allowed", "You already have a seat in this game");
+      if (!session!.players.includes(target)) throw new RequestError("bad_request", "That player is not in this game");
+    }
+    if (session?.players.includes(target) && !session.players.includes(id)) session.replacePlayer(target, id);
+    if (this.#stopped) {
+      const { session, names } = this.#stopped;
+      if (session.players.includes(target) && !session.players.includes(id)) {
+        this.#stopped = {
+          session: replaceInSave(session, target, id),
+          names: names.map((entry) => (entry[0] === target ? [id, me.name] : entry)),
+        };
+      }
+    }
+    for (const { players } of Object.values(this.#totals)) {
+      if (players.some((line) => line.id === id)) continue;
+      const line = players.find((line) => line.id === target);
+      if (line) Object.assign(line, { id, name: me.name });
+    }
+
+    const members = [...this.#members.values()].filter((member) => member !== me);
+    this.#members.clear();
+    for (const member of members) {
+      const next = member === seat ? { ...me, spectating: false, team: seat.team } : member;
+      this.#members.set(next.id, next);
+    }
+    this.#teams.set(id, seat.team);
+    this.#teams.delete(target);
+    this.#replaced.set(target, seat.name);
+    if (this.#hostId === target) {
+      clearTimeout(this.#hostTimer);
+      this.#hostTimer = undefined;
+      this.#hostId = id;
+    }
+    this.#restoredFrom = null;
+    this.#guard("onPresence", () => session?.setConnected(id, true));
     this.#unpauseIfReady();
     this.hooks.onChange();
   }
