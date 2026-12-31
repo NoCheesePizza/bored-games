@@ -144,6 +144,7 @@ export interface AnswerChanges {
   answers: Record<number, string>;
   /** The question being answered, so that teammates can keep off it. */
   editing: number | null;
+  /** Nothing more is coming. */
   done: boolean;
 }
 

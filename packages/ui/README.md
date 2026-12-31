@@ -20,6 +20,11 @@ Check here before building something for a game. How to add to it is in [AGENTS.
 | `ScoreTable` | Where everyone's points came from. Use it in a game's `Summary`. |
 | `AnswerList` | A sheet of numbered questions to type answers to, which says why an answer does not count, and keeps people off questions a teammate is on. |
 | `useAnswerSheet` | Keeping an `AnswerList` in step with the game, for one player or a team filling it in together. |
+| `Tabs` | Switching between a few pages of one dialog or board. |
+| `ToggleChips` | Turning any number of short options on or off, all in view, such as letters. A setting with `many: true` uses it. |
+| `SearchBox` | A search field for tight spaces. |
+| `CycleList` | A long numbered list where pressing an item goes through a few states, such as on, off and never. Put it in a `Dialog` with `size="full"`. |
+| `CycleMark` | The circle that shows one of those states, for explaining them. |
 | `useDraft` | Sending what a player is typing every so often, so it survives a crash or running out of time. |
 | `Segmented` | Picking one of a few short options, such as a vote. |
 | `TotalsTable` | Everyone's points over every game since the last reset, from `totals` in `BoardProps`. |
@@ -43,34 +48,57 @@ a game, and cards and pieces on the 3D table. A game only adds sounds for its ow
 
 ## Frame
 
-`GameApp` is the whole website: the list of games, each game's main menu, saved games, room lobby, status bar, menu, pausing, game over and
-connection messages. A game plugs into it with `defineGameUI`:
+`GameApp` is the whole website: the main menu with everyone's rooms, the room with its game picker,
+saved games, status bar, pausing, game over and connection messages. A game plugs into it with `defineGameUI`:
 
 | Part | Purpose |
 |---|---|
 | `id` | The same as in the rules |
-| `icon` | Shown beside the game's name in the list of games |
+| `icon` | Shown beside the game's name in the list of rooms |
+| `cover` | A 16 by 10 picture of the game being played, about 640 pixels wide, shown when choosing a game |
 | `Board` | Draws the game. Its props are described by `BoardProps`. |
-| `settings` | Yes or no choices and drop-down lists (`options`) for the game's config. The lobby draws them, the leader changes them, everyone sees them. |
+| `settings` | Yes or no choices, drop-down lists (`options`) and toggles (`options` with `many`) for the game's config. The room draws them, the leader changes them, everyone sees them. |
 | `Settings` | Your own form, shown below `settings`, for anything it cannot draw |
-| `howToPlay` | Shown in the main menu, the lobby and during a game |
+| `howToPlay` | Shown in the room and during a game |
 | `Status` | Replaces "Your turn" in the bar, for example "Round 2 of 5" |
 | `PlayerStatus` | Shown next to each player's name, such as their score |
 | `Summary` | Score details, which open when the game ends |
 | `theme` | Overrides for the `--bg-*` variables in `src/styles.css` |
 | `edgeToEdge` | Lets the board touch the edges, for a 3D table |
+| `endsInRoom` | Goes straight back to the room when the game ends, for games with no final board worth looking at |
 | `fullscreen` | Hides the player list to give the board more room |
 
-The main menu looks the same for every game apart from its `icon` and `theme`, and needs nothing from the game.
+The room looks the same for every game apart from its `cover` and `theme`.
 
-Points add up from game to game in the lobby and the Scores window, until the leader presses Reset. A game only
+If the group has to move on together, such as to the next question, only show that button when `leads` from
+`BoardProps` is true, and tell everyone else they are waiting for `leader`.
+
+Points add up from game to game in the room and the Scores window, until the leader presses Reset. A game only
 needs to return `scores` from its `result`. Without scores, each win is one point.
 
-Teams are built in too. If a game's rules have `teams`, the lobby shows a team picker while it returns true, teammates
+Teams are built in too. If a game's rules have `teams`, the room shows a team picker while it returns true, teammates
 share a colour (`player.color`) and stand together in the player list, and `player.team` is the team's number.
 
-There are two kinds of settings. A game's rules are its `settings`, chosen by the leader in the lobby. Personal
+There are two kinds of settings. A game's rules are its `settings`, chosen by the leader in the room. Personal
 choices, such as sound and simple graphics, are in `src/prefs.ts` and apply to every game on that device. Read
 them with `usePrefs()`, and add new ones there and in `PersonalSettings.tsx`.
 
 `act` from `BoardProps` sends a move, explains a refusal to the player, and resolves to whether it worked.
+
+## Accessibility and colours
+
+The UI follows [WCAG 2.2](https://www.w3.org/WAI/WCAG22/quickref/) level AA. Two tests check what a computer can:
+
+- `test/contrast.test.ts` measures every pair of colours the frame uses, in the light theme, the dark theme and
+  every game's `theme`. Text needs 4.5 to 1, and the edges of things to press or type in need 3 to 1.
+- `packages/ui/test/frame.test.tsx` runs [axe](https://github.com/dequelabs/axe-core) on the main screens. Do the
+  same for new ones.
+
+By hand, check that:
+
+- things to press are at least 24 pixels in both directions, and 44 for the main ones on a phone;
+- nothing is said by colour alone;
+- lines of text that belong together are in `.bg-lines`, so they are not cramped;
+- everything still fits at 320 pixels wide.
+
+Text inputs, drop-down lists and scroll bars are styled in `styles.css` for every game.

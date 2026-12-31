@@ -6,6 +6,7 @@ import type {
   NoRoomReason,
   Request,
   Response,
+  RoomListing,
   RoomSave,
   RoomSnapshot,
   RoomUpdate,
@@ -36,6 +37,8 @@ export interface ClientState<View = unknown, Config = unknown> {
   leftBecause: NoRoomReason | null;
   /** Games the server is running, or null until it has answered. */
   games: GameInfo[] | null;
+  /** Every room on the server, newest first. Only kept up to date outside a room, and null until it is known. */
+  rooms: RoomListing[] | null;
   /** Games kept on this device, newest first. Offer `restore(uid)` for these when `room` is null. */
   saves: SaveSummary[];
 }
@@ -97,6 +100,7 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
     room: null,
     leftBecause: null,
     games: null,
+    rooms: null,
     saves: [],
   };
 
@@ -130,6 +134,7 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
 
     this.#socket.on("room", (update) => this.#onRoom(update));
     this.#socket.on("games", (games) => this.#set({ games }));
+    this.#socket.on("rooms", (rooms) => this.#set({ rooms }));
     this.#socket.on("save", (update) => this.#onSave(update));
     this.#socket.on("remembered", (remembered) => this.#memory.add(remembered));
     this.#socket.on("replaced", () => {
@@ -161,6 +166,8 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
   createRoom = (gameId: string, name: string) => this.#request({ type: "createRoom", gameId, name });
   joinRoom = (code: string, name: string) => this.#request({ type: "joinRoom", code, name });
   leaveRoom = () => this.#request({ type: "leaveRoom" });
+  /** Closes any room for everyone in it. They keep their saves, and can resume from those. */
+  closeRoom = (code: string) => this.#request({ type: "closeRoom", code });
   rename = (name: string) => this.#request({ type: "rename", name });
   setSpectating = (spectating: boolean) => this.#request({ type: "setSpectating", spectating });
   /** Choose a team, when `room.teams` is true. The leader can also move other people. */

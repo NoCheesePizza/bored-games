@@ -61,12 +61,14 @@ export function Field({ label, children }: { label: ReactNode; children: ReactNo
 
 export interface DialogProps {
   title: ReactNode;
+  /** `full` uses the whole window. Its content scrolls by itself, in whatever has the class `bg-fill`. */
+  size?: "normal" | "wide" | "full";
   onClose: () => void;
   children: ReactNode;
 }
 
 /** A pop-up. Render it to open it. Escape and the close button both call `onClose`. */
-export function Dialog({ title, onClose, children }: DialogProps) {
+export function Dialog({ title, size = "normal", onClose, children }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   useEffect(() => {
@@ -77,7 +79,7 @@ export function Dialog({ title, onClose, children }: DialogProps) {
   return (
     <dialog
       ref={ref}
-      className="bg-dialog"
+      className={`bg-dialog bg-dialog-${size}`}
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();

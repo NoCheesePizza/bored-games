@@ -57,6 +57,20 @@ export interface RoomSnapshot<View = unknown, Config = unknown> {
   totals: Totals | null;
 }
 
+/** A room as shown to people who are not in one. */
+export interface RoomListing {
+  uid: string;
+  code: string;
+  gameId: string;
+  gameName: string;
+  status: RoomStatus;
+  leader: string;
+  /** Everyone's names, with the leader's first. */
+  members: string[];
+  /** How many of them are connected. */
+  connected: number;
+}
+
 /**
  * A whole room, kept in every member's browser so the game survives if the server does not.
  * It includes everyone's hidden information, so never show its contents.
@@ -109,6 +123,8 @@ export type Request =
   | { type: "createRoom"; gameId: string; name: string }
   | { type: "joinRoom"; code: string; name: string }
   | { type: "leaveRoom" }
+  /** Anyone can close any room, to free the server's memory. Players keep their saves. */
+  | { type: "closeRoom"; code: string }
   | { type: "rename"; name: string }
   | { type: "setSpectating"; spectating: boolean }
   /** Only the leader can choose for someone else. */
@@ -154,6 +170,8 @@ export interface ServerToClientEvents {
   remembered(remembered: Remembered): void;
   /** The games this server is running, sent on every connection. */
   games(games: GameInfo[]): void;
+  /** Every room, newest first. Sent to people who are not in one, whenever it changes. */
+  rooms(rooms: RoomListing[]): void;
   /** The same player connected from somewhere else. */
   replaced(): void;
 }

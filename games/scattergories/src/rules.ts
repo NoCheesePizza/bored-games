@@ -4,13 +4,10 @@ import { problem, type Sheet, type Task } from "./answers.js";
 import { CATEGORIES, WORDS } from "./bank.js";
 import { categoriesInPlay, wordsInPlay } from "./pool.js";
 
-/** Letters that few words use are left out, unless someone asks for one. */
-const LETTERS: Record<Task, string> = {
-  starts: "ABCDEFGHILMNOPRSTUW",
-  inside: "ACDEGHILMNOPRSTU",
-  added: "ABCDEFGHILMNOPRSTUW",
-};
-/** A letter does not come back until this many others have been used. */
+export const LETTERS = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
+/** Letters that few words use start switched off. */
+const RARE = "JKQVXYZ";
+/** A letter does not come back until this many others have been used, if there are enough. */
 const LETTER_GAP = 6;
 /** How long to wait for everyone's last few letters once time is up. */
 const COLLECT_MS = 2500;
@@ -19,7 +16,7 @@ const config = z.object({
   kind: z.enum(["categories", "words"]),
   questions: z.number().int().min(1).max(24),
   seconds: z.number().int().min(10).max(600),
-  letter: z.string().regex(/^(any|[A-Z])$/),
+  letters: z.array(z.string().regex(/^[A-Z]$/)).min(1).max(26),
   showNames: z.boolean(),
   teams: z.boolean(),
   /** Topics that add no categories, and topics whose categories are never used. */
@@ -39,6 +36,7 @@ const action = z.discriminatedUnion("type", [
     answers: z.record(z.string(), z.string().max(200)),
     /** The question this player is on. Teammates cannot change it meanwhile. */
     editing: z.number().int().min(0).nullable(),
+    /** Sent once time is up, when nothing more is coming. */
     done: z.boolean(),
   }),
   z.object({
@@ -99,12 +97,12 @@ export const scattergories = defineGame({
   name: "Scattergories",
   minPlayers: 2,
   maxPlayers: 16,
-  saveVersion: 3,
+  saveVersion: 4,
   defaultConfig: {
     kind: "categories",
     questions: 12,
     seconds: 120,
-    letter: "any",
+    letters: LETTERS.filter((letter) => !RARE.includes(letter)),
     showNames: true,
     teams: false,
     topicsOff: [],
@@ -128,9 +126,11 @@ export const scattergories = defineGame({
       .sort((a, b) => (lastSeen.get(idOf(a)) ?? -1) - (lastSeen.get(idOf(b)) ?? -1));
 
     const task: Task = config.kind === "words" ? "added" : gamesPlayed % 3 === 0 ? "inside" : "starts";
-    const recent = remembered.filter((id) => id.startsWith(LETTER)).slice(-LETTER_GAP);
-    const letters = [...LETTERS[task]].filter((letter) => !recent.includes(LETTER + letter));
-    const letter = config.letter === "any" ? random.pick(letters) : config.letter;
+    const used = remembered.filter((id) => config.letters.some((letter) => id === LETTER + letter));
+    const recent = used.slice(Math.max(0, used.length - Math.min(LETTER_GAP, config.letters.length - 1)));
+    const letter = random.pick(
+      config.letters.length === 1 ? config.letters : config.letters.filter((l) => !recent.includes(LETTER + l)),
+    );
 
     setTimer("write", config.seconds * 1000);
     return {
@@ -150,9 +150,8 @@ export const scattergories = defineGame({
   remember: ({ sheet }) => [...sheet.questions.map(idOf), LETTER + sheet.letter],
 
   activePlayers: (state) => state.players,
-  /** Who everyone is waiting for. */
+  /** Who everyone is waiting for. Nobody while writing, which always takes until time is up. */
   visibleActive: (state) => {
-    if (state.phase === "write") return state.players.filter((id) => !state.done.includes(id));
     if (state.phase === "vote") return state.players.filter((id) => !hasVoted(state, id));
     return [];
   },
@@ -175,9 +174,9 @@ export const scattergories = defineGame({
         if (taken(action.editing)) delete editing[player];
         else editing[player] = action.editing;
       }
-      state.done = state.done.filter((id) => id !== player);
-      if (action.done) state.done.push(player);
-      stopWritingIfDone(state, ctx);
+      if (state.phase !== "collect") return;
+      if (action.done && !state.done.includes(player)) state.done.push(player);
+      voteIfCollected(state, ctx);
       return;
     }
 
@@ -219,7 +218,7 @@ export const scattergories = defineGame({
     state.done = state.done.filter((id) => id !== player);
     delete state.editing[player];
     for (const entry of state.entries.flat()) delete entry.votes[player];
-    if (state.phase === "write" || state.phase === "collect") stopWritingIfDone(state, ctx);
+    if (state.phase === "collect") voteIfCollected(state, ctx);
   },
 
   view: (state, viewer) => {
@@ -238,7 +237,6 @@ export const scattergories = defineGame({
       editing: Object.entries(editing).flatMap(([player, question]) =>
         player !== viewer && teams[player] === myTeam ? [{ player, question }] : [],
       ),
-      iAmDone: viewer !== null && state.done.includes(viewer),
       entries:
         phase === "vote"
           ? state.entries[question]!.map((entry) => ({
@@ -266,9 +264,8 @@ export const scattergories = defineGame({
 
 type Context = Parameters<typeof scattergories.act>[3];
 
-function stopWritingIfDone(state: State, ctx: Context): void {
+function voteIfCollected(state: State, ctx: Context): void {
   if (!state.players.every((id) => state.done.includes(id))) return;
-  ctx.clearTimer("write");
   ctx.clearTimer("_collect");
   startVoting(state, ctx);
 }

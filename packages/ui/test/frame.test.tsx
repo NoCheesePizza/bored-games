@@ -3,6 +3,8 @@ import { GameClient } from "@bored/client";
 import { defineGame } from "@bored/engine";
 import { createGameServer } from "@bored/server";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { setPref } from "../src/prefs.js";
+import axe from "axe-core";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -56,8 +58,19 @@ const raceUI = defineGameUI({
   howToPlay: <p>Take steps.</p>,
 });
 
+const tableUI = defineGameUI({ ...raceUI, id: "table", endsInRoom: true });
+
+/** Every player is on the same page here, so rules about the page as a whole do not apply. */
+const perPlayer = Object.fromEntries(["region", "landmark-unique", "landmark-no-duplicate-main", "landmark-no-duplicate-banner"].map((id) => [id, { enabled: false }]));
+
+/** What breaks the accessibility rules. Colours are checked in test/contrast.test.ts. */
+const problems = async (container: HTMLElement) =>
+  (await axe.run(container, { rules: { "color-contrast": { enabled: false }, ...perPlayer } })).violations.map(
+    (v) => `${v.help}: ${v.nodes[0]!.html}`,
+  );
+
 const makeServer = () =>
-  createGameServer({ games: [race], origins: "*", pingIntervalMs: 100, pingTimeoutMs: 300, saveIntervalMs: 10, logError: () => {} });
+  createGameServer({ games: [race, { ...race, id: "table", name: "Table" }], origins: "*", pingIntervalMs: 100, pingTimeoutMs: 300, saveIntervalMs: 10, logError: () => {} });
 
 let server: ReturnType<typeof makeServer>;
 let port: number;
@@ -66,6 +79,7 @@ const user = userEvent.setup();
 
 beforeEach(async () => {
   localStorage.clear();
+  setPref("game", "");
   history.replaceState(null, "", "/");
   vi.stubGlobal("confirm", () => true);
   server = makeServer();
@@ -83,11 +97,12 @@ function open(profile: string) {
   history.replaceState(null, "", "/");
   const client = new GameClient({ url: `http://127.0.0.1:${port}`, profile, connectTimeoutMs: 1000 });
   clients.push(client);
-  const { container } = render(<GameApp client={client} games={[raceUI]} />);
+  const { container } = render(<GameApp client={client} games={[raceUI, tableUI]} />);
   const view = within(container);
   const button = (name: string | RegExp) => view.findByRole<HTMLButtonElement>("button", { name }, { timeout: 4000 });
   return {
     client,
+    container,
     view,
     button,
     press: async (name: string | RegExp) => {
@@ -107,14 +122,12 @@ function open(profile: string) {
 async function openRoom() {
   const ann = open("ann");
   await ann.type("Your name", "Ann");
-  await ann.press(/^Race/);
-  await ann.press("Play");
   await ann.press("Create room");
   await ann.see("Waiting for 1 more player");
   const bob = open("bob");
   await bob.type("Your name", "Bob");
-  await bob.type("Room code", ann.client.getState().room!.code.toLowerCase());
-  await bob.press("Join");
+  await bob.type("Search by code, game or player", ann.client.getState().room!.code.toLowerCase());
+  await bob.press(/^(?!Close).*Ann's room/);
   await bob.see("Waiting for Ann to start");
   return { ann, bob };
 }
@@ -132,39 +145,66 @@ it("goes from an empty page to a finished game and back", async () => {
   await ann.press("Step");
   await ann.see("You won!");
   await bob.see("Ann won");
-  await ann.press("Play again");
-  await ann.press("Step");
+  await ann.press("Back to room");
+  await ann.see("You won!");
+  await ann.press("Start game");
+  await ann.press("Step"); // Bob was still looking at the last game
   await bob.press("Step");
   await ann.press("Step");
   await bob.press("Scores");
   await bob.see("Total after 2 games");
   expect(bob.view.queryByRole("button", { name: "Reset" })).toBeNull(); // only the leader can
   await bob.press("Close");
-  await ann.press("Back to lobby");
+  await ann.press("Back to room");
+  await bob.press("Back to room");
   await bob.see("Waiting for Ann to start");
   await bob.see("Total after 2 games");
   await ann.press("Reset");
   await waitFor(() => expect(bob.view.queryByText(/Total after/)).toBeNull());
 }, 15_000);
 
-it("has a menu for each game", async () => {
+it("lets the leader change the game, and goes straight back to the room if it asks for that", async () => {
   const { ann, bob } = await openRoom();
-  await ann.press("Start game");
-  await ann.press("Step");
-  await bob.press("Step");
-  await bob.see("You won!");
-  await ann.press("Menu");
-  await ann.press("Leave room");
-  await ann.see("2 to 3 players"); // back at the game's menu
-  await ann.press("Settings");
-  await user.click(ann.view.getByLabelText("Sound"));
-  expect(localStorage.getItem("bored-games:muted")).toBe("yes");
-  await ann.press("Close");
+  expect(bob.view.queryByRole("button", { name: "Change game" })).toBeNull();
+  await ann.press("Change game");
+  expect(await problems(ann.container)).toEqual([]);
+  await ann.press(/^Table/);
+  await bob.see("Table");
   await ann.press("How to play");
   await ann.see("Take steps.");
   await ann.press("Close");
-  await ann.press("Quit");
-  await ann.see("Join a room"); // the list of games
+  expect(await problems(ann.container)).toEqual([]);
+  await ann.press("Start game");
+  await ann.press("Step");
+  expect(await problems(ann.container)).toEqual([]);
+  await bob.press("Step");
+  await ann.see("Bob won");
+  await ann.button("Start game");
+}, 15_000);
+
+it("lists rooms, and lets anyone close one", async () => {
+  const { ann } = await openRoom();
+  const cat = open("cat");
+  await cat.see("Race, not started");
+  await cat.see("Ann, Bob (2 of 2 here)");
+  expect(await problems(cat.container)).toEqual([]);
+  await cat.type("Search by code, game or player", "nothing");
+  await cat.see("No room matches");
+  await cat.type("Search by code, game or player", "bob");
+  await cat.type("Your name", " ");
+  await cat.press(/^(?!Close).*Ann's room/);
+  await cat.see("Enter your name first");
+  await cat.press("Close Ann's room");
+  await cat.see("There are no rooms yet");
+  await ann.see("That room was closed");
+}, 15_000);
+
+it("keeps personal settings", async () => {
+  const ann = open("ann");
+  await ann.press("Your settings");
+  await user.click(ann.view.getByLabelText("Sound"));
+  expect(localStorage.getItem("bored-games:muted")).toBe("yes");
+  expect(await problems(ann.container)).toEqual([]);
 }, 15_000);
 
 it("shows why a move failed", async () => {
@@ -185,6 +225,7 @@ it("resumes after the server restarts, from one press", async () => {
   server = makeServer();
   await server.listen(port);
   await bob.see("The server restarted");
+  expect(await problems(ann.container)).toEqual([]);
   await ann.press("Resume");
   await bob.see("Steps: 1");
   await bob.press("Step");
@@ -210,8 +251,7 @@ it("offers to continue after someone leaves, and lets them back in", async () =>
   await ann.see("ended because Bob left");
   await ann.press("Continue last game");
   await ann.see("Paused. Waiting for Bob");
-  await bob.type("Room code", ann.client.getState().room!.code);
-  await bob.press("Join");
+  await bob.press(/^(?!Close).*Ann's room/);
   await bob.press("Step");
   await bob.see("You won!");
 }, 15_000);
@@ -223,8 +263,7 @@ it("gives a seat back on another device", async () => {
   bob.client.close();
   const phone = open("phone");
   await phone.type("Your name", "Bob");
-  await phone.type("Room code", ann.client.getState().room!.code);
-  await phone.press("Join");
+  await phone.press(/^(?!Close).*Ann's room/);
   await phone.press("Menu");
   await phone.press("That's me");
   await phone.press("Step");

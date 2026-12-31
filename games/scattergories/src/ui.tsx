@@ -2,7 +2,7 @@ import { Button, defineGameUI, type BoardProps, type SettingsProps } from "@bore
 import { faFont, faListCheck } from "@fortawesome/free-solid-svg-icons";
 import { lazy, Suspense, useState } from "react";
 import { Board } from "./Board.js";
-import type { Action, Config, View } from "./rules.js";
+import { LETTERS, type Action, type Config, type View } from "./rules.js";
 
 const QuestionBank = lazy(() => import("./QuestionBank.js"));
 
@@ -25,21 +25,23 @@ function Settings(props: SettingsProps<Config>) {
   );
 }
 
-function Status({ view, me, active, player, totals }: BoardProps<View, Action, Config>) {
+function Status({ view, me, active, player, totals, leads, leader }: BoardProps<View, Action, Config>) {
   const { phase, question, sheet } = view;
   if (phase === "write") return <>Round {(totals?.games ?? 0) + 1}</>;
   if (phase === "collect") return <>Time is up!</>;
   if (me && active.includes(me)) return <>Vote on the answers</>;
-  if (active.length === 0) return <>{`Question ${question + 1} of ${sheet.questions.length}`}</>;
+  if (active.length === 0) return leads ? <>Everyone has voted</> : <>Waiting for {leader.name} to go on</>;
   return <>Waiting for {active.length > 2 ? `${active.length} players` : active.map((id) => player(id).name).join(" and ")}</>;
 }
 
 export const scattergoriesUI = defineGameUI<View, Action, Config>({
   id: "scattergories",
+  cover: new URL("./cover.webp", import.meta.url).href,
   icon: faFont,
   Board,
   Status,
   Settings,
+  endsInRoom: true,
   PlayerStatus: ({ view, id }) => <strong>{view.points[id] ?? 0}</strong>,
   settings: [
     {
@@ -57,35 +59,35 @@ export const scattergoriesUI = defineGameUI<View, Action, Config>({
       options: numbers(10, 240, 10, (n) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`),
     },
     {
-      key: "letter",
-      label: "Letter",
-      options: [{ value: "any", label: "Any" }, ..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].map((o) =>
-        typeof o === "string" ? { value: o, label: o } : o,
-      ),
+      key: "letters",
+      label: "Letters",
+      help: "Each round uses one of the letters that are on.",
+      many: true,
+      options: LETTERS.map((letter) => ({ value: letter, label: letter })),
     },
     { key: "showNames", label: "Show who wrote each answer" },
     { key: "teams", label: "Play in teams", help: "Teammates share one sheet. Choose teams under the list of players." },
   ],
   theme: {
     colorScheme: "dark",
-    "--bg-table": "#121726",
-    "--bg-surface": "#1e263b",
-    "--bg-sunken": "#171d2f",
-    "--bg-ink": "#eaf0ff",
-    "--bg-muted": "#a3afcc",
-    "--bg-line": "#3a4665",
-    "--bg-accent": "#32c8fa",
-    "--bg-on-accent": "#06212c",
-    "--bg-danger": "#ff9d94",
-    "--bg-good": "#6fdc8c",
-    "--bg-player-1": "#ff8a7a",
-    "--bg-player-2": "#7db0ff",
-    "--bg-player-3": "#6fd08c",
-    "--bg-player-4": "#e8b64c",
-    "--bg-player-5": "#cf9bff",
-    "--bg-player-6": "#58cdd3",
-    "--bg-player-7": "#ff8fc8",
-    "--bg-player-8": "#b4c2ca",
+    "--bg-table": "#1a1c22",
+    "--bg-surface": "#262932",
+    "--bg-sunken": "#1f2129",
+    "--bg-ink": "#e6e7eb",
+    "--bg-muted": "#acb1be",
+    "--bg-line": "#3d414d",
+    "--bg-accent": "#86c5da",
+    "--bg-on-accent": "#10242c",
+    "--bg-danger": "#f2a39b",
+    "--bg-good": "#93cfa2",
+    "--bg-player-1": "#f0a08f",
+    "--bg-player-2": "#9ab8f0",
+    "--bg-player-3": "#93cfa2",
+    "--bg-player-4": "#e0bf77",
+    "--bg-player-5": "#cbaaee",
+    "--bg-player-6": "#7ecbcb",
+    "--bg-player-7": "#eba3c9",
+    "--bg-player-8": "#b9c3cc",
   },
   howToPlay: (
     <>
@@ -103,7 +105,7 @@ export const scattergoriesUI = defineGameUI<View, Action, Config>({
       </p>
       <p>
         <strong>Then vote</strong> on each other's answers, from -2 to +2. An answer is worth a point if its votes add
-        up to more than 0. Points add up from round to round, until the
+        up to more than 0. The leader moves on to the next question. Points add up from round to round, until the
         leader resets them.
       </p>
       <p>

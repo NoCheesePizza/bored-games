@@ -99,3 +99,25 @@ it("refuses other websites", async () => {
   const games = await fetch(`http://127.0.0.1:${port}/games`);
   expect(await games.json()).toEqual([{ id: "adding", name: "Adding", minPlayers: 1, maxPlayers: 3 }]);
 });
+
+it("lists rooms to people outside, and lets anyone close one without losing the game", async () => {
+  const { a, b, connect } = await startGame();
+  await a.act(5);
+  await until(a, (s) => s.saves[0]?.status === "playing");
+  const c = connect("c");
+  await until(c, (s) => s.rooms?.length === 1);
+  const { code } = a.getState().room!;
+  expect(c.getState().rooms![0]).toMatchObject({
+    code, gameName: "Adding", status: "playing", leader: "Ann", members: ["Ann", "Bob"], connected: 2,
+  });
+
+  await c.closeRoom(code);
+  await until(a, (s) => s.room === null && s.leftBecause === "closed");
+  await until(b, (s) => s.room === null);
+  await until(c, (s) => s.rooms?.length === 0);
+  await c.closeRoom(code); // already gone
+
+  await a.restore(a.getState().saves[0]!.uid);
+  await until(b, (s) => s.room?.game?.view.total === 5);
+  await until(c, (s) => s.rooms?.length === 1);
+});

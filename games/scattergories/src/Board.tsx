@@ -1,4 +1,4 @@
-import { AnswerList, Button, Icon, PlayerBadge, Segmented, TotalsTable, useAnswerSheet, useSoundWhen, type BoardProps } from "@bored/ui";
+import { AnswerList, Button, Icon, PlayerBadge, Segmented, useAnswerSheet, useSoundWhen, type BoardProps } from "@bored/ui";
 import { faArrowRight, faCheck, faPen } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useState } from "react";
 import { instructions, problem, sameness } from "./answers.js";
@@ -24,7 +24,7 @@ export function Board(props: Props) {
     return (
       <Page>
         <Voting {...props} />
-        {props.me && (
+        {props.me && props.leads && (
           <Footer>
             <Next key={question} {...props} />
           </Footer>
@@ -32,11 +32,7 @@ export function Board(props: Props) {
       </Page>
     );
   }
-  return (
-    <Page>
-      {props.totals && <TotalsTable totals={props.totals} player={props.player} />}
-    </Page>
-  );
+  return null; // the room shows the scores
 }
 
 const Page = ({ children }: { children: React.ReactNode }) => (
@@ -74,7 +70,6 @@ const names = new Intl.ListFormat("en", { type: "conjunction" });
 
 function Writing({ view, me, player, canAct, act }: Props) {
   const { sheet, phase } = view;
-  const [done, setDone] = useState(view.iAmDone);
   const collecting = phase === "collect";
   const inTeam = view.team.length > 1;
   const teammateOn = (index: number) => view.editing.find((e) => e.question === index)?.player;
@@ -82,7 +77,7 @@ function Writing({ view, me, player, canAct, act }: Props) {
   const { answers, ...editing } = useAnswerSheet({
     answers: view.answers,
     isTaken: (index) => teammateOn(index) !== undefined,
-    done: done || collecting,
+    done: collecting,
     phase,
     send: async (changes) => (me ? act({ type: "write", ...changes }) : true),
   });
@@ -118,28 +113,17 @@ function Writing({ view, me, player, canAct, act }: Props) {
           {sheet.letter}
         </strong>
         <h2 style={{ flex: 1 }}>{collecting ? "Time is up!" : instructions(sheet)}</h2>
-        {me && !collecting && (
-          <Button
-            kind={done ? "normal" : "primary"}
-            icon={done ? faPen : faCheck}
-            disabled={!canAct}
-            onClick={() => setDone(!done)}
-          >
-            {done ? "Edit" : "Done"}
-          </Button>
-        )}
       </header>
       {inTeam && (
         <p className="bg-muted">
           Sharing this sheet with {names.format(view.team.filter((id) => id !== me).map((id) => player(id).name))}.
         </p>
       )}
-      {done && !collecting && <p className="bg-muted">Waiting for the others. You can still edit your answers.</p>}
       <AnswerList
         questions={sheet.questions}
         answers={answers}
         problem={(index) => problem(sheet, answers, index)}
-        disabled={!me || !canAct || done || collecting}
+        disabled={!me || !canAct || collecting}
         takenBy={(index) => {
           const teammate = teammateOn(index);
           return teammate && !collecting && (
@@ -161,7 +145,7 @@ function Voting({ view, config, me, player, canAct, act }: Props) {
   const same = entries.map((entry) => sameness(sheet, title, entry.text));
   return (
     <>
-      <div>
+      <div className="bg-lines" style={{ gap: "0.5rem" }}>
         <span className="bg-muted">
           Question {question + 1} of {sheet.questions.length}
         </span>
@@ -174,8 +158,8 @@ function Voting({ view, config, me, player, canAct, act }: Props) {
           const { mine } = entry;
           const twins = same.filter((s) => s === same[index]).length;
           return (
-            <li key={index} className="bg-panel" style={{ display: "flex" }}>
-              <span style={{ flex: "1 1 12rem", minWidth: 0, overflowWrap: "anywhere" }}>
+            <li key={index} className="bg-panel bg-vote">
+              <span className="bg-lines">
                 {entry.players && (
                   <span className="bg-row">
                     {entry.players.map((id) => (
@@ -183,37 +167,39 @@ function Voting({ view, config, me, player, canAct, act }: Props) {
                     ))}
                   </span>
                 )}
-                <strong style={{ display: "block", fontSize: "1.3rem" }}>{entry.text}</strong>
-                {twins > 1 && <small className="bg-muted">{twins} {inTeams ? "teams" : "players"} wrote this</small>}
-              </span>
-              <span className="bg-row">
-                {mine ? (
-                  <span className="bg-muted">{view.team.length > 1 ? "Your team's answer" : "Your answer"}</span>
-                ) : (
-                  me && (
-                    <Segmented
-                      label={`Vote for ${entry.text}`}
-                      options={VOTES}
-                      value={entry.myVote}
-                      disabled={!canAct}
-                      onChange={(vote) => void act({ type: "vote", question, entry: index, vote })}
-                    />
-                  )
-                )}
-                <span style={{ minWidth: "4.5rem", textAlign: "right" }}>
-                  <strong style={{ color: entry.score > 0 ? "var(--bg-good)" : "var(--bg-muted)" }}>
-                    {entry.score > 0 ? (
-                      <>
-                        <Icon icon={faCheck} /> 1 point
-                      </>
-                    ) : (
-                      "No point"
-                    )}
-                  </strong>
-                  <small className="bg-muted" style={{ display: "block" }}>
-                    {entry.votes} of {entry.voters} voted
+                <strong className="bg-vote-answer">{entry.text}</strong>
+                {twins > 1 && (
+                  <small className="bg-muted">
+                    {twins} {inTeams ? "teams" : "players"} wrote this
                   </small>
-                </span>
+                )}
+              </span>
+              {mine ? (
+                <span className="bg-muted">{view.team.length > 1 ? "Your team's answer" : "Your answer"}</span>
+              ) : (
+                me && (
+                  <Segmented
+                    label={`Vote for ${entry.text}`}
+                    options={VOTES}
+                    value={entry.myVote}
+                    disabled={!canAct}
+                    onChange={(vote) => void act({ type: "vote", question, entry: index, vote })}
+                  />
+                )
+              )}
+              <span className="bg-lines bg-vote-score">
+                <strong style={{ color: entry.score > 0 ? "var(--bg-good)" : "var(--bg-muted)" }}>
+                  {entry.score > 0 ? (
+                    <>
+                      <Icon icon={faCheck} /> 1 point
+                    </>
+                  ) : (
+                    "No point"
+                  )}
+                </strong>
+                <small className="bg-muted">
+                  {entry.votes} of {entry.voters} voted
+                </small>
               </span>
             </li>
           );

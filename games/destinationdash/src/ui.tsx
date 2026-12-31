@@ -5,6 +5,7 @@ import { SEATS, type Action, type Config, type View } from "./rules.js";
 
 export const destinationdashUI = defineGameUI<View, Action, Config>({
   id: "destinationdash",
+  cover: new URL("./cover.webp", import.meta.url).href,
   icon: faPlaneDeparture,
   Board: lazy(() => import("./Board.js")),
   Status: ({ view }) => <>Turn {view.turn}</>,
@@ -32,14 +33,15 @@ export const destinationdashUI = defineGameUI<View, Action, Config>({
   theme: {
     colorScheme: "dark",
     "--bg-table": "#2b3630",
-    "--bg-surface": "#46534b",
-    "--bg-sunken": "#37423b",
+    "--bg-surface": "#36423b",
+    "--bg-sunken": "#2f3a34",
     "--bg-ink": "#f8f8e6",
-    "--bg-muted": "#c3cdc5",
-    "--bg-line": "#6d7c72",
+    "--bg-muted": "#cdd6cf",
+    "--bg-line": "#5a685f",
     "--bg-accent": "#f0d98c",
     "--bg-on-accent": "#2c2a18",
     "--bg-danger": "#ffb4a8",
+    "--bg-good": "#93d9a5",
     "--bg-player-1": "#f0d98c",
   },
   howToPlay: (

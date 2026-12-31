@@ -28,6 +28,10 @@ export interface BoardProps<View = any, Action = any, Config = any> {
   /** Whether this player may make a move right now. */
   canAct: boolean;
   active: PlayerId[];
+  /** Whether this player decides when to move on: the leader, or anyone if the leader is only watching. */
+  leads: boolean;
+  /** Who that is for everyone else. */
+  leader: PlayerInfo;
   /** Make a move. If the rules refuse it, the player is told why and this resolves to false. */
   act: (action: Action) => Promise<boolean>;
   result: GameResult | null;
@@ -50,6 +54,8 @@ export interface Setting<Config = any> {
   help?: string;
   /** The values to choose from. */
   options?: { value: string | number; label: string }[];
+  /** Any number of the options can be on. The value is a list of them. */
+  many?: boolean;
 }
 
 /** The browser half of a game. Only `id` and `Board` are required. */
@@ -58,6 +64,8 @@ export interface GameUI<View = any, Action = any, Config = any> {
   id: string;
   /** Shown next to the game's name in the list of games. */
   icon?: IconDefinition;
+  /** A picture of the game being played, 16 by 10. */
+  cover?: string;
   Board: ComponentType<BoardProps<View, Action, Config>>;
   /** Yes or no choices and drop-down lists, drawn by the library. */
   settings?: Setting<Config>[];
@@ -71,6 +79,8 @@ export interface GameUI<View = any, Action = any, Config = any> {
   PlayerStatus?: ComponentType<BoardProps<View, Action, Config> & { id: PlayerId }>;
   /** Details for the end of the game, such as a ScoreTable. Opens by itself when the game ends. */
   Summary?: ComponentType<BoardProps<View, Action, Config>>;
+  /** Go straight back to the room when the game ends, for games with nothing left to look at. */
+  endsInRoom?: boolean;
   /** Override the shared look, for example `{ "--bg-accent": "#b3261e" }`. */
   theme?: Record<`--${string}`, string> & { colorScheme?: "light" | "dark" };
   /** Let the board touch the edges, for a table that is looked around rather than scrolled. */

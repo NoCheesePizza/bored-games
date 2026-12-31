@@ -1,5 +1,6 @@
 export * from "./blocks/basics.js";
 export * from "./blocks/board.js";
+export * from "./blocks/choices.js";
 export * from "./blocks/forms.js";
 export * from "./blocks/icon.js";
 export * from "./blocks/pictures.js";

@@ -1,9 +1,22 @@
+import { ToggleChips } from "../blocks/choices.js";
 import type { Setting, SettingsProps } from "./context.js";
 
 /** Draws a game's list of settings. Add new kinds of setting here, not in a game. */
 export function SettingsForm({ settings, config, disabled, onChange }: SettingsProps & { settings: Setting[] }) {
-  return settings.map(({ key, label, help, options }) =>
-    options ? (
+  return settings.map(({ key, label, help, options, many }) =>
+    options && many ? (
+      <div key={key} className="bg-many">
+        <strong>{label}</strong>
+        {help && <small>{help}</small>}
+        <ToggleChips
+          label={label}
+          options={options as { value: string; label: string }[]}
+          values={config[key]}
+          disabled={disabled}
+          onChange={(values) => onChange({ ...config, [key]: values })}
+        />
+      </div>
+    ) : options ? (
       <label key={key} className="bg-select">
         {label}
         <select

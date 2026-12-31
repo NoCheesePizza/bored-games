@@ -49,10 +49,11 @@ What makes a block generic:
 - Only build what the current game uses. Do not add options in case they are useful one day.
 - Colours, radii and fonts come from the `--bg-*` variables in `styles.css`, so games can restyle it.
 - It works by touch, mouse and keyboard, and has a label for screen readers.
+- It meets WCAG 2.2 AA. See Accessibility and colours in `packages/ui/README.md`.
 - Buttons have an icon, and actions make a sound. See Sounds in `packages/ui/README.md`.
 - It is exported from the package's `index.ts` and listed in its README.
 
-The frame already has the main menu (play, how to play, personal settings, quit), and shows whose turn it is, timers, players, scores, pausing, reconnecting, resuming
+The frame already has the main menu (rooms and names) and the room (game picker, settings, how to play, totals), and shows whose turn it is, timers, players, scores, pausing, reconnecting, resuming
 and game over. Do not rebuild these in a board. If every game would benefit from a change to them,
 change the frame.
 
@@ -65,18 +66,18 @@ or `games/destinationdash` for a single-player one on the table with picture car
    how it ends, and what happens if someone leaves.
 2. **Write `src/rules.ts`** with no UI or networking. Test it in `test/` using `GameSession`,
    including illegal moves, every way the game can end, and that `view` hides what it should.
-3. **Write `src/ui.tsx`** with a `Board`. Add `settings` (yes or no choices
-   and drop-down lists the lobby draws for you), `howToPlay`, `PlayerStatus` and `Summary` if they apply.
+3. **Write `src/ui.tsx`** with a `Board`. Add `settings` (yes or no choices,
+   drop-down lists and toggles the room draws for you), `howToPlay`, `PlayerStatus` and `Summary` if they apply.
 4. **Register it** in `apps/server/src/games.ts` and `apps/web/src/games.ts`, and add the package to
    the `dependencies` of both apps. Then run `npm install`.
 5. **Play it** with `npm run dev`, in two tabs, the second with `?player=2`. Check a phone in portrait
-   and landscape, and a desktop window. Refresh one tab mid-game, and restart the server and resume.
+   and landscape, and a desktop window. Take a picture of it for `cover`. Refresh one tab mid-game, and restart the server and resume.
 6. **Run `npm run check`.**
 
 ### Rules to get right
 
 - Return `winners` from `result`, and `scores` if the game has them. The running totals use both. Do not
-  build several rounds into a game just to add up points: players press Play again, and the room adds them up.
+  build several rounds into a game just to add up points: players start another game from the room, and the room adds them up.
 - `view(state, null)` is what spectators and a shared TV see. Never put secrets in it.
 - Return everyone who may act from `activePlayers`, including people who may react out of turn.
 - If players stay active from one round to the next, return the round from `step`. Otherwise a move

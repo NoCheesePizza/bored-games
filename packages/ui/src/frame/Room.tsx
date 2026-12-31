@@ -1,30 +1,40 @@
-import { faBookOpen, faCrown, faEye, faPlay, faRightFromBracket, faShareNodes, faUserCheck, faUserXmark } from "@fortawesome/free-solid-svg-icons";
+import { faBookOpen, faCrown, faEye, faGear, faPlay, faRightFromBracket, faShareNodes, faTableCellsLarge, faUserCheck, faUserXmark } from "@fortawesome/free-solid-svg-icons";
 import type { RoomSnapshot } from "@bored/client";
 import { useState } from "react";
-import { Button, Dialog, Field, useToast } from "../blocks/basics.js";
+import { Button, Dialog, useToast } from "../blocks/basics.js";
 import { Icon } from "../blocks/icon.js";
 import { useSoundWhen } from "../sound.js";
 import { PlayerBadge } from "../blocks/players.js";
 import { playerInfo, themeStyle, useAttempt, useClient, useClientState, type GameUI } from "./context.js";
-import { playerCount } from "./Home.js";
+import { GameCard, GamePicker, playerCount } from "./GamePicker.js";
+import { PersonalSettingsDialog } from "./PersonalSettings.js";
+import { resultText } from "./Play.js";
+import { setPref } from "../prefs.js";
 import { TeamPicker } from "./TeamPicker.js";
 import { TotalsPanel } from "./TotalsPanel.js";
 import { SettingsForm } from "./SettingsForm.js";
 
 export function Lobby({ room, games }: { room: RoomSnapshot; games: GameUI[] }) {
   const client = useClient();
-  const { playerId, games: running, status } = useClientState();
+  const { playerId, status } = useClientState();
   const attempt = useAttempt();
-  const [dialog, setDialog] = useState<"rules" | null>(null);
+  const [dialog, setDialog] = useState<"rules" | "games" | "settings" | null>(null);
+  /** Shown while the server has not answered yet, so that several quick changes add up. */
+  const [changed, setChanged] = useState<unknown>(null);
   const isLeader = room.leaderId === playerId;
   const ui = games.find((g) => g.id === room.gameInfo.id);
+  const result = room.game?.result;
   const leader = playerInfo(room, playerId)(room.leaderId);
   const { minPlayers, maxPlayers } = room.gameInfo;
   const ready = room.members.filter((m) => m.connected && !m.spectating).length;
   const settings = {
-    config: room.config as any,
+    config: (isLeader && changed) || (room.config as any),
     disabled: !isLeader,
-    onChange: (config: unknown) => void attempt(() => client.setConfig(config)),
+    onChange: async (config: unknown) => {
+      setChanged(config);
+      await attempt(() => client.setConfig(config));
+      setChanged((latest: unknown) => (latest === config ? null : latest));
+    },
   };
   useSoundWhen("join", room.members.filter((m) => m.connected).length);
   const teams = new Set(room.members.filter((m) => m.connected && !m.spectating).map((m) => m.team)).size;
@@ -40,9 +50,15 @@ export function Lobby({ room, games }: { room: RoomSnapshot; games: GameUI[] }) 
   return (
     <main className="bg-page" style={themeStyle(ui)}>
       <div className="bg-row bg-spread">
-        <h1>{room.gameInfo.name}</h1>
-        <LeaveButton room={room} />
+        <h1>{room.leaderId === playerId ? "Your room" : `${leader.name}'s room`}</h1>
+        <span className="bg-row">
+          <Button icon={faGear} iconOnly onClick={() => setDialog("settings")}>
+            Your settings
+          </Button>
+          <LeaveButton room={room} />
+        </span>
       </div>
+      {result && <p className="bg-notice">{resultText(result, playerInfo(room, playerId), playerId)}</p>}
       {room.notice && (
         <div className="bg-notice bg-row bg-spread">
           {room.notice}
@@ -65,19 +81,22 @@ export function Lobby({ room, games }: { room: RoomSnapshot; games: GameUI[] }) 
           <TotalsPanel room={room} />
         </section>
         <section className="bg-panel">
-          {isLeader && (running?.length ?? 0) > 1 && (
-            <Field label="Game">
-              <select value={room.gameInfo.id} onChange={(e) => void attempt(() => client.setGame(e.target.value))}>
-                {running!
-                  .filter((info) => games.some((g) => g.id === info.id))
-                  .map((info) => (
-                    <option key={info.id} value={info.id}>
-                      {info.name}
-                    </option>
-                  ))}
-              </select>
-            </Field>
-          )}
+          <h2>Game</h2>
+          <div className="bg-current-game">
+            <GameCard ui={ui} info={room.gameInfo} />
+          </div>
+          <div className="bg-row">
+            {isLeader && (
+              <Button icon={faTableCellsLarge} onClick={() => setDialog("games")}>
+                Change game
+              </Button>
+            )}
+            {ui?.howToPlay && (
+              <Button icon={faBookOpen} onClick={() => setDialog("rules")}>
+                How to play
+              </Button>
+            )}
+          </div>
           {(ui?.settings || ui?.Settings) && (
             <>
               <h2>Settings</h2>
@@ -85,11 +104,6 @@ export function Lobby({ room, games }: { room: RoomSnapshot; games: GameUI[] }) 
               {ui.settings && <SettingsForm settings={ui.settings} {...settings} />}
               {ui.Settings && <ui.Settings {...settings} />}
             </>
-          )}
-          {ui?.howToPlay && (
-            <Button icon={faBookOpen} onClick={() => setDialog("rules")}>
-              How to play
-            </Button>
           )}
           {isLeader ? (
             <Button
@@ -106,6 +120,19 @@ export function Lobby({ room, games }: { room: RoomSnapshot; games: GameUI[] }) 
           {problem && <p className="bg-muted">{problem}</p>}
         </section>
       </div>
+      {dialog === "settings" && <PersonalSettingsDialog onClose={() => setDialog(null)} />}
+      {dialog === "games" && (
+        <GamePicker
+          games={games}
+          current={room.gameInfo.id}
+          onPick={(id) => {
+            setDialog(null);
+            setPref("game", id);
+            if (id !== room.gameInfo.id) void attempt(() => client.setGame(id));
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
       {dialog === "rules" && (
         <Dialog title="How to play" onClose={() => setDialog(null)}>
           {ui!.howToPlay}
@@ -202,7 +229,7 @@ export function SpectateToggle({ room }: { room: RoomSnapshot }) {
   const attempt = useAttempt();
   const spectating = room.members.find((m) => m.id === playerId)?.spectating ?? false;
   return (
-    <label className="bg-row">
+    <label className="bg-check">
       <input
         type="checkbox"
         checked={spectating}

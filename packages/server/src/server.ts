@@ -49,6 +49,7 @@ interface Player {
   /** Last snapshot sent on this socket, so unchanged ones can be skipped. */
   lastSent: string;
   lastSave: string;
+  lastRooms: string;
   /** Replies to recent requests, for when one is sent again because its reply got lost. */
   replies: Map<string, Response>;
 }
@@ -56,6 +57,7 @@ interface Player {
 /** Enough for the final saves to go out. */
 const SHUTDOWN_MS = 1000;
 const REMEMBERED_REPLIES = 100;
+const ROOMS_DELAY_MS = 50;
 /** No vowels, so codes never spell words, and no letters that are easily confused. */
 const CODE_LETTERS = "BCDFGHJKLMNPQRSTVWXZ";
 const CODE_LENGTH = 4;
@@ -80,6 +82,8 @@ export function createGameServer(options: GameServerOptions): GameServer {
   const emptyTimers = new Map<Room, ReturnType<typeof setTimeout>>();
   /** Rooms that sent a save recently. The next one waits for the timer. */
   const saveTimers = new Map<Room, ReturnType<typeof setTimeout>>();
+
+  let roomsTimer: ReturnType<typeof setTimeout> | undefined;
 
   const http = createServer((req, res) => {
     const path = req.url?.split("?")[0];
@@ -132,6 +136,20 @@ export function createGameServer(options: GameServerOptions): GameServer {
     player.socket.emit("room", { you: player.id, serverNow: Date.now(), room, ...(reason && { reason }) });
   }
 
+  /** Tells everyone outside a room which ones there are. Several changes at once are sent together. */
+  function scheduleRooms(): void {
+    roomsTimer ??= setTimeout(() => {
+      roomsTimer = undefined;
+      const list = [...rooms.values()].reverse().map((room) => room.listing);
+      const json = JSON.stringify(list);
+      for (const player of players.values()) {
+        if (!player.socket || player.room || player.lastRooms === json) continue;
+        player.lastRooms = json;
+        player.socket.emit("rooms", list);
+      }
+    }, ROOMS_DELAY_MS);
+  }
+
   function sendSaves(room: Room): void {
     const key = `${room.uid}.${room.saveKey}`;
     const waiting = room.memberIds
@@ -172,6 +190,7 @@ export function createGameServer(options: GameServerOptions): GameServer {
             if (member?.room === room) sendRoom(member);
           }
           scheduleSaves(room);
+          scheduleRooms();
         },
         logError,
       },
@@ -188,6 +207,7 @@ export function createGameServer(options: GameServerOptions): GameServer {
     saveTimers.delete(room);
     rooms.delete(room.code);
     room.dispose();
+    scheduleRooms();
     for (const id of room.memberIds) {
       const player = players.get(id);
       if (player?.room !== room) continue;
@@ -221,6 +241,7 @@ export function createGameServer(options: GameServerOptions): GameServer {
     player.room = null;
     room.remove(player.id);
     sendRoom(player, reason);
+    scheduleRooms();
     checkEmpty(room);
     forgetIfGone(player);
   }
@@ -279,6 +300,12 @@ export function createGameServer(options: GameServerOptions): GameServer {
       }
       case "leaveRoom":
         return exitRoom(player, "left");
+      case "closeRoom": {
+        const room = rooms.get(request.code);
+        // Someone else may have closed it a moment ago.
+        if (room) closeRoom(room);
+        return;
+      }
       case "restoreRoom":
         return restoreRoom(player, request.save, request.stoppedAt, request.name);
     }
@@ -327,6 +354,7 @@ export function createGameServer(options: GameServerOptions): GameServer {
           kicked.room = null;
           sendRoom(kicked, "kicked");
           forgetIfGone(kicked);
+          scheduleRooms();
         }
         return;
       }
@@ -350,7 +378,7 @@ export function createGameServer(options: GameServerOptions): GameServer {
   function getPlayer(id: PlayerId): Player {
     let player = players.get(id);
     if (!player) {
-      player = { id, socket: null, room: null, lastSent: "", lastSave: "", replies: new Map() };
+      player = { id, socket: null, room: null, lastSent: "", lastSave: "", lastRooms: "", replies: new Map() };
       players.set(id, player);
     }
     return player;
@@ -374,6 +402,7 @@ export function createGameServer(options: GameServerOptions): GameServer {
     self.socket = socket;
     self.lastSent = "";
     self.lastSave = "";
+    self.lastRooms = "";
     if (old) {
       old.emit("replaced");
       old.disconnect(true);
@@ -417,6 +446,7 @@ export function createGameServer(options: GameServerOptions): GameServer {
     }
     sendRoom(self, self.room ? undefined : "none");
     if (self.room) scheduleSaves(self.room);
+    else scheduleRooms();
   });
 
   return {
@@ -436,6 +466,7 @@ export function createGameServer(options: GameServerOptions): GameServer {
       }
       for (const timer of saveTimers.values()) clearTimeout(timer);
       saveTimers.clear();
+      clearTimeout(roomsTimer);
       for (const timer of emptyTimers.values()) clearTimeout(timer);
       rooms.clear();
       emptyTimers.clear();

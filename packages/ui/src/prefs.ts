@@ -6,12 +6,14 @@ export interface Prefs {
   muted: boolean;
   /** Draws 3D tables with less detail, for slower devices. */
   simpleGraphics: boolean;
+  /** The last game this person chose for a room. */
+  game: string;
 }
 
-const START: Prefs = { name: "", muted: false, simpleGraphics: false };
+const START: Prefs = { name: "", muted: false, simpleGraphics: false, game: "" };
 const keyOf = (key: keyof Prefs) => `bored-games:${key}`;
 const listeners = new Set<() => void>();
-let prefs: Prefs = { ...START, name: read("name") ?? "", muted: read("muted") === "yes", simpleGraphics: read("simpleGraphics") === "yes" };
+let prefs: Prefs = { ...START, name: read("name") ?? "", muted: read("muted") === "yes", simpleGraphics: read("simpleGraphics") === "yes", game: read("game") ?? "" };
 
 function read(key: keyof Prefs): string | null {
   try {

@@ -1,5 +1,5 @@
-import { faArrowLeft, faBars, faBookOpen, faGear, faPause, faPlay, faRankingStar, faRotateRight, faStop, faVolumeHigh, faVolumeXmark } from "@fortawesome/free-solid-svg-icons";
-import type { RoomSnapshot } from "@bored/client";
+import { faArrowLeft, faBars, faBookOpen, faGear, faPause, faPlay, faRankingStar, faStop, faVolumeHigh, faVolumeXmark } from "@fortawesome/free-solid-svg-icons";
+import type { GameResult, RoomSnapshot } from "@bored/client";
 import { Component, Fragment, Suspense, useState, type CSSProperties, type ReactNode } from "react";
 import { Button, Dialog } from "../blocks/basics.js";
 import { setPref, usePrefs } from "../prefs.js";
@@ -17,11 +17,11 @@ import {
 } from "./context.js";
 import { PersonalSettingsDialog } from "./PersonalSettings.js";
 import { TotalsPanel } from "./TotalsPanel.js";
-import { Invite, LeaveButton, MemberList, SpectateToggle } from "./Room.js";
+import { Invite, LeaveButton, MemberList } from "./Room.js";
 
 const listNames = (names: string[]) => new Intl.ListFormat("en", { type: "conjunction" }).format(names);
 
-export function Play({ room, ui }: { room: RoomSnapshot; ui: GameUI }) {
+export function Play({ room, ui, onClose }: { room: RoomSnapshot; ui: GameUI; onClose: () => void }) {
   const client = useClient();
   const { playerId } = useClientState();
   const attempt = useAttempt();
@@ -36,9 +36,9 @@ export function Play({ room, ui }: { room: RoomSnapshot; ui: GameUI }) {
   const players = game.players.map(player);
   /** Teammates next to each other. */
   const strip = [...players].sort((a, b) => (a.team ?? 0) - (b.team ?? 0));
-  const isLeader = room.leaderId === playerId;
   const missing = players.filter((p) => !p.connected);
 
+  const isLeader = room.leaderId === playerId;
   const board: BoardProps = {
     view: game.view,
     config: room.config,
@@ -47,15 +47,14 @@ export function Play({ room, ui }: { room: RoomSnapshot; ui: GameUI }) {
     player,
     canAct: game.canAct && !game.paused,
     active: game.active,
+    leads: isLeader || !game.players.includes(room.leaderId),
+    leader: player(room.leaderId),
     act: (action) => attempt(() => client.act(action)),
     result: game.result,
     totals: room.totals,
   };
 
-  const won = !!board.me && !!game.result?.winners.includes(board.me);
   useSoundWhen("turn", board.canAct, { atStart: true });
-  useSoundWhen("win", won);
-  useSoundWhen("end", !!game.result && !won);
 
   return (
     <div className={`bg-play ${ui.fullscreen ? "bg-play-minimal" : ""} ${ui.edgeToEdge ? "bg-play-edge" : ""}`} style={themeStyle(ui)}>
@@ -108,23 +107,15 @@ export function Play({ room, ui }: { room: RoomSnapshot; ui: GameUI }) {
         )}
         {game.result && (
           <div className="bg-panel">
-            <span>
-              {game.result.reason && `${game.result.reason}. `}
-              {isLeader ? "Play again?" : `Waiting for ${player(room.leaderId).name} to choose what is next.`}
+            <span>{game.result.reason ?? "The game is over."}</span>
+            <span className="bg-row">
+              <Button icon={faRankingStar} onClick={() => setDialog("summary")}>
+                Scores
+              </Button>
+              <Button kind="primary" icon={faArrowLeft} onClick={onClose}>
+                Back to room
+              </Button>
             </span>
-            <Button icon={faRankingStar} onClick={() => setDialog("summary")}>
-              Scores
-            </Button>
-            {isLeader && (
-              <span className="bg-row">
-                <Button kind="primary" icon={faRotateRight} onClick={() => void attempt(() => client.start())}>
-                  Play again
-                </Button>
-                <Button icon={faArrowLeft} onClick={() => void attempt(() => client.backToLobby())}>
-                  Back to lobby
-                </Button>
-              </span>
-            )}
           </div>
         )}
       </div>
@@ -141,7 +132,6 @@ export function Play({ room, ui }: { room: RoomSnapshot; ui: GameUI }) {
         <Dialog title={room.gameInfo.name} onClose={() => setDialog(null)}>
           <Invite code={room.code} />
           <MemberList room={room} />
-          {room.status === "finished" && <SpectateToggle room={room} />}
           <div className="bg-row">
             {ui.howToPlay && (
               <Button icon={faBookOpen} onClick={() => setDialog("rules")}>
@@ -180,6 +170,9 @@ export function Play({ room, ui }: { room: RoomSnapshot; ui: GameUI }) {
         <Dialog title="Scores" onClose={() => setDialog(null)}>
           {ui.Summary && <ui.Summary {...board} />}
           <TotalsPanel room={room} />
+          <Button kind="primary" icon={faArrowLeft} onClick={onClose}>
+            Back to room
+          </Button>
           {!ui.Summary && !room.totals && <p className="bg-muted">The total is back to 0.</p>}
         </Dialog>
       )}
@@ -202,12 +195,14 @@ function MuteButton() {
   );
 }
 
+export function resultText({ winners }: GameResult, player: BoardProps["player"], me: string | null): string {
+  if (winners.length === 0) return "Nobody won";
+  if (me && winners.includes(me)) return winners.length > 1 ? "You won together!" : "You won!";
+  return `${listNames(winners.map((id) => player(id).name))} won`;
+}
+
 function DefaultStatus({ result, player, canAct, active, me }: BoardProps) {
-  if (result) {
-    if (result.winners.length === 0) return "Nobody won";
-    if (me && result.winners.includes(me)) return result.winners.length > 1 ? "You won together!" : "You won!";
-    return `${listNames(result.winners.map((id) => player(id).name))} won`;
-  }
+  if (result) return resultText(result, player, me);
   if (canAct) return "Your turn";
   if (active.length === 0) return "Waiting";
   if (active.length > 3) return `Waiting for ${active.length} players`;

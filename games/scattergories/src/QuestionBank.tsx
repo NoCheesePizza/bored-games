@@ -1,120 +1,152 @@
-import { Button, Dialog, Field, Segmented, type SettingsProps } from "@bored/ui";
-import { faCheckDouble, faXmark } from "@fortawesome/free-solid-svg-icons";
-import { useState } from "react";
+import { Button, CycleList, CycleMark, Dialog, SearchBox, Tabs, type CycleState, type SettingsProps } from "@bored/ui";
+import { faCheck, faQuestion, faXmark } from "@fortawesome/free-solid-svg-icons";
+import { useState, type CSSProperties } from "react";
 import { CATEGORIES, WORDS } from "./bank.js";
 import { categoriesInPlay, topicsOf, wordsInPlay } from "./pool.js";
 import type { Config } from "./rules.js";
 
-const SHOWN = 40;
+type Tab = "topics" | "categories" | "words";
+type Choice = "on" | "auto" | "never";
+
 const TOPICS = new Map<string, number>();
 for (const topic of CATEGORIES.flatMap(topicsOf)) TOPICS.set(topic, (TOPICS.get(topic) ?? 0) + 1);
 
-const without = (list: string[], item: string) => list.filter((other) => other !== item);
-const search = (text: string, wanted: string) => text.toLowerCase().includes(wanted.trim().toLowerCase());
+const nameOf = (topic: string) => topic.replace(/([a-z])([A-Z])/g, "$1 $2");
+/** Spread round the colour wheel, all equally bright so that each is readable. */
+const colorOf = (topic: string) => `oklch(0.82 0.11 ${([...TOPICS.keys()].indexOf(topic) * 137.5) % 360})`;
+
+const ON: CycleState<Choice> = { value: "on", label: "Always", icon: faCheck, color: "var(--bg-good)" };
+const AUTO: CycleState<Choice> = { value: "auto", label: "Depends on its topics", icon: faQuestion, color: "var(--bg-muted)" };
+const NEVER: CycleState<Choice> = { value: "never", label: "Never", icon: faXmark, color: "var(--bg-danger)" };
+
+const TABS: Record<Tab, { states: CycleState<Choice>[]; search: string }> = {
+  topics: { states: [{ ...ON, label: "On" }, { ...AUTO, label: "Off, unless another topic is on" }, NEVER], search: "Search topics" },
+  categories: { states: [AUTO, ON, NEVER], search: "Search categories or topics" },
+  words: { states: [{ ...ON, label: "On" }, NEVER], search: "Search words" },
+};
 
 /** Chooses which questions can come up. */
 export default function QuestionBank({ config, disabled, onChange, onClose }: SettingsProps<Config> & { onClose: () => void }) {
-  // Kept here as well, so that quick changes do not wait for the server.
-  const [mine, setMine] = useState(config);
+  const [tab, setTab] = useState<Tab>(config.kind);
   const [wanted, setWanted] = useState("");
-  const now = disabled ? config : mine;
-  const change = (part: Partial<Config>) => {
-    setMine({ ...mine, ...part });
-    onChange({ ...mine, ...part });
+  const [topic, setTopic] = useState("");
+  const { states, search } = TABS[tab];
+
+  const [off, banned, always, never] = [config.topicsOff, config.topicsNever, config.always, config.never].map(
+    (list) => new Set(list),
+  ) as [Set<string>, Set<string>, Set<string>, Set<string>];
+  const categories = new Set(categoriesInPlay(CATEGORIES, config));
+  const words = new Set(wordsInPlay(WORDS, config));
+
+  const all: { id: string; label: string; topics: string[]; state: Choice; faded: boolean; count?: number }[] =
+    tab === "topics"
+      ? [...TOPICS].map(([id, count]) => {
+          const state = banned.has(id) ? "never" : off.has(id) ? "auto" : "on";
+          return { id, label: nameOf(id), topics: [], state, faded: state !== "on", count };
+        })
+      : tab === "categories"
+        ? CATEGORIES.map((category) => {
+            const id = category[0];
+            const state = never.has(id) ? "never" : always.has(id) ? "on" : "auto";
+            return { id, label: id, topics: topicsOf(category), state, faded: !categories.has(id) };
+          })
+        : WORDS.map((id) => ({ id, label: id, topics: [], state: words.has(id) ? "on" : "never", faded: !words.has(id) }));
+
+  const text = wanted.trim().toLowerCase();
+  const shown = all
+    .map((item, i) => ({ ...item, number: i + 1 }))
+    .filter(
+      (item) =>
+        [item.label, ...item.topics.map(nameOf)].some((part) => part.toLowerCase().includes(text)) &&
+        (tab !== "categories" || !topic || item.topics.includes(topic)),
+    );
+
+  const set = (ids: string[], state: Choice) => {
+    const without = (list: string[]) => list.filter((id) => !ids.includes(id));
+    const add = (list: string[], when: Choice) => [...without(list), ...(state === when ? ids : [])];
+    if (tab === "topics") {
+      onChange({ ...config, topicsOff: add(config.topicsOff, "auto"), topicsNever: add(config.topicsNever, "never") });
+    } else {
+      onChange({
+        ...config,
+        always: tab === "words" ? config.always : add(config.always, "on"),
+        never: add(config.never, "never"),
+      });
+    }
   };
 
-  const words = now.kind === "words";
-  const all = words ? WORDS : CATEGORIES.map(([text]) => text);
-  const inPlay = new Set(words ? wordsInPlay(WORDS, now) : categoriesInPlay(CATEGORIES, now));
-  const found = all.filter((text) => search(text, wanted));
-
   return (
-    <Dialog title="Question bank" onClose={onClose}>
-      <p>
-        <strong>
-          {inPlay.size} of {all.length}
-        </strong>{" "}
-        {words ? "words" : "categories"} can come up.
-      </p>
-      {!words && (
-        <>
-          <h3>Topics</h3>
-          <p className="bg-muted">
-            A category can come up if any of its topics is on. Never keeps it out, even if it has other topics.
-          </p>
-          {!disabled && (
-            <div className="bg-row">
-              <Button small icon={faCheckDouble} onClick={() => change({ topicsOff: [], topicsNever: [] })}>
-                All on
-              </Button>
-              <Button small icon={faXmark} onClick={() => change({ topicsOff: [...TOPICS.keys()], topicsNever: [] })}>
-                All off
-              </Button>
-            </div>
-          )}
-          <ul className="bg-list">
-            {[...TOPICS].map(([topic, count]) => (
-              <li key={topic}>
-                <span>
-                  {topic.replace(/([a-z])([A-Z])/g, "$1 $2")} <small className="bg-muted">{count}</small>
-                </span>
-                <Segmented
-                  label={topic}
-                  disabled={disabled}
-                  options={[
-                    { value: "on", label: "On" },
-                    { value: "off", label: "Off", color: "var(--bg-muted)" },
-                    { value: "never", label: "Never", color: "var(--bg-danger)" },
-                  ]}
-                  value={now.topicsNever.includes(topic) ? "never" : now.topicsOff.includes(topic) ? "off" : "on"}
-                  onChange={(value) =>
-                    change({
-                      topicsOff: [...without(now.topicsOff, topic), ...(value === "off" ? [topic] : [])],
-                      topicsNever: [...without(now.topicsNever, topic), ...(value === "never" ? [topic] : [])],
-                    })
-                  }
-                />
-              </li>
+    <Dialog title="Question bank" size="full" onClose={onClose}>
+      <Tabs
+        label="Kind of question"
+        value={tab}
+        tabs={[
+          { value: "topics", label: `Topics (${TOPICS.size})` },
+          { value: "categories", label: `Categories (${categories.size})` },
+          { value: "words", label: `Compound words (${words.size})` },
+        ]}
+        onChange={(next) => {
+          setTab(next);
+          setWanted("");
+          setTopic("");
+        }}
+      />
+      <div className="bg-toolbar">
+        <SearchBox label={search} value={wanted} onChange={setWanted} />
+        {tab === "categories" && (
+          <select aria-label="Filter by topic" value={topic} onChange={(e) => setTopic(e.target.value)}>
+            <option value="">All topics</option>
+            {[...TOPICS.keys()].map((id) => (
+              <option key={id} value={id}>
+                {nameOf(id)}
+              </option>
             ))}
-          </ul>
-        </>
-      )}
-      <h3>{words ? "Words" : "Single categories"}</h3>
-      <Field label="Search">
-        <input type="search" value={wanted} onChange={(event) => setWanted(event.target.value)} />
-      </Field>
-      <ul className="bg-list">
-        {found.slice(0, SHOWN).map((text) => (
-          <li key={text}>
-            <span style={{ flex: "1 1 10rem", opacity: inPlay.has(text) ? 1 : 0.55 }}>{text}</span>
-            <Segmented
-              label={text}
-              disabled={disabled}
-              options={
-                words
-                  ? [
-                      { value: "auto", label: "On" },
-                      { value: "never", label: "Never", color: "var(--bg-danger)" },
-                    ]
-                  : [
-                      { value: "auto", label: "By topic", color: "var(--bg-muted)" },
-                      { value: "always", label: "Always" },
-                      { value: "never", label: "Never", color: "var(--bg-danger)" },
-                    ]
-              }
-              value={now.never.includes(text) ? "never" : now.always.includes(text) && !words ? "always" : "auto"}
-              onChange={(value) =>
-                change({
-                  always: [...without(now.always, text), ...(value === "always" ? [text] : [])],
-                  never: [...without(now.never, text), ...(value === "never" ? [text] : [])],
-                })
-              }
-            />
-          </li>
-        ))}
-      </ul>
-      {found.length === 0 && <p className="bg-muted">Nothing matches.</p>}
-      {found.length > SHOWN && <p className="bg-muted">{found.length - SHOWN} more. Search to find them.</p>}
+          </select>
+        )}
+      </div>
+      <div className="bg-legend">
+        {disabled ? (
+          states.map((state) => (
+            <span key={state.value}>
+              <CycleMark state={state} /> {state.label}
+            </span>
+          ))
+        ) : (
+          <>
+            <span className="bg-muted">Tap one to change it, or set all {shown.length} below to:</span>
+            {states.map((state) => (
+              <Button
+                key={state.value}
+                small
+                disabled={shown.length === 0}
+                onClick={() => set(shown.map((item) => item.id), state.value)}
+              >
+                <CycleMark state={state} /> {state.label}
+              </Button>
+            ))}
+          </>
+        )}
+      </div>
+      {shown.length === 0 && <p className="bg-muted">Nothing matches.</p>}
+      <CycleList
+        key={tab}
+        states={states}
+        disabled={disabled}
+        items={shown.map(({ topics, count, ...item }) => ({
+          ...item,
+          extra: (
+            <>
+              {count !== undefined && <small className="bg-muted">({count})</small>}
+              {topics.map((t) => (
+                <small key={t} style={{ color: colorOf(t) } as CSSProperties}>
+                  #{nameOf(t)}{" "}
+                </small>
+              ))}
+            </>
+          ),
+        }))}
+        onChange={(id, state) => set([id], state)}
+      />
     </Dialog>
   );
 }

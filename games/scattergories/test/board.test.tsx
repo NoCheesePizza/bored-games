@@ -18,7 +18,7 @@ function show(game: GameSession, id: string | null) {
     const player = (p: string) => ({ id: p, name: p, color: "red", connected: true, isMe: p === id, team: null });
     return {
       view, canAct, active, result, player, me: id, config: scattergories.defaultConfig,
-      players: game.players.map(player), totals: null,
+      players: game.players.map(player), totals: null, leads: id === "Ann", leader: player("Ann"),
       act: async (action) => {
         game.act(id!, action);
         rerender(<Board {...props()} />);
@@ -32,11 +32,11 @@ function show(game: GameSession, id: string | null) {
 }
 
 function begin() {
-  const config = { ...scattergories.defaultConfig, questions: 2, letter: "S" };
+  const config = { ...scattergories.defaultConfig, questions: 2, letters: ["S"] };
   return new GameSession(scattergories, { players: ["Ann", "Bob"], config, gamesPlayed: 1 });
 }
 
-it("sends answers as they are typed, and on Done", async () => {
+it("sends answers as they are typed", async () => {
   const game = begin();
   show(game, "Ann");
   const inputs = screen.getAllByRole<HTMLInputElement>("textbox");
@@ -48,10 +48,7 @@ it("sends answers as they are typed, and on Done", async () => {
   expect(screen.getByText("Must start with S")).toBeTruthy();
   expect(game.snapshot("Ann").view.answers[1]).toBe("");
   await act(() => new Promise((r) => setTimeout(r, 800)));
-  expect(game.snapshot("Ann").view).toMatchObject({ answers: ["Snake", "Tea"], iAmDone: false });
-  await act(async () => screen.getByRole("button", { name: "Done" }).click());
-  expect(game.snapshot("Ann").view.iAmDone).toBe(true);
-  expect(inputs[0]!.disabled).toBe(true);
+  expect(game.snapshot("Ann").view).toMatchObject({ answers: ["Snake", "Tea"] });
 });
 
 it("jumps past answers that are fine when pressing Enter", () => {
@@ -62,10 +59,23 @@ it("jumps past answers that are fine when pressing Enter", () => {
   expect(document.activeElement).toBe(inputs[1]);
 });
 
-it("lets others vote, but not on their own answer", async () => {
+const collected = () => {
+  vi.useFakeTimers();
   const game = begin();
+  vi.advanceTimersByTime(120_000);
   for (const id of ["Ann", "Bob"]) game.act(id, { type: "write", answers: { 0: `S ${id}` }, editing: null, done: true });
-  show(game, "Ann");
+  vi.useRealTimers();
+  return game;
+};
+
+it("lets only the leader move on", () => {
+  show(collected(), "Bob");
+  expect(screen.getAllByRole("radiogroup")).toHaveLength(1);
+  expect(screen.queryByRole("button", { name: /Next/ })).toBeNull();
+});
+
+it("lets others vote, but not on their own answer", async () => {
+  show(collected(), "Ann");
   expect(screen.getAllByRole("radiogroup")).toHaveLength(1);
   await act(async () => screen.getByRole("radio", { name: "+1" }).click());
   expect(screen.getByText("1 point")).toBeTruthy();
@@ -98,7 +108,7 @@ it("sends a half-typed answer when time runs out", async () => {
 });
 
 it("keeps teammates off the question someone is on, and shows what they write", async () => {
-  const config = { ...scattergories.defaultConfig, questions: 3, letter: "S", teams: true };
+  const config = { ...scattergories.defaultConfig, questions: 3, letters: ["S"], teams: true };
   const team = (id: string) => Number(id === "Cat");
   const game = new GameSession(scattergories, { players: ["Ann", "Bob", "Cat"], config, gamesPlayed: 1, team });
   const bob = (answers: Record<number, string>, editing: number | null) =>

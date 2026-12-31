@@ -45,6 +45,7 @@ function Summary({ view, players }: BoardProps<View, Action, Config>) {
 
 export const lostcitiesUI = defineGameUI<View, Action, Config>({
   id: "lostcities",
+  cover: new URL("./cover.webp", import.meta.url).href,
   icon: faMap,
   Board: lazy(() => import("./Board.js")),
   Status,

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { GameSession, type GameDefinition, type PlayerId, type SessionSave } from "@bored/engine";
-import type { GameInfo, Remembered, RoomMember, RoomSave, RoomSnapshot, RoomStatus, SaveUpdate, Totals } from "@bored/protocol";
+import type { GameInfo, Remembered, RoomListing, RoomMember, RoomSave, RoomSnapshot, RoomStatus, SaveUpdate, Totals } from "@bored/protocol";
 import { RequestError } from "./errors.js";
 
 export interface RoomHooks {
@@ -180,6 +180,22 @@ export class Room {
     this.#totals[gameId] = { games: 0, lastId: this.#totals[gameId]?.lastId ?? "", players: [] };
     this.#restoredFrom = null;
     this.hooks.onChange();
+  }
+
+  get listing(): RoomListing {
+    const members = [...this.#members.values()].sort(
+      (a, b) => Number(b.id === this.#leaderId) - Number(a.id === this.#leaderId),
+    );
+    return {
+      uid: this.#uid,
+      code: this.code,
+      gameId: this.#definition.id,
+      gameName: this.#definition.name,
+      status: this.status,
+      leader: members[0]?.name ?? "",
+      members: members.map((m) => m.name),
+      connected: members.filter((m) => m.connected).length,
+    };
   }
 
   snapshot(viewer: PlayerId): RoomSnapshot {

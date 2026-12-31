@@ -11,7 +11,7 @@ afterEach(() => void vi.useRealTimers());
 function begin(config: Partial<Config> = {}, remembered: string[] = [], players = ["a", "b", "c"], gamesPlayed = 1, teams?: Record<string, number>) {
   const game = new GameSession(scattergories, {
     players,
-    config: { ...scattergories.defaultConfig, questions: 2, letter: "S", ...config },
+    config: { ...scattergories.defaultConfig, questions: 2, letters: ["S"], ...config },
     remembered,
     gamesPlayed,
     ...(teams && { team: (id: string) => teams[id]! }),
@@ -21,7 +21,11 @@ function begin(config: Partial<Config> = {}, remembered: string[] = [], players 
   return {
     game,
     view,
-    write: (id: string, answers: string[], done = true, editing: number | null = null) =>
+    /** Runs out the clock for writing. */
+    timeUp: () => {
+      vi.advanceTimersByTime(600_000 + 2500);
+    },
+    write: (id: string, answers: string[], done = false, editing: number | null = null) =>
       game.act(id, { type: "write", answers: Object.fromEntries(Object.entries(answers)), editing, done } satisfies Action),
     vote: (id: string, text: string, vote: number) => {
       const { question, entries } = view();
@@ -35,11 +39,12 @@ function begin(config: Partial<Config> = {}, remembered: string[] = [], players 
 }
 
 it("scores answers that others like", () => {
-  const { game, view, write, vote, next } = begin();
+  const { game, view, write, timeUp, vote, next } = begin();
   write("a", ["Snake", "Sun"]);
   write("b", ["Seal", ""]);
-  expect(view().phase).toBe("write");
-  write("c", ["", "Sand"]);
+  write("c", ["", "Sand"], true);
+  expect(view().phase).toBe("write"); // it always takes until time is up
+  timeUp();
   expect(view().phase).toBe("vote");
   expect(view().entries.map((e) => e.text).sort()).toEqual(["Seal", "Snake"]);
 
@@ -58,9 +63,8 @@ it("scores answers that others like", () => {
 });
 
 it("has no winner when nobody scores", () => {
-  const { game, write, next } = begin({}, [], ["a", "b"]);
-  write("a", []);
-  write("b", []);
+  const { game, timeUp, next } = begin({}, [], ["a", "b"]);
+  timeUp();
   next();
   next();
   expect(game.result).toMatchObject({ winners: [] });
@@ -79,9 +83,17 @@ it("uses drafts when time runs out, and waits for the last few letters", () => {
   expect(view().entries.map((e) => e.text).sort()).toEqual(["Seal", "Snake"]);
 });
 
+it("does not wait once everyone's last letters are in", () => {
+  const { view, write } = begin({ seconds: 60 });
+  vi.advanceTimersByTime(60_000);
+  for (const id of ["a", "b", "c"]) write(id, ["Snake"], true);
+  expect(view().phase).toBe("vote");
+});
+
 it("ignores messages that arrive after everyone moved on", () => {
-  const { game, view, write, next } = begin();
+  const { game, view, write, timeUp, next } = begin();
   for (const id of ["a", "b", "c"]) write(id, ["Snake"]);
+  timeUp();
   const late = { question: 0 };
   next();
   game.act("b", { type: "next", ...late });
@@ -91,19 +103,21 @@ it("ignores messages that arrive after everyone moved on", () => {
 });
 
 it("keeps answers private while writing, and names private if asked", () => {
-  const { game, view, write } = begin({ showNames: false });
+  const { game, view, write, timeUp } = begin({ showNames: false });
   write("a", ["Secret"], false);
   for (const viewer of ["b", null]) expect(JSON.stringify(game.snapshot(viewer))).not.toContain("Secret");
   for (const id of ["a", "b", "c"]) write(id, ["Secret"]);
+  timeUp();
   expect(view("a").entries.flatMap((e) => e.players ?? [])).toEqual(["a"]);
   expect(view().entries.every((e) => e.players === null)).toBe(true);
 });
 
 it("carries on when someone leaves, and lets them back in with their points", () => {
-  const { game, view, write, vote, next } = begin();
+  const { game, view, write, timeUp, vote, next } = begin();
   write("a", ["Snake"]);
   write("b", ["Seal"]);
   game.leave("c");
+  timeUp();
   expect(view().phase).toBe("vote");
   vote("b", "Snake", 1);
   next();
@@ -115,13 +129,24 @@ it("carries on when someone leaves, and lets them back in with their points", ()
 it("changes the task every third game, and does not bring a letter straight back", () => {
   let remembered: string[] = [];
   const sheets = Array.from({ length: 12 }, (_, played) => {
-    const { game, view } = begin({ letter: "any" }, remembered, ["a", "b"], played);
+    const { game, view } = begin({ letters: scattergories.defaultConfig.letters }, remembered, ["a", "b"], played);
     remembered = [...remembered, ...game.remember];
     return view().sheet;
   });
   expect(sheets.slice(0, 4).map((s) => s.task)).toEqual(["inside", "starts", "starts", "inside"]);
   for (let i = 0; i + 7 <= 12; ++i) expect(new Set(sheets.slice(i, i + 7).map((s) => s.letter)).size).toBe(7);
   expect(new Set(sheets.flatMap((s) => s.questions)).size).toBe(24);
+});
+
+it("only uses letters that are on, and takes turns between them", () => {
+  let remembered: string[] = [];
+  const letters = Array.from({ length: 8 }, (_, played) => {
+    const { game, view } = begin({ letters: ["B", "Q"] }, remembered, ["a", "b"], played);
+    remembered = [...remembered, ...game.remember];
+    return view().sheet.letter;
+  });
+  expect(letters.join("")).toMatch(/^(BQ){4}$|^(QB){4}$/);
+  expect(begin({ letters: ["Z"] }, ["letter:Z"]).view().sheet.letter).toBe("Z");
 });
 
 it("prefers questions these players have not had, then the oldest", () => {
@@ -207,10 +232,9 @@ it("counts what a teammate was halfway through when time ran out", () => {
 });
 
 it("gives the whole team its points, and lets only other teams vote", () => {
-  const { game, view, write, vote, next } = inTeams({ a: 0, b: 0, c: 1 }, { questions: 1 });
+  const { game, view, write, timeUp, vote, next } = inTeams({ a: 0, b: 0, c: 1 }, { questions: 1 });
   write("a", ["Snake"]);
-  write("b", []);
-  write("c", []);
+  timeUp();
   expect(view("b").entries[0]!.mine).toBe(true);
   expect(() => vote("b", "Snake", 2)).toThrow("your own");
   expect(game.snapshot(null).active).toEqual(["c"]);

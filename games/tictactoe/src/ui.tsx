@@ -28,6 +28,7 @@ function Board({ view, canAct, act, player }: BoardProps<View, Action>) {
 
 export const tictactoeUI = defineGameUI<View, Action, object>({
   id: "tictactoe",
+  cover: new URL("./cover.webp", import.meta.url).href,
   icon: faHashtag,
   Board,
   howToPlay: <p>Take turns marking a square. Get three in a row, in any direction, to win.</p>,
