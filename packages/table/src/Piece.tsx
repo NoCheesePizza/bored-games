@@ -31,6 +31,10 @@ export interface PieceProps {
   grab?: boolean;
   /** Replaces the usual tap, which knocks it over. */
   onTap?: () => void;
+  /** When it is let go anywhere but a drop zone. It then goes straight home instead of flying off. */
+  onThrow?: () => void;
+  /** Fetches it home whenever this changes, wherever it is lying. */
+  recall?: string | number;
   /** Draws attention to it. */
   highlight?: boolean;
   children: ReactNode;
@@ -40,7 +44,7 @@ export interface PieceProps {
  * A solid piece that can be picked up, thrown and knocked over. Playing with it never changes the
  * game: it goes back to its place by itself after a while.
  */
-export function Piece({ id, position, kind = "piece", data, grab = true, onTap, highlight, children }: PieceProps) {
+export function Piece({ id, position, kind = "piece", data, grab = true, onTap, onThrow, recall, highlight, children }: PieceProps) {
   const table = useTable();
   const body = useRef<RapierRigidBody>(null);
   const home = useMemo(() => new Vector3(...position), [position.join()]);
@@ -72,7 +76,7 @@ export function Piece({ id, position, kind = "piece", data, grab = true, onTap, 
   useEffect(() => {
     if (mounted.current && mode.current !== "held") goTo("walk");
     mounted.current = true;
-  }, [home]);
+  }, [home, recall]);
 
   const release = (zone: Zone | null) => {
     const b = body.current;
@@ -84,6 +88,10 @@ export function Piece({ id, position, kind = "piece", data, grab = true, onTap, 
         worked === false ? walkHome() : setTimeout(walkHome, SETTLE_MS),
       );
       return;
+    }
+    if (onThrow) {
+      goTo("walk");
+      return onThrow();
     }
     // Let it fly.
     mode.current = "rest";

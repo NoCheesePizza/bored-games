@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Euler, Quaternion, Vector3, type PerspectiveCamera } from "three";
 import type { Face } from "./face.js";
 import { handIndex, handLayout, keepOrder, moveTo } from "./layout.js";
-import { CARD_HEIGHT, CARD_THICKNESS, CardBody, Label, Slab, useCardWidth } from "./parts.js";
+import { CARD_HEIGHT, CARD_THICKNESS, Block, CardBody, Label, Slab, useCardWidth } from "./parts.js";
 import { FACE_DOWN, type Pose, type Vec3 } from "./pose.js";
 import { useTable, useTableState, type Item, type Pointer, type Verdict } from "./store.js";
 import { Thing, type ThingProps } from "./Thing.js";
@@ -166,20 +166,23 @@ export interface PileProps {
   data?: unknown;
   /** Whether the top card can be taken. */
   grab?: boolean;
+  /** Lets players fiddle with the top card when it cannot be taken. It goes back by itself. */
+  toy?: boolean;
   onTap?: () => void;
   /** Where a newly placed top card comes from, if it was not on the table already. */
   from?: Vec3 | string;
 }
 
 /** A stack of cards that gets thinner as it runs out. The top card can be dragged off. */
-export function Pile({ count, position: [x, y, z], scale = 1, top, topId = "pile", back, kind = "pile", data, grab = false, onTap, from }: PileProps) {
+export function Pile({ count, position: [x, y, z], scale = 1, top, topId = "pile", back, kind = "pile", data, grab = false, toy = false, onTap, from }: PileProps) {
   const cardWidth = useCardWidth();
   if (count === 0) return null;
   const under = count - 1;
   const height = under * CARD_THICKNESS * scale;
-  const shared = { scale, kind, data, grab, position: [x, y + height, z] as Vec3, ...(back && { back }), ...(grab && onTap && { onTap }) };
+  const shared = { scale, kind, data, grab, toy, position: [x, y + height, z] as Vec3, ...(back && { back }), ...(grab && onTap && { onTap }) };
   return (
     <>
+      <Block size={[cardWidth * scale, CARD_HEIGHT * scale]} height={height + CARD_THICKNESS * scale} position={[x, y, z]} />
       {under > 0 && (
         <Slab
           size={[cardWidth * scale, CARD_HEIGHT * scale]}

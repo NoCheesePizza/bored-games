@@ -1,4 +1,4 @@
-import { CylinderCollider, RigidBody } from "@react-three/rapier";
+import { CuboidCollider, CylinderCollider, RigidBody } from "@react-three/rapier";
 import { createContext, useContext, useMemo } from "react";
 import { ExtrudeGeometry, LatheGeometry, Shape, ShapeGeometry, Vector2, type BufferGeometry } from "three";
 import { printText, useFace, type Face } from "./face.js";
@@ -70,18 +70,31 @@ export interface SlabProps {
   position?: Vec3;
   /** Whether it casts a shadow. */
   shadow?: boolean;
+  /** Whether pieces bump into it and can land on it. */
+  solid?: boolean;
 }
 
 /** A flat piece with rounded corners: a tile, a board, a plank, a name plate. */
-export function Slab({ size: [w, h], thickness = 0.06, radius = 0.08, color = "#e9dcbe", face, back, position = [0, 0, 0], shadow = true }: SlabProps) {
+export function Slab({ size: [w, h], thickness = 0.06, radius = 0.08, color = "#e9dcbe", face, back, position = [0, 0, 0], shadow = true, solid = false }: SlabProps) {
   return (
     <group position={position}>
+      {solid && <Block size={[w, h]} height={thickness} />}
       <mesh geometry={block(w, h, thickness, radius)} castShadow={shadow} receiveShadow>
         <meshStandardMaterial color={color} roughness={0.8} />
       </mesh>
       {face && <Printed face={face} width={w} height={h} radius={radius} y={thickness + 0.002} />}
       {back && <Printed face={back} width={w} height={h} radius={radius} y={-0.002} down />}
     </group>
+  );
+}
+
+/** Something unseen that pieces bump into and can land on. */
+export function Block({ size: [w, h], height, position: [x, y, z] = [0, 0, 0] }: { size: [number, number]; height: number; position?: Vec3 }) {
+  return (
+    // A new one for each size, since solid shapes cannot be resized.
+    <RigidBody key={[w, h, height, x, y, z].join()} type="fixed" colliders={false} position={[x, y + height / 2, z]}>
+      <CuboidCollider args={[w / 2, height / 2, h / 2]} />
+    </RigidBody>
   );
 }
 

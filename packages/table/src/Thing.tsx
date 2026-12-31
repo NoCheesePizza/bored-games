@@ -11,6 +11,7 @@ const MOVE_SECONDS = 0.45;
 const SETTLE_MS = 1500;
 /** Shorter moves, such as the hand closing a gap, are silent. */
 const HEARD_DISTANCE = 1;
+const TWIRL_SECONDS = 0.55;
 
 export interface ThingProps {
   /**
@@ -30,6 +31,8 @@ export interface ThingProps {
   kind?: string;
   data?: unknown;
   grab?: boolean;
+  /** Only for fun: it can be picked up, and twirls when tapped, but no drop zone gets to see it. */
+  toy?: boolean;
   /** Played when it sets off for a new place. */
   sound?: Sound;
   onTap?: () => void;
@@ -39,7 +42,9 @@ export interface ThingProps {
 
 /** Anything flat or loose on the table that glides to its place, and can be dragged if `grab` is set. */
 export function Thing(props: ThingProps) {
-  const { id, position = [0, 0, 0], rotation = [0, 0, 0], scale = 1, from, kind = "thing", grab = false } = props;
+  const { id, position = [0, 0, 0], rotation = [0, 0, 0], scale = 1, from, toy = false } = props;
+  const kind = toy ? "toy" : (props.kind ?? "thing");
+  const grab = toy || (props.grab ?? false);
   const table = useTable();
   const group = useRef<Group>(null);
   const key = props.poseKey ?? [...position, ...rotation, scale].join();
@@ -48,6 +53,9 @@ export function Thing(props: ThingProps) {
   const latest = useRef(props);
   latest.current = props;
   const target = () => motion.current?.waiting ?? latest.current.pose?.() ?? fixed;
+
+  /** Goes from 0 to 1 while it twirls. */
+  const twirl = useRef(1);
 
   const hear = () => {
     const m = motion.current;
@@ -98,6 +106,13 @@ export function Thing(props: ThingProps) {
     grab,
     onRelease: release,
     ...(props.onTap && { onTap: props.onTap }),
+    ...(toy && {
+      onTap: () => {
+        if (twirl.current < 1) return;
+        twirl.current = 0;
+        playSound("card");
+      },
+    }),
     ...(props.onMove && { onMove: props.onMove }),
   });
 
@@ -106,10 +121,13 @@ export function Thing(props: ThingProps) {
     if (!m || !group.current) return;
     if (drag.held.current) {
       const pointer = drag.held.current;
-      const goal =
-        table.inHand(pointer) && table.hand
-          ? table.hand.poseAt(pointer)
-          : { ...makePose([0, 0, 0], rotation), position: table.heldPosition(pointer) };
+      const turned = makePose([0, 0, 0], rotation);
+      let goal: Pose = { ...turned, position: table.heldPosition(pointer) };
+      if (table.inHand(pointer) && table.hand) {
+        goal = table.hand.poseAt(pointer);
+        // Not the player's card, so they do not get to see its other side.
+        if (toy) goal.quaternion.multiply(turned.quaternion);
+      }
       const amount = 1 - Math.exp(-22 * delta);
       const before = m.now.position.clone();
       m.now.position.lerp(goal.position, amount);
@@ -132,6 +150,11 @@ export function Thing(props: ThingProps) {
       if (!props.pose) m.now.position.y += hop;
     }
     group.current.position.copy(m.now.position);
+    if (twirl.current < 1) {
+      twirl.current = Math.min(1, twirl.current + delta / TWIRL_SECONDS);
+      group.current.position.y += Math.sin(Math.PI * twirl.current) * 0.7;
+      group.current.rotateY(easeOut(twirl.current) * Math.PI * 2);
+    }
     group.current.scale.setScalar(m.now.scale);
     table.remember(id, m.now);
   });

@@ -10,7 +10,7 @@ is in [AGENTS.md](../../AGENTS.md). `games/lostcities` is a complete example.
 |---|---|
 | `Table` | The table, light and camera. `home` is the area that must fit on screen, and `places` adds buttons that look at other areas. `overlay` is flat UI on top. |
 | `Hand` | The player's cards along the bottom of the screen. Players can sort them, and drag them to a drop zone. Give cards a `tag` if their value is hard to see once they overlap. |
-| `Pile` | A deck or discard pile that gets thinner. The top card can be dragged off or tapped. |
+| `Pile` | A deck or discard pile that gets thinner. The top card can be dragged off or tapped, or only played with if it is a `toy`. |
 | `CardThing` | One card on the table. |
 | `DropZone` | A place that accepts things. `accepts` returns true, false, or the reason why not, which the player sees. Give it a `label` such as "Discard". |
 | `Spotlight` | Darkens everything except what the player can use now. While something is picked, it lights the places that accept it. |
@@ -18,9 +18,10 @@ is in [AGENTS.md](../../AGENTS.md). `games/lostcities` is a complete example.
 | `Thing` | Anything else that should glide when its position changes. `sound` plays when it sets off. |
 | `Pawn` | The body of a standing piece. Goes inside a `Piece`. |
 | `CardBody` | The body of a card, for use inside a `Thing`. |
-| `Die` | A six-sided die that tumbles to the number the rules chose. |
+| `Die` | A six-sided die that tumbles to the number the rules chose. Throwing it only counts while `onRoll` is set. |
 | `Cutout` | A flat wooden token in the shape of any Font Awesome icon. Goes inside a `Piece` or `Thing`. |
 | `Slab` | A flat piece with rounded corners: a tile, board, plank or name plate. |
+| `Block` | Something unseen that pieces bump into. Piles have one already, and a `Slab` can be `solid`. |
 | `Disc` | A coin, counter or stepping stone. Set `solid` if pieces stand on it. |
 | `Label` | Words lying on the table. |
 | `usePicked` | The card or piece the player has tapped, to describe it and offer buttons in the `tray`. |

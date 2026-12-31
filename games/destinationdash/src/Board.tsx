@@ -363,6 +363,7 @@ function Everything({ view, me, canAct, act, lookAt }: Props & { lookAt: LookAt 
   const tankWidths = view.tank.map((t) => (t.doubled ? CARD_HEIGHT : CARD_WIDTH) * TANK_SCALE);
   const tankRow = row(tankWidths, tank.width - 0.1);
   const dice = "dice" in phase ? phase.dice : [];
+  const canRoll = can("board") && dice.length === 0 && !view.effects.includes("hack-the-system");
   // Dice stay as they fell until the next roll.
   const lastRoll = useRef<number[]>([]);
   dice.forEach((die, i) => (lastRoll.current[i] = die.value));
@@ -402,6 +403,7 @@ function Everything({ view, me, canAct, act, lookAt }: Props & { lookAt: LookAt 
         topId="map"
         back={BACKS.map}
         top={view.map.top && { id: view.map.top, face: faceOf(view.map.top) }}
+        toy={!view.map.top}
         {...looking(view.map.top ? [view.map.top] : [], "Next destination", lookAt)}
       />
       <Pile
@@ -419,6 +421,7 @@ function Everything({ view, me, canAct, act, lookAt }: Props & { lookAt: LookAt 
         topId="boneyard"
         back={BACKS.boneyard}
         top={view.boneyard.faceUp[0] ? { id: view.boneyard.faceUp[0], face: faceOf(view.boneyard.faceUp[0]) } : null}
+        toy={view.boneyard.faceUp.length === 0}
         {...looking(view.boneyard.faceUp, "Next cards, soonest first", lookAt)}
       />
       <Pile
@@ -496,15 +499,13 @@ function Everything({ view, me, canAct, act, lookAt }: Props & { lookAt: LookAt 
       {Array.from({ length: Math.max(1, dice.length) }, (_, i) => (
         <Die
           key={i}
+          id={`die ${i}`}
           value={dice[i]?.value ?? lastRoll.current[i] ?? 6}
           // The first roll of a turn, or a different one after rolling again.
           roll={dice[i] ? `${view.turn} ${phase.name} ${view.crises.length} ${dice[i]!.rerolled}` : undefined}
           position={layout.die(i)}
           size={0.52}
-          highlight={can("board") && dice.length === 0 && !view.effects.includes("hack-the-system")}
-          onTap={() => {
-            if (can("board") && dice.length === 0) void act({ type: "roll" });
-          }}
+          {...(canRoll && { highlight: true, onRoll: () => void act({ type: "roll" }) })}
         />
       ))}
 
@@ -654,7 +655,7 @@ function Scenery({ layout, view }: { layout: Layout; view: View }) {
       {place("In effect", play, play.width)}
       {view.hangar.length > 0 && place("Your plane", layout.hangar)}
       {place(`Fuel Tank: ${view.fuel}`, tank, tank.width)}
-      <Slab size={[SEATS_SIZE, SEATS_SIZE]} thickness={0.06} radius={0.2} face={seatsFace} position={plane} />
+      <Slab size={[SEATS_SIZE, SEATS_SIZE]} thickness={0.06} radius={0.2} solid face={seatsFace} position={plane} />
       <Words text={`${view.passengers} of ${SEATS} passengers`} width={1.9} height={0.24} color={CREAM} position={[plane[0], 0.02, plane[2] + SEATS_SIZE / 2 + 0.16]} />
     </>
   );

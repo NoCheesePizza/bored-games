@@ -51,7 +51,8 @@ export interface TableState {
 
 /** How long a thing that disappeared is remembered, so it can reappear elsewhere and fly there. */
 const REMEMBER_MS = 1500;
-const LIFT = 0.7;
+/** Clears a full deck of cards. */
+const LIFT = 0.9;
 
 /** Shared by everything on one table. */
 export class TableStore {

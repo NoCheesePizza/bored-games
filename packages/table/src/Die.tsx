@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { Euler, Quaternion, Vector3, type Group } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { useFace, type Face } from "./face.js";
+import { Piece } from "./Piece.js";
 import type { Vec3 } from "./pose.js";
 
 const ROLL_SECONDS = 0.9;
@@ -42,6 +43,7 @@ const showing = (value: number) =>
     .multiply(new Quaternion().setFromUnitVectors(new Vector3(...NORMALS[SIDES.indexOf(value)]!), UP));
 
 export interface DieProps {
+  id: string;
   /** The number on top. The rules decide it, and the die only acts it out. */
   value: number;
   /** Tumbles whenever this changes, even to the same number. */
@@ -50,18 +52,25 @@ export interface DieProps {
   size?: number;
   color?: string;
   pips?: string;
-  onTap?: () => void;
+  /**
+   * Rolls it for real, by tapping or throwing it. Without this it is a toy: it can still be thrown, and
+   * then goes back to showing `value`.
+   */
+  onRoll?: () => void;
   /** Draws attention to it. */
   highlight?: boolean;
 }
 
-/** A six-sided die. */
-export function Die({ value, roll, position: [x, y, z], size = 0.6, color = "#f7f1e1", pips = "#2b2b2b", onTap, highlight }: DieProps) {
+/** A six-sided die, which can be picked up and thrown. */
+export function Die({ id, value, roll, position, size = 0.6, color = "#f7f1e1", pips = "#2b2b2b", onRoll, highlight }: DieProps) {
   const group = useRef<Group>(null);
   const geometry = useMemo(() => new RoundedBoxGeometry(1, 1, 1, 3, 0.12), []);
   const faces = SIDES.map((n) => useFace(side(n, color, pips)));
   const motion = useRef({ progress: 1, from: showing(value), spin: new Vector3() });
   const seen = useRef(roll);
+  const first = useMemo(() => showing(value), []);
+  const lastRoll = useRef(roll);
+  if (roll !== undefined) lastRoll.current = roll;
 
   useEffect(() => {
     if (seen.current === roll) return;
@@ -79,7 +88,7 @@ export function Die({ value, roll, position: [x, y, z], size = 0.6, color = "#f7
     const goal = showing(value);
     if (m.progress >= 1) {
       g.quaternion.copy(goal);
-      g.position.set(x, y + size / 2, z);
+      g.position.set(0, size / 2, 0);
       return;
     }
     m.progress = Math.min(1, m.progress + delta / ROLL_SECONDS);
@@ -87,25 +96,20 @@ export function Die({ value, roll, position: [x, y, z], size = 0.6, color = "#f7
     // Tumbles quickly at first and settles on the goal.
     g.quaternion.setFromAxisAngle(m.spin, left ** 2 * 16).multiply(new Quaternion().slerpQuaternions(m.from, goal, Math.min(1, m.progress * 1.5)));
     const bounce = Math.abs(Math.sin(m.progress * Math.PI * 2.5)) * left * 1.8;
-    g.position.set(x + left * Math.sin(m.progress * 9) * 0.4, y + size / 2 + bounce, z + left * 0.5);
+    g.position.set(left * Math.sin(m.progress * 9) * 0.4, size / 2 + bounce, left * 0.5);
     if (m.progress === 1) playSound("place");
   });
 
   return (
-    <group
-      ref={group}
-      scale={size}
-      onClick={(event) => {
-        if (!onTap) return;
-        event.stopPropagation();
-        onTap();
-      }}
-    >
-      <mesh geometry={geometry} castShadow receiveShadow>
-        {faces.map((map, i) => (
-          <meshStandardMaterial key={i} attach={`material-${i}`} map={map} roughness={0.4} {...(highlight && { emissive: "#ffb400", emissiveIntensity: 0.35 })} />
-        ))}
-      </mesh>
-    </group>
+    <Piece id={id} kind="die" position={position} {...(lastRoll.current !== undefined && { recall: lastRoll.current })} {...(onRoll && { onTap: onRoll, onThrow: onRoll })}>
+      {/* Its solid shape is taken from where it is at first. */}
+      <group ref={group} scale={size} position={[0, size / 2, 0]} quaternion={first}>
+        <mesh geometry={geometry} castShadow receiveShadow>
+          {faces.map((map, i) => (
+            <meshStandardMaterial key={i} attach={`material-${i}`} map={map} roughness={0.4} {...(highlight && { emissive: "#ffb400", emissiveIntensity: 0.35 })} />
+          ))}
+        </mesh>
+      </group>
+    </Piece>
   );
 }
