@@ -1,4 +1,6 @@
+import { faPlugCircleXmark } from "@fortawesome/free-solid-svg-icons";
 import { useLayoutEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { Icon } from "./icon.js";
 
 export interface PlayerInfo {
   id: string;
@@ -11,7 +13,7 @@ export interface PlayerInfo {
 
 const COLOR_COUNT = 8;
 
-/** A CSS colour that works on both light and dark backgrounds. Text on top of it uses --bg-on-player. */
+/** A CSS colour that works on both light and dark backgrounds. */
 export const playerColor = (seat: number): string => `var(--bg-player-${(seat % COLOR_COUNT) + 1})`;
 
 export interface PlayerBadgeProps {
@@ -25,12 +27,9 @@ export function PlayerBadge({ player, active, children }: PlayerBadgeProps) {
   const classes = ["bg-player", active && "bg-player-active", !player.connected && "bg-player-offline"];
   return (
     <span className={classes.filter(Boolean).join(" ")} style={{ "--player": player.color } as CSSProperties}>
-      <span className="bg-player-dot" aria-hidden="true">
-        {[...player.name][0]?.toUpperCase()}
-      </span>
       <span className="bg-player-name">{player.name}</span>
       {player.isMe && <small>you</small>}
-      {!player.connected && <small className="bg-muted">offline</small>}
+      {!player.connected && <Icon icon={faPlugCircleXmark} label="offline" />}
       {children}
     </span>
   );

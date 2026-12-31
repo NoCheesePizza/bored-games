@@ -3,13 +3,19 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts" },
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "dependencies": {
+    "@bored/ui": "*",
+    "@fortawesome/free-solid-svg-icons": "^7.3.1",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "@react-three/rapier": "^2.2.0",
     "react": "^19.3.1",
     "three": "^0.188.0"
   },
-  "devDependencies": { "@types/three": "^0.188.0" }
+  "devDependencies": {
+    "@types/three": "^0.188.0"
+  }
 }

@@ -15,7 +15,7 @@ is in [AGENTS.md](../../AGENTS.md). `games/lostcities` is a complete example.
 | `DropZone` | A place that accepts things. `accepts` returns true, false, or the reason why not, which the player sees. Give it a `label` such as "Discard". |
 | `Spotlight` | Darkens everything except what the player can use now. While something is picked, it lights the places that accept it. |
 | `Piece` | A solid piece that can be thrown and knocked over. It returns to its place by itself. |
-| `Thing` | Anything else that should glide when its position changes. |
+| `Thing` | Anything else that should glide when its position changes. `sound` plays when it sets off. |
 | `Pawn` | The body of a standing piece. Goes inside a `Piece`. |
 | `CardBody` | The body of a card, for use inside a `Thing`. |
 | `Slab` | A flat piece with rounded corners: a tile, board, plank or name plate. |

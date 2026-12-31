@@ -1,0 +1,158 @@
+import { useEffect, useRef, useSyncExternalStore } from "react";
+
+interface Note {
+  /** Pitch in hertz. For noise, the pitch it is centred on. */
+  from: number;
+  /** Slides to this pitch. */
+  to?: number;
+  /** Seconds after the sound starts. */
+  at?: number;
+  seconds: number;
+  volume: number;
+  shape?: OscillatorType | "noise";
+}
+
+const melody = (pitches: number[], gap: number, seconds: number, volume: number): Note[] =>
+  pitches.map((from, i) => ({ from, at: i * gap, seconds, volume, shape: "triangle" }));
+
+/** Every sound is described here and made by the browser, so there are no audio files. */
+const SOUNDS = {
+  /** A button. */
+  click: [{ from: 620, to: 480, seconds: 0.04, volume: 0.14 }],
+  /** Picking something up. */
+  pick: [{ from: 3200, to: 4200, seconds: 0.05, volume: 0.14, shape: "noise" }],
+  /** A card sliding over the table. */
+  card: [{ from: 2600, to: 1100, seconds: 0.13, volume: 0.4, shape: "noise" }],
+  /** Something set down on a board. */
+  place: [
+    { from: 230, to: 130, seconds: 0.09, volume: 0.45 },
+    { from: 1200, seconds: 0.03, volume: 0.2, shape: "noise" },
+  ],
+  /** Wood hitting wood. */
+  knock: [
+    { from: 520, to: 340, seconds: 0.06, volume: 0.32, shape: "triangle" },
+    { from: 1900, seconds: 0.02, volume: 0.2, shape: "noise" },
+  ],
+  coin: [
+    { from: 1568, seconds: 0.09, volume: 0.13 },
+    { from: 2093, at: 0.07, seconds: 0.3, volume: 0.13 },
+  ],
+  /** Something special happened. */
+  chime: melody([659, 880, 1175], 0.08, 0.3, 0.15),
+  /** It is your turn. */
+  turn: melody([523, 784], 0.13, 0.28, 0.2),
+  /** Someone joined. */
+  join: melody([392, 587], 0.09, 0.18, 0.14),
+  /** That is not allowed. */
+  refuse: [{ from: 190, to: 140, seconds: 0.14, volume: 0.22, shape: "triangle" }],
+  win: melody([523, 659, 784, 1047], 0.13, 0.45, 0.2),
+  /** The game ended and you did not win. */
+  end: melody([523, 440, 392], 0.16, 0.4, 0.16),
+} satisfies Record<string, Note[]>;
+
+export type Sound = keyof typeof SOUNDS;
+
+const MUTED_KEY = "bored-games:muted";
+/** Many cards landing together should sound like one. */
+const SHORTEST_GAP_MS = 55;
+
+let audio: AudioContext | null = null;
+let hiss: AudioBuffer | null = null;
+const lastPlayed = new Map<Sound, number>();
+const listeners = new Set<() => void>();
+let muted = false;
+try {
+  muted = localStorage.getItem(MUTED_KEY) === "yes";
+} catch {
+  // Not remembered, which is fine.
+}
+
+/** Browsers allow sound only after the player has touched the page. */
+function unlock(): void {
+  if (typeof AudioContext === "undefined") return;
+  audio ??= new AudioContext();
+  if (audio.state !== "running") void audio.resume().catch(() => {});
+}
+if (typeof window !== "undefined") {
+  for (const type of ["pointerdown", "pointerup", "keydown"]) window.addEventListener(type, unlock, true);
+}
+
+/** Plays a shared sound. Does nothing when muted, or before the player first touches the page. */
+export function playSound(name: Sound, volume = 1): void {
+  if (muted || audio?.state !== "running") return;
+  const now = performance.now();
+  if (now - (lastPlayed.get(name) ?? -Infinity) < SHORTEST_GAP_MS) return;
+  lastPlayed.set(name, now);
+  for (const note of SOUNDS[name]) playNote(audio, note, volume);
+}
+
+function playNote(context: AudioContext, note: Note, volume: number): void {
+  const { from, to = from, at = 0, seconds, shape = "sine" } = note;
+  const start = context.currentTime + at;
+  const end = start + seconds;
+  const gain = context.createGain();
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, note.volume * volume), start + 0.006);
+  gain.gain.exponentialRampToValueAtTime(0.0001, end);
+  gain.connect(context.destination);
+
+  const slide = (pitch: AudioParam) => {
+    pitch.setValueAtTime(from, start);
+    pitch.exponentialRampToValueAtTime(to, end);
+  };
+  if (shape === "noise") {
+    const source = context.createBufferSource();
+    source.buffer = hiss ??= makeHiss(context);
+    const filter = context.createBiquadFilter();
+    filter.type = "bandpass";
+    slide(filter.frequency);
+    source.connect(filter).connect(gain);
+    source.start(start, Math.random() * 0.5);
+    source.stop(end);
+  } else {
+    const source = context.createOscillator();
+    source.type = shape;
+    slide(source.frequency);
+    source.connect(gain);
+    source.start(start);
+    source.stop(end);
+  }
+}
+
+function makeHiss(context: AudioContext): AudioBuffer {
+  const buffer = context.createBuffer(1, context.sampleRate, context.sampleRate);
+  const samples = buffer.getChannelData(0);
+  for (let i = 0; i < samples.length; ++i) samples[i] = Math.random() * 2 - 1;
+  return buffer;
+}
+
+export function setMuted(value: boolean): void {
+  muted = value;
+  try {
+    localStorage.setItem(MUTED_KEY, value ? "yes" : "no");
+  } catch {
+    // Not remembered, which is fine.
+  }
+  for (const listener of listeners) listener();
+}
+
+export const useMuted = () =>
+  useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    () => muted,
+  );
+
+/**
+ * Plays a sound whenever a number goes up or a condition becomes true. The first value is silent,
+ * unless `atStart` is set.
+ */
+export function useSoundWhen(name: Sound, value: number | boolean, { atStart = false } = {}): void {
+  const before = useRef(atStart ? 0 : Number(value));
+  useEffect(() => {
+    if (Number(value) > before.current) playSound(name);
+    before.current = Number(value);
+  }, [name, value]);
+}

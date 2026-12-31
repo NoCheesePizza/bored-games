@@ -1,3 +1,4 @@
+import type { IconDefinition } from "@fortawesome/free-solid-svg-icons";
 import type { GameClient, GameResult, PlayerId, RoomSnapshot } from "@bored/client";
 import {
   createContext,
@@ -9,6 +10,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
+import { playSound } from "../sound.js";
 import { useToast } from "../blocks/basics.js";
 import { playerColor, type PlayerInfo } from "../blocks/players.js";
 
@@ -50,6 +52,8 @@ export interface Setting<Config = any> {
 export interface GameUI<View = any, Action = any, Config = any> {
   /** The same id as in the game's rules. */
   id: string;
+  /** Shown next to the game's name in the list of games. */
+  icon?: IconDefinition;
   Board: ComponentType<BoardProps<View, Action, Config>>;
   /** Yes or no choices, drawn by the library. */
   settings?: Setting<Config>[];
@@ -97,6 +101,7 @@ export function useAttempt(): (request: () => Promise<unknown>) => Promise<boole
       await request();
       return true;
     } catch (error) {
+      playSound("refuse");
       toast(error instanceof Error ? error.message : "Something went wrong");
       return false;
     }

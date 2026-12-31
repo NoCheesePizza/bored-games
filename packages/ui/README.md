@@ -6,7 +6,8 @@ Check here before building something for a game. How to add to it is in [AGENTS.
 
 | Name | Use it for |
 |---|---|
-| `Button` | Any action. `kind`: `primary`, `danger` or `quiet`. |
+| `Button` | Any action. `kind`: `primary` or `danger`. Give it an `icon`, and `iconOnly` where space is tight. |
+| `Icon` | Any free Font Awesome icon, imported from `@fortawesome/free-solid-svg-icons`. |
 | `Field` | A label around an input, select or textarea. |
 | `Dialog` | A pop-up. Render it to open it. |
 | `useToast` | Short messages. Moves refused by the rules already show one. |
@@ -22,6 +23,16 @@ For a game on a 3D table (cards, pieces, piles, zooming), use [`@bored/table`](.
 
 Not built yet, so the first game to need one should add it: hex cells, text answers, voting.
 
+## Sounds
+
+`playSound(name)` plays a shared sound, and `useSoundWhen(name, value)` plays one when a number goes up or
+a condition becomes true. The names are in `src/sound.ts`: `click`, `pick`, `card`, `place`, `knock`, `coin`,
+`chime`, `turn`, `join`, `refuse`, `win` and `end`. Sounds are described as notes, so add new ones there
+instead of audio files. Players can turn sound off in the bar.
+
+These already play by themselves: buttons, grid cells, refused moves, someone joining, your turn, the end of
+a game, and cards and pieces on the 3D table. A game only adds sounds for its own events.
+
 ## Frame
 
 `GameApp` is the whole website: home, saved games, room lobby, status bar, menu, pausing, game over and
@@ -30,6 +41,7 @@ connection messages. A game plugs into it with `defineGameUI`:
 | Part | Purpose |
 |---|---|
 | `id` | The same as in the rules |
+| `icon` | Shown beside the game's name in the list of games |
 | `Board` | Draws the game. Its props are described by `BoardProps`. |
 | `settings` | Yes or no choices for the game's config. The lobby draws them, the leader changes them, everyone sees them. |
 | `Settings` | Your own form, for settings that `settings` cannot draw yet |

@@ -1,3 +1,4 @@
+import { playSound, type Sound } from "@bored/ui";
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { MathUtils, type Group } from "three";
@@ -8,6 +9,8 @@ import { useTable, type Pointer, type Zone } from "./store.js";
 const MOVE_SECONDS = 0.45;
 /** How long to wait for the game to move something after it accepted a drop. */
 const SETTLE_MS = 1500;
+/** Shorter moves, such as the hand closing a gap, are silent. */
+const HEARD_DISTANCE = 1;
 
 export interface ThingProps {
   /**
@@ -27,6 +30,8 @@ export interface ThingProps {
   kind?: string;
   data?: unknown;
   grab?: boolean;
+  /** Played when it sets off for a new place. */
+  sound?: Sound;
   onTap?: () => void;
   onMove?: (pointer: Pointer) => void;
   children: ReactNode;
@@ -44,6 +49,12 @@ export function Thing(props: ThingProps) {
   latest.current = props;
   const target = () => motion.current?.waiting ?? latest.current.pose?.() ?? fixed;
 
+  const hear = () => {
+    const m = motion.current;
+    const { sound } = latest.current;
+    if (sound && m && m.now.position.distanceTo(target().position) > HEARD_DISTANCE) playSound(sound);
+  };
+
   const glide = () => {
     const m = motion.current;
     if (!m) return;
@@ -56,9 +67,11 @@ export function Thing(props: ThingProps) {
       const start = table.recall(id) ?? (typeof from === "string" ? table.recall(from) : from && makePose(from));
       const now = copyPose(start || target());
       motion.current = { now, start: copyPose(now), progress: start ? 0 : 1, waiting: null };
+      hear();
       return;
     }
     motion.current.waiting = null;
+    hear();
     glide();
   }, [key]);
 

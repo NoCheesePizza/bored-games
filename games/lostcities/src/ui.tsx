@@ -1,4 +1,5 @@
-import { defineGameUI, ScoreTable, type BoardProps } from "@bored/ui";
+import { faCoins, faMap, faMonument } from "@fortawesome/free-solid-svg-icons";
+import { defineGameUI, Icon, ScoreTable, type BoardProps } from "@bored/ui";
 import { lazy } from "react";
 import { COLORS, type Action, type Config, type View } from "./rules.js";
 
@@ -44,14 +45,20 @@ function Summary({ view, players }: BoardProps<View, Action, Config>) {
 
 export const lostcitiesUI = defineGameUI<View, Action, Config>({
   id: "lostcities",
+  icon: faMap,
   Board: lazy(() => import("./Board.js")),
   Status,
   Summary,
   PlayerStatus: ({ view, id }) => {
     const { points, artifacts } = view.seats[id]!;
     return (
-      <small>
-        {points.reduce((sum, p) => sum + p.value, 0)} pts, {artifacts.length} art.
+      <small className="bg-row">
+        <span>
+          <Icon icon={faCoins} label="points" /> {points.reduce((sum, p) => sum + p.value, 0)}
+        </span>
+        <span>
+          <Icon icon={faMonument} label="artifacts" /> {artifacts.length}
+        </span>
       </small>
     );
   },
@@ -79,7 +86,6 @@ export const lostcitiesUI = defineGameUI<View, Action, Config>({
     "--bg-player-2": "#35d3f2",
     "--bg-player-3": "#ff7fd0",
     "--bg-player-4": "#b7f34a",
-    "--bg-on-player": "#14201c",
   },
   howToPlay: (
     <>

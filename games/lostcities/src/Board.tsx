@@ -2,7 +2,8 @@ import {
   CardThing, cluster, Disc, DropZone, Hand, Label, Pawn, Piece, Pile, Slab, Table, Thing, useWide,
   CARD_HEIGHT, CARD_WIDTH, plainBack, Spotlight, type LitArea, type Item, type Vec3,
 } from "@bored/table";
-import { Button, Prompt, useColor, type BoardProps, type PlayerInfo } from "@bored/ui";
+import { faBan, faHatCowboy, faPersonHiking } from "@fortawesome/free-solid-svg-icons";
+import { Button, Prompt, useColor, useSoundWhen, type BoardProps, type PlayerInfo } from "@bored/ui";
 import { makeLayout, type Layout } from "./layout.js";
 import { BRASS, cardFace, coinFace, crestFace, INK, PAINT, PARCHMENT, slotFace, stoneFace, tileFace } from "./look.js";
 import {
@@ -21,6 +22,9 @@ const DISCARD_SCALE = 0.74;
 export default function Board(props: Props) {
   const { view, canAct, act, me, players } = props;
   const others = players.filter((p) => p.id !== me);
+  // Crossing a bridge brings the end closer, and an arrow is a bonus.
+  useSoundWhen("chime", view.crossings.length);
+  useSoundWhen("chime", canAct && (view.phase.name === "arrow" || view.phase.name === "city"));
   return (
     <Table
       home={(wide) => makeLayout(wide).home}
@@ -47,8 +51,12 @@ function Instructions({ view, me, act }: Props) {
       const send = (e: Explorer) => void act({ type: "move", explorer: e.id });
       return (
         <Prompt text={`Who goes down the ${phase.color} path?`}>
-          <Button onClick={() => send(researcher)}>Researcher (counts double)</Button>
-          <Button onClick={() => send(adventurers[0]!)}>Adventurer ({adventurers.length} left)</Button>
+          <Button icon={faHatCowboy} onClick={() => send(researcher)}>
+            Researcher (counts double)
+          </Button>
+          <Button icon={faPersonHiking} onClick={() => send(adventurers[0]!)}>
+            Adventurer ({adventurers.length} left)
+          </Button>
         </Prompt>
       );
     }
@@ -62,7 +70,9 @@ function Instructions({ view, me, act }: Props) {
               : "You are already in this city. Tap another explorer to move it a step."
           }
         >
-          <Button onClick={() => void act({ type: "stay" })}>Move nobody</Button>
+          <Button icon={faBan} onClick={() => void act({ type: "stay" })}>
+            Move nobody
+          </Button>
         </Prompt>
       );
     case "draw":
@@ -371,12 +381,12 @@ function Treasure({ seat, place }: { layout?: Layout; seat: View["seats"][string
   return (
     <>
       {seat.artifacts.map((id, i) => (
-        <Thing key={id} id={id} position={place(i)}>
+        <Thing key={id} id={id} sound="chime" position={place(i)}>
           <Slab size={[0.56, 0.56]} thickness={0.05} color={PARCHMENT} face={tileFace({ kind: "artifact" })} />
         </Thing>
       ))}
       {seat.points.map(({ tile, value }, i) => (
-        <Thing key={`${tile} ${i}`} id={`coin ${tile} ${i}`} from={tile} position={place(seat.artifacts.length + i)}>
+        <Thing sound="coin" key={`${tile} ${i}`} id={`coin ${tile} ${i}`} from={tile} position={place(seat.artifacts.length + i)}>
           <Disc radius={0.32} color={BRASS} face={coinFace(value)} />
         </Thing>
       ))}

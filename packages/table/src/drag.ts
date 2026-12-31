@@ -1,3 +1,4 @@
+import { playSound } from "@bored/ui";
 import type { ThreeEvent } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 import { useTable, type Item, type Pointer, type Zone } from "./store.js";
@@ -50,6 +51,7 @@ export function useDrag(handlers: DragHandlers) {
     const move = (e: PointerEvent) => {
       if (e.pointerId !== pointerId) return;
       if (!held.current && Math.hypot(e.clientX - clientX, e.clientY - clientY) < SLOP) return;
+      if (!held.current) playSound("pick");
       held.current = at(e);
       table.hover(latest.current.item, held.current);
       latest.current.onMove?.(held.current);
@@ -62,6 +64,7 @@ export function useDrag(handlers: DragHandlers) {
       if (pointer) {
         const found = e.type === "pointerup" ? table.zoneAt(latest.current.item, pointer) : null;
         table.letGo();
+        if (found) playSound(found.verdict === true ? "place" : "refuse");
         latest.current.onRelease(found?.verdict === true ? found.zone : null, pointer);
       } else if (e.type === "pointerup") {
         tap(table.pointer(e));
@@ -91,6 +94,7 @@ export function useDrag(handlers: DragHandlers) {
       return table.focus({ left: x - 2, right: x + 2, far: z - 2, near: z + 2 });
     }
     const picked = table.getState().active?.id === item.id;
+    if (!picked) playSound("pick");
     if (picked) table.letGo();
     else table.set({ active: item, dragging: false, over: null, reason: null });
   };

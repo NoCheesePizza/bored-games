@@ -1,6 +1,8 @@
+import { faArrowLeft, faBars, faBookOpen, faPause, faPlay, faRankingStar, faRotateRight, faStop, faVolumeHigh, faVolumeXmark } from "@fortawesome/free-solid-svg-icons";
 import type { RoomSnapshot } from "@bored/client";
 import { Component, Suspense, useState, type ReactNode } from "react";
 import { Button, Dialog } from "../blocks/basics.js";
+import { setMuted, useMuted, useSoundWhen } from "../sound.js";
 import { PlayerBadge } from "../blocks/players.js";
 import {
   playerInfo,
@@ -44,6 +46,11 @@ export function Play({ room, ui }: { room: RoomSnapshot; ui: GameUI }) {
     result: game.result,
   };
 
+  const won = !!board.me && !!game.result?.winners.includes(board.me);
+  useSoundWhen("turn", board.canAct, { atStart: true });
+  useSoundWhen("win", won);
+  useSoundWhen("end", !!game.result && !won);
+
   return (
     <div className={`bg-play ${ui.fullscreen ? "bg-play-minimal" : ""} ${ui.edgeToEdge ? "bg-play-edge" : ""}`} style={themeStyle(ui)}>
       <header className={`bg-bar ${board.canAct ? "bg-bar-turn" : ""}`}>
@@ -53,7 +60,10 @@ export function Play({ room, ui }: { room: RoomSnapshot; ui: GameUI }) {
         {game.timers.map((timer) => (
           <Timer key={timer.name} name={timer.name} />
         ))}
-        <Button onClick={() => setDialog("menu")}>Menu</Button>
+        <MuteButton />
+        <Button icon={faBars} onClick={() => setDialog("menu")}>
+          Menu
+        </Button>
       </header>
 
       <div className="bg-strip">
@@ -76,7 +86,7 @@ export function Play({ room, ui }: { room: RoomSnapshot; ui: GameUI }) {
         {game.paused && (
           <div className="bg-notice">
             {missing.length > 0 ? `Paused. Waiting for ${listNames(missing.map((p) => p.name))}.` : "Paused."}
-            <Button onClick={() => void attempt(() => client.setPaused(false))}>
+            <Button icon={faPlay} onClick={() => void attempt(() => client.setPaused(false))}>
               {missing.length > 0 ? "Carry on without waiting" : "Carry on"}
             </Button>
           </div>
@@ -87,13 +97,19 @@ export function Play({ room, ui }: { room: RoomSnapshot; ui: GameUI }) {
               {game.result.reason && `${game.result.reason}. `}
               {isLeader ? "Play again?" : `Waiting for ${player(room.leaderId).name} to choose what is next.`}
             </span>
-            {ui.Summary && <Button onClick={() => setDialog("summary")}>Scores</Button>}
+            {ui.Summary && (
+              <Button icon={faRankingStar} onClick={() => setDialog("summary")}>
+                Scores
+              </Button>
+            )}
             {isLeader && (
               <span className="bg-row">
-                <Button kind="primary" onClick={() => void attempt(() => client.start())}>
+                <Button kind="primary" icon={faRotateRight} onClick={() => void attempt(() => client.start())}>
                   Play again
                 </Button>
-                <Button onClick={() => void attempt(() => client.backToLobby())}>Back to lobby</Button>
+                <Button icon={faArrowLeft} onClick={() => void attempt(() => client.backToLobby())}>
+                  Back to lobby
+                </Button>
               </span>
             )}
           </div>
@@ -114,9 +130,14 @@ export function Play({ room, ui }: { room: RoomSnapshot; ui: GameUI }) {
           <MemberList room={room} />
           {room.status === "finished" && <SpectateToggle room={room} />}
           <div className="bg-row">
-            {ui.howToPlay && <Button onClick={() => setDialog("rules")}>How to play</Button>}
+            {ui.howToPlay && (
+              <Button icon={faBookOpen} onClick={() => setDialog("rules")}>
+                How to play
+              </Button>
+            )}
             {!game.result && !game.paused && (
               <Button
+                icon={faPause}
                 onClick={() => {
                   setDialog(null);
                   void attempt(() => client.setPaused(true));
@@ -127,6 +148,7 @@ export function Play({ room, ui }: { room: RoomSnapshot; ui: GameUI }) {
             )}
             {isLeader && !game.result && (
               <Button
+                icon={faStop}
                 onClick={() => {
                   if (confirm("End this game for everyone?")) void attempt(() => client.backToLobby());
                 }}
@@ -149,6 +171,15 @@ export function Play({ room, ui }: { room: RoomSnapshot; ui: GameUI }) {
         </Dialog>
       )}
     </div>
+  );
+}
+
+function MuteButton() {
+  const muted = useMuted();
+  return (
+    <Button icon={muted ? faVolumeXmark : faVolumeHigh} iconOnly onClick={() => setMuted(!muted)}>
+      {muted ? "Turn sound on" : "Turn sound off"}
+    </Button>
   );
 }
 

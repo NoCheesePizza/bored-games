@@ -1,3 +1,4 @@
+import { faHashtag } from "@fortawesome/free-solid-svg-icons";
 import { defineGameUI, Grid, type BoardProps } from "@bored/ui";
 import type { Action, View } from "./rules.js";
 
@@ -27,6 +28,7 @@ function Board({ view, canAct, act, player }: BoardProps<View, Action>) {
 
 export const tictactoeUI = defineGameUI<View, Action, object>({
   id: "tictactoe",
+  icon: faHashtag,
   Board,
   howToPlay: <p>Take turns marking a square. Get three in a row, in any direction, to win.</p>,
 });

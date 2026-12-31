@@ -49,6 +49,7 @@ What makes a block generic:
 - Only build what the current game uses. Do not add options in case they are useful one day.
 - Colours, radii and fonts come from the `--bg-*` variables in `styles.css`, so games can restyle it.
 - It works by touch, mouse and keyboard, and has a label for screen readers.
+- Buttons have an icon, and actions make a sound. See Sounds in `packages/ui/README.md`.
 - It is exported from the package's `index.ts` and listed in its README.
 
 The frame already shows whose turn it is, timers, players, scores, pausing, reconnecting, resuming

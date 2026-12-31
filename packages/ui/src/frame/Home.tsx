@@ -1,6 +1,8 @@
+import { faDownload, faPlay, faRightToBracket, faTrash, faUpload } from "@fortawesome/free-solid-svg-icons";
 import type { SaveSummary } from "@bored/client";
 import { useRef, useState } from "react";
 import { Button, Field, useToast } from "../blocks/basics.js";
+import { Icon } from "../blocks/icon.js";
 import { useAttempt, useClient, useClientState, type GameUI } from "./context.js";
 
 const NAME_KEY = "bored-games:name";
@@ -82,7 +84,7 @@ export function Home({ games }: { games: GameUI[] }) {
                 onChange={(e) => setCode(e.target.value.toUpperCase())}
               />
             </Field>
-            <Button type="submit" kind="primary" disabled={!online || !code.trim()}>
+            <Button type="submit" kind="primary" icon={faRightToBracket} disabled={!online || !code.trim()}>
               Join
             </Button>
           </form>
@@ -98,8 +100,11 @@ export function Home({ games }: { games: GameUI[] }) {
                 disabled={!online}
                 onClick={() => void enter((n) => client.createRoom(game.id, n))}
               >
-                {game.name}
-                <small>{playerCount(game)}</small>
+                <GameIcon ui={games.find((ui) => ui.id === game.id)} />
+                <span>
+                  {game.name}
+                  <small>{playerCount(game)}</small>
+                </span>
               </Button>
             ))}
           </div>
@@ -112,6 +117,8 @@ export function Home({ games }: { games: GameUI[] }) {
     </main>
   );
 }
+
+const GameIcon = ({ ui }: { ui: GameUI | undefined }) => ui?.icon && <Icon icon={ui.icon} />;
 
 export function playerCount({ minPlayers, maxPlayers }: { minPlayers: number; maxPlayers: number }): string {
   if (minPlayers === maxPlayers) return maxPlayers === 1 ? "1 player" : `${maxPlayers} players`;
@@ -136,12 +143,15 @@ function Saves({ saves, disabled }: { saves: SaveSummary[]; disabled: boolean })
               </small>
             </span>
             <span className="bg-row">
-              <Button kind="primary" disabled={disabled} onClick={() => void attempt(() => client.restore(save.uid))}>
+              <Button kind="primary" icon={faPlay} disabled={disabled} onClick={() => void attempt(() => client.restore(save.uid))}>
                 Resume
               </Button>
-              <Button onClick={() => download(save, client.exportSave(save.uid))}>Export</Button>
+              <Button icon={faDownload} onClick={() => download(save, client.exportSave(save.uid))}>
+                Export
+              </Button>
               <Button
                 kind="danger"
+                icon={faTrash}
                 onClick={() => {
                   if (confirm("Delete this saved game from this device?")) client.deleteSave(save.uid);
                 }}
@@ -172,7 +182,7 @@ function LoadSave() {
   const input = useRef<HTMLInputElement>(null);
   return (
     <div>
-      <Button kind="quiet" onClick={() => input.current!.click()}>
+      <Button icon={faUpload} onClick={() => input.current!.click()}>
         Load an exported game
       </Button>
       <input

@@ -1,6 +1,9 @@
+import { faBookOpen, faCrown, faEye, faPlay, faRightFromBracket, faShareNodes, faUserCheck, faUserXmark } from "@fortawesome/free-solid-svg-icons";
 import type { RoomSnapshot } from "@bored/client";
 import { useState } from "react";
 import { Button, Dialog, Field, useToast } from "../blocks/basics.js";
+import { Icon } from "../blocks/icon.js";
+import { useSoundWhen } from "../sound.js";
 import { PlayerBadge } from "../blocks/players.js";
 import { playerInfo, themeStyle, useAttempt, useClient, useClientState, type GameUI } from "./context.js";
 import { playerCount } from "./Home.js";
@@ -21,6 +24,7 @@ export function Lobby({ room, games }: { room: RoomSnapshot; games: GameUI[] }) 
     disabled: !isLeader,
     onChange: (config: unknown) => void attempt(() => client.setConfig(config)),
   };
+  useSoundWhen("join", room.members.filter((m) => m.connected).length);
   const problem =
     ready < minPlayers
       ? `Waiting for ${minPlayers - ready} more ${minPlayers - ready === 1 ? "player" : "players"}`
@@ -38,7 +42,9 @@ export function Lobby({ room, games }: { room: RoomSnapshot; games: GameUI[] }) 
         <div className="bg-notice bg-row bg-spread">
           {room.notice}
           {room.canContinue && (
-            <Button onClick={() => void attempt(() => client.continueGame())}>Continue last game</Button>
+            <Button icon={faPlay} onClick={() => void attempt(() => client.continueGame())}>
+              Continue last game
+            </Button>
           )}
         </div>
       )}
@@ -73,10 +79,15 @@ export function Lobby({ room, games }: { room: RoomSnapshot; games: GameUI[] }) 
               {ui.Settings && <ui.Settings {...settings} />}
             </>
           )}
-          {ui?.howToPlay && <Button onClick={() => setReading(true)}>How to play</Button>}
+          {ui?.howToPlay && (
+            <Button icon={faBookOpen} onClick={() => setReading(true)}>
+              How to play
+            </Button>
+          )}
           {isLeader ? (
             <Button
               kind="primary"
+              icon={faPlay}
               disabled={problem !== null || status !== "online"}
               onClick={() => void attempt(() => client.start())}
             >
@@ -118,7 +129,9 @@ export function Invite({ code }: { code: string }) {
         <br />
         <span className="bg-code">{code}</span>
       </span>
-      <Button onClick={() => void share()}>Share link</Button>
+      <Button icon={faShareNodes} onClick={() => void share()}>
+        Share link
+      </Button>
     </div>
   );
 }
@@ -137,12 +150,13 @@ export function MemberList({ room }: { room: RoomSnapshot }) {
       {room.members.map((member) => (
         <li key={member.id}>
           <PlayerBadge player={info(member.id)}>
-            {member.id === room.leaderId && <small className="bg-muted">leader</small>}
-            {member.spectating && <small className="bg-muted">watching</small>}
+            {member.id === room.leaderId && <Icon icon={faCrown} label="leader" />}
+            {member.spectating && <Icon icon={faEye} label="watching" />}
           </PlayerBadge>
           <span className="bg-row">
             {!member.connected && !iAmPlaying && (
               <Button
+                icon={faUserCheck}
                 onClick={() => {
                   if (confirm(`Take over as ${member.name}?`)) void attempt(() => client.claimSeat(member.id));
                 }}
@@ -153,10 +167,13 @@ export function MemberList({ room }: { room: RoomSnapshot }) {
             {isLeader && member.id !== playerId && (
               <>
                 {member.connected && (
-                  <Button onClick={() => void attempt(() => client.makeLeader(member.id))}>Make leader</Button>
+                  <Button icon={faCrown} onClick={() => void attempt(() => client.makeLeader(member.id))}>
+                    Make leader
+                  </Button>
                 )}
                 <Button
                   kind="danger"
+                  icon={faUserXmark}
                   onClick={() => {
                     if (confirm(`Remove ${member.name} from the room?`)) void attempt(() => client.kick(member.id));
                   }}
@@ -198,6 +215,7 @@ export function LeaveButton({ room }: { room: RoomSnapshot }) {
   return (
     <Button
       kind="danger"
+      icon={faRightFromBracket}
       onClick={() => {
         if (!playing || confirm("Leave this game? It may end for everyone else.")) {
           void attempt(() => client.leaveRoom());

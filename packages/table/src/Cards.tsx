@@ -17,7 +17,7 @@ export interface CardThingProps extends Omit<ThingProps, "children"> {
 /** One card on the table. */
 export function CardThing({ face, back, shadow, kind = "card", ...thing }: CardThingProps) {
   return (
-    <Thing kind={kind} {...thing}>
+    <Thing kind={kind} sound="card" {...thing}>
       <CardBody face={face} back={back} shadow={shadow} />
     </Thing>
   );

@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
+import { playSound } from "../sound.js";
 
 /** Keeps its children in the largest box of one shape that fits. `shape` is width divided by height. */
 export function FitBoard({ shape = 1, children }: { shape?: number; children: ReactNode }) {
@@ -45,7 +46,10 @@ export function Grid({ rows, columns, renderCell, label, onPick, canPick, isMark
             className={`bg-cell ${isMarked?.(index) ? "bg-cell-marked" : ""}`}
             aria-label={label(index)}
             disabled={!onPick || canPick?.(index) === false}
-            onClick={() => onPick?.(index)}
+            onClick={() => {
+              playSound("place");
+              onPick?.(index);
+            }}
           >
             {renderCell(index)}
           </button>

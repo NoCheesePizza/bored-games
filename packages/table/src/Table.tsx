@@ -1,3 +1,5 @@
+import { Button } from "@bored/ui";
+import { faEye, faExpand } from "@fortawesome/free-solid-svg-icons";
 import { CameraControls, CameraControlsImpl } from "@react-three/drei";
 import { Canvas, useThree } from "@react-three/fiber";
 import { CuboidCollider, Physics, RigidBody } from "@react-three/rapier";
@@ -155,13 +157,13 @@ function Controls({ store, places }: { store: TableStore; places: TableProps["pl
     <>
       <div ref={root} style={styles.places}>
         {labels.map((label, i) => (
-          <button key={i} type="button" className="bg-button bg-button-small" onClick={() => store.focus(places!(wide())[i]!.area)}>
+          <Button key={i} small icon={faEye} onClick={() => store.focus(places!(wide())[i]!.area)}>
             {label}
-          </button>
+          </Button>
         ))}
-        <button type="button" className="bg-button bg-button-small" onClick={() => store.focus(null)}>
+        <Button small icon={faExpand} onClick={() => store.focus(null)}>
           Reset view
-        </button>
+        </Button>
       </div>
       {reason && (
         <div className="bg-notice" style={styles.reason} role="status">

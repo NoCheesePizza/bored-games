@@ -20,7 +20,6 @@
   --bg-player-6: #0b7a80;
   --bg-player-7: #b0347a;
   --bg-player-8: #4c5a63;
-  --bg-on-player: #ffffff;
   --bg-radius: 0.75rem;
   --bg-gap: 0.75rem;
   --bg-edge: 0.2rem;
@@ -49,7 +48,6 @@
     --bg-player-6: #58cdd3;
     --bg-player-7: #ff8fc8;
     --bg-player-8: #b4c2ca;
-    --bg-on-player: #131a17;
   }
 }
 
@@ -63,20 +61,31 @@ body { margin: 0; background: var(--bg-table); }
 .bg-app :focus-visible { outline: 3px solid var(--bg-accent); outline-offset: 2px; }
 .bg-muted { color: var(--bg-muted); }
 
-/* Buttons sit on a thicker bottom edge, like a wooden token, and press down into it. */
+/* Buttons lie flat, rise when pointed at, and sink when pressed. */
 .bg-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
   min-height: 2.75rem; padding: 0.5rem 1rem; border-radius: var(--bg-radius); cursor: pointer; font-weight: 700;
-  border: 1px solid var(--bg-line); border-bottom-width: var(--bg-edge); background: var(--bg-surface);
-  touch-action: manipulation;
+  border: 1px solid var(--button-line); background: var(--button); touch-action: manipulation;
+  --button: color-mix(in srgb, var(--bg-surface), var(--bg-ink) 9%);
+  --button-line: color-mix(in srgb, var(--bg-surface), var(--bg-ink) 24%);
+  --button-edge: color-mix(in srgb, var(--button), black 38%);
 }
-.bg-button:active:not(:disabled) { translate: 0 0.1rem; border-bottom-width: 0.1rem; margin-bottom: 0.1rem; }
+@media (hover: hover) {
+  .bg-button:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--button), var(--bg-ink) 9%);
+    translate: 0 calc(-1 * var(--bg-edge)); box-shadow: 0 var(--bg-edge) 0 var(--button-edge);
+  }
+}
+.bg-button:active:not(:disabled) {
+  background: color-mix(in srgb, var(--button), black 14%); translate: 0 1px; box-shadow: none;
+}
 .bg-button:disabled { opacity: 0.55; cursor: not-allowed; }
 .bg-app .bg-button-primary {
-  background: var(--bg-accent); color: var(--bg-on-accent);
-  border-color: color-mix(in srgb, var(--bg-accent), black 25%);
+  --button: var(--bg-accent); --button-line: color-mix(in srgb, var(--bg-accent), black 25%); color: var(--bg-on-accent);
 }
 .bg-app .bg-button-danger { color: var(--bg-danger); }
-.bg-app .bg-button-quiet { background: transparent; border-color: transparent; }
+.bg-app .bg-button-icon { padding-inline: 0; width: 2.75rem; flex: none; }
+.bg-icon { flex: none; height: 1em; width: auto; max-width: 1.3em; vertical-align: -0.125em; }
 .bg-button-wide { width: 100%; }
 .bg-app .bg-button-small { min-height: 2.25rem; padding: 0.15rem 0.7rem; font-size: 0.85rem; }
 
@@ -101,13 +110,8 @@ body { margin: 0; background: var(--bg-table); }
 }
 
 .bg-player { display: inline-flex; align-items: center; gap: 0.5rem; min-width: 0; }
-.bg-player-dot {
-  flex: none; display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%;
-  background: var(--player); color: var(--bg-on-player); font-size: 0.85rem; font-weight: 800;
-}
-.bg-player-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bg-player-offline .bg-player-dot { background: transparent; color: inherit; border: 2px dashed var(--player); }
-.bg-player-active .bg-player-name { font-weight: 800; }
+.bg-player-name { color: var(--player); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bg-player-offline { opacity: 0.65; }
 
 .bg-timer { font-variant-numeric: tabular-nums; font-weight: 800; }
 .bg-timer-low { color: var(--bg-danger); text-decoration: underline; }
@@ -161,8 +165,9 @@ body { margin: 0; background: var(--bg-table); }
 .bg-notice { padding: 0.6rem 1rem; border-radius: var(--bg-radius); background: var(--bg-warn-surface); color: var(--bg-warn-ink); }
 .bg-code { font-size: 2.75rem; font-weight: 800; letter-spacing: 0.15em; line-height: 1; }
 .bg-choices { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); }
-.bg-choice { text-align: left; display: grid; gap: 0.1rem; }
-.bg-choice small { font-weight: 400; color: var(--bg-muted); }
+.bg-choice { justify-content: start; text-align: left; gap: 0.75rem; }
+.bg-choice .bg-icon { height: 1.4rem; max-width: 1.8rem; }
+.bg-choice small { display: block; font-weight: 400; color: var(--bg-muted); }
 .bg-choice[aria-pressed="true"] { outline: 3px solid var(--bg-accent); outline-offset: -2px; }
 
 /* A game being played. Portrait stacks everything; landscape moves the players to the side. */
@@ -180,7 +185,7 @@ body { margin: 0; background: var(--bg-table); }
 .bg-bar-status { flex: 1; min-width: 0; font-weight: 800; }
 .bg-strip { grid-area: players; display: flex; gap: 0.4rem; padding: 0.4rem 0.75rem; overflow-x: auto; scrollbar-width: none; }
 .bg-player-extra { white-space: nowrap; }
-.bg-strip > * { flex: none; max-width: 17rem; padding: 0.2rem 0.6rem 0.2rem 0.2rem; border-radius: 2rem; border: 2px solid transparent; }
+.bg-strip > * { flex: none; max-width: 17rem; padding: 0.3rem 0.75rem; border-radius: var(--bg-radius); border: 2px solid transparent; }
 .bg-strip .bg-player-active { border-color: var(--player); background: var(--bg-surface); }
 .bg-alerts { grid-area: alerts; display: grid; gap: 0.4rem; padding: 0 0.75rem; }
 .bg-alerts:empty { display: none; }
@@ -195,7 +200,7 @@ body { margin: 0; background: var(--bg-table); }
   }
   .bg-strip { flex-direction: column; overflow: hidden auto; border-right: 1px solid var(--bg-line); }
   .bg-strip > * { max-width: 100%; flex-wrap: wrap; row-gap: 0; }
-  .bg-player-extra { flex-basis: 100%; padding-left: 2.6rem; }
+  .bg-player-extra { flex-basis: 100%; }
 }
 /* A phone on its side has very little height. */
 @media (orientation: landscape) and (max-height: 30rem) {
@@ -208,7 +213,7 @@ body { margin: 0; background: var(--bg-table); }
 .bg-play-minimal .bg-stage { padding: 0; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .bg-button, .bg-cell { transition: background 0.12s, translate 0.06s; }
+  .bg-button, .bg-cell { transition: background 0.12s, translate 0.08s, box-shadow 0.08s; }
 }
 
 .bg-connection {

@@ -1,3 +1,4 @@
+import { playSound } from "@bored/ui";
 import { useFrame } from "@react-three/fiber";
 import { RigidBody, type RapierRigidBody } from "@react-three/rapier";
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
@@ -15,6 +16,8 @@ const WALK_SECONDS = 0.5;
 const PLAY_SECONDS = 2.5;
 const LONGEST_PLAY_SECONDS = 7;
 const SETTLE_MS = 1500;
+/** Softer bumps, such as a piece settling, are silent. */
+const HEARD_SPEED = 1.2;
 const UPRIGHT = new Quaternion();
 
 export interface PieceProps {
@@ -132,6 +135,7 @@ export function Piece({ id, position, kind = "piece", data, grab = true, onTap, 
       b.setNextKinematicTranslation(next);
       b.setNextKinematicRotation(new Quaternion().slerpQuaternions(w.turned, UPRIGHT, t));
       if (w.progress < 1) return;
+      if (w.from.distanceTo(home) > 0.4) playSound("place");
       mode.current = "rest";
       ghost(false);
       b.setTranslation(home, true);
@@ -166,6 +170,12 @@ export function Piece({ id, position, kind = "piece", data, grab = true, onTap, 
       linearDamping={0.4}
       angularDamping={0.8}
       ccd
+      onCollisionEnter={() => {
+        if (mode.current !== "rest" || !body.current) return;
+        const v = body.current.linvel();
+        const speed = Math.hypot(v.x, v.y, v.z);
+        if (speed > HEARD_SPEED) playSound("knock", Math.min(1, speed / 5));
+      }}
     >
       <group onPointerDown={drag.onPointerDown}>{children}</group>
       {highlight && <pointLight position={[0, 1.3, 0]} color="#ffd76a" intensity={2.5} distance={2.2} />}

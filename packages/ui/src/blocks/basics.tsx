@@ -1,3 +1,4 @@
+import { faXmark, type IconDefinition } from "@fortawesome/free-solid-svg-icons";
 import {
   createContext,
   useCallback,
@@ -10,14 +11,42 @@ import {
   type ReactNode,
 } from "react";
 
+import { playSound } from "../sound.js";
+import { Icon } from "./icon.js";
+
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  kind?: "normal" | "primary" | "danger" | "quiet";
+  kind?: "normal" | "primary" | "danger";
+  icon?: IconDefinition;
+  /** Shows only the icon. The text is still read out by screen readers and shown on hover. */
+  iconOnly?: boolean;
+  small?: boolean;
   wide?: boolean;
 }
 
-export function Button({ kind = "normal", wide, className = "", ...props }: ButtonProps) {
-  const classes = ["bg-button", kind !== "normal" && `bg-button-${kind}`, wide && "bg-button-wide", className];
-  return <button type="button" className={classes.filter(Boolean).join(" ")} {...props} />;
+export function Button({ kind = "normal", icon, iconOnly, small, wide, className = "", onClick, children, ...props }: ButtonProps) {
+  const classes = [
+    "bg-button",
+    kind !== "normal" && `bg-button-${kind}`,
+    small && "bg-button-small",
+    iconOnly && "bg-button-icon",
+    wide && "bg-button-wide",
+    className,
+  ];
+  return (
+    <button
+      type="button"
+      className={classes.filter(Boolean).join(" ")}
+      {...(iconOnly && typeof children === "string" && { "aria-label": children, title: children })}
+      onClick={(event) => {
+        playSound("click");
+        onClick?.(event);
+      }}
+      {...props}
+    >
+      {icon && <Icon icon={icon} />}
+      {!iconOnly && children}
+    </button>
+  );
 }
 
 /** A label around any input, select or textarea. */
@@ -58,7 +87,7 @@ export function Dialog({ title, onClose, children }: DialogProps) {
       <div className="bg-dialog-body">
         <div className="bg-row bg-spread">
           <h2 id={titleId}>{title}</h2>
-          <Button kind="quiet" onClick={onClose}>
+          <Button icon={faXmark} iconOnly onClick={onClose}>
             Close
           </Button>
         </div>
