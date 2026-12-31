@@ -29,7 +29,6 @@ const save: z.ZodType<RoomSave> = z.object({
   gameName: z.string(),
   gameVersion: z.number(),
   config: z.unknown(),
-  leaderId: z.string(),
   members: z.array(z.object({ id, name, spectating: z.boolean(), team: z.number().default(0) })).min(1),
   status: z.enum(["lobby", "playing", "finished"]),
   notice: z.string().nullable(),
@@ -61,14 +60,15 @@ export const requestSchema: z.ZodType<Request> = z.discriminatedUnion("type", [
   z.object({ type: z.literal("setPaused"), paused: z.boolean() }),
   z.object({ type: z.literal("continueGame") }),
   z.object({ type: z.literal("shareRemembered"), remembered: z.record(id, z.array(z.string().max(64))) }),
-  z.object({ type: z.literal("restoreRoom"), save, stoppedAt: z.number(), name }),
+  z.object({ type: z.literal("loadSave"), save, stoppedAt: z.number() }),
+  z.object({ type: z.literal("offerSave"), save, stoppedAt: z.number() }),
   z.object({ type: z.literal("setGame"), gameId: id }),
   z.object({ type: z.literal("setConfig"), config: z.unknown() }),
   z.object({ type: z.literal("start") }),
   z.object({ type: z.literal("backToLobby") }),
   z.object({ type: z.literal("resetTotals") }),
   z.object({ type: z.literal("kick"), playerId: id }),
-  z.object({ type: z.literal("makeLeader"), playerId: id }),
+  z.object({ type: z.literal("makeHost"), playerId: id }),
 ]);
 
 export const requestIdSchema = z.string().min(8).max(64);

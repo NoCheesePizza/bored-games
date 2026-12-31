@@ -18,7 +18,7 @@ function show(game: GameSession, id: string | null) {
     const player = (p: string) => ({ id: p, name: p, color: "red", connected: true, isMe: p === id, team: null });
     return {
       view, canAct, active, result, player, me: id, config: scattergories.defaultConfig,
-      players: game.players.map(player), totals: null, leads: id === "Ann", leader: player("Ann"),
+      players: game.players.map(player), totals: null, hosts: id === "Ann", host: player("Ann"),
       act: async (action) => {
         game.act(id!, action);
         rerender(<Board {...props()} />);
@@ -68,7 +68,7 @@ const collected = () => {
   return game;
 };
 
-it("lets only the leader move on", () => {
+it("lets only the host move on", () => {
   show(collected(), "Bob");
   expect(screen.getAllByRole("radiogroup")).toHaveLength(1);
   expect(screen.queryByRole("button", { name: /Next/ })).toBeNull();

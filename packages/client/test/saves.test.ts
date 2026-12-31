@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { adding, setup, startGame, until, type Client } from "./helpers.js";
+import { loadLast, adding, setup, startGame, until, type Client } from "./helpers.js";
 
 const total = (client: Client) => client.getState().room?.game?.view.total;
 const lost = (client: Client) => until(client, (s) => s.status === "online" && s.room === null, 8000);
@@ -8,7 +8,7 @@ it("brings everyone back after a crash when one player restores", async () => {
   const { a, b, proxy, stop, start } = await startGame({}, { saveIntervalMs: 0 });
   await a.act(4);
   await until(b, (s) => s.room?.game?.canAct);
-  const { code, game } = b.getState().room!;
+  const { game } = b.getState().room!;
   await until(b, (s) => s.saves[0]?.status === "playing");
   await new Promise((r) => setTimeout(r, 30));
   proxy.cut();
@@ -17,15 +17,15 @@ it("brings everyone back after a crash when one player restores", async () => {
   await lost(a);
   await lost(b);
   expect(a.getState().leftBecause).toBe("none");
-  expect(a.getState().saves[0]).toMatchObject({ code, gameName: "Adding", players: ["Ann", "Bob"] });
+  expect(a.getState().saves[0]).toMatchObject({ gameName: "Adding", players: ["Ann", "Bob"], hasGame: true });
 
-  await a.restore(a.getState().saves[0]!.uid);
+  await loadLast(a);
   await until(b, (s) => s.room?.game?.canAct && !s.room.game.paused);
-  expect(b.getState().room!.code).toBe(code);
+  expect(b.getState().room!.code).toBe(a.getState().room!.code);
   expect(b.getState().room!.game!.view).toEqual(game!.view);
   await b.act(1);
   await until(a, () => total(a) === 5);
-  await a.backToLobby(); // still the leader
+  await a.backToLobby(); // still the host
 }, 15_000);
 
 it("waits for missing players without running their clock, unless told to go on", async () => {
@@ -33,7 +33,7 @@ it("waits for missing players without running their clock, unless told to go on"
   proxy.block();
   await restart();
   await lost(a);
-  await a.restore(a.getState().saves[0]!.uid);
+  await loadLast(a);
   expect(a.getState().room!.game!.paused).toBe(true);
   expect(a.getState().room!.members.map((m) => m.connected)).toEqual([true, false]);
   await expect(a.act(1)).rejects.toThrow("paused");
@@ -59,7 +59,7 @@ it("prefers the newest save when an outdated one is restored first", async () =>
   await lost(a);
   proxy.unblock();
   await lost(b);
-  await b.restore(b.getState().saves[0]!.uid);
+  await loadLast(b);
   await until(a, () => total(a) === 7);
   await until(b, () => total(b) === 7);
   await until(b, (s) => s.room?.game?.canAct && !s.room.game.paused);
@@ -80,7 +80,7 @@ it("keeps moves made since restoring, even if a newer old save turns up", async 
   await start();
   proxy.unblock();
   await lost(b);
-  await b.restore(b.getState().saves[0]!.uid);
+  await loadLast(b);
   await b.setPaused(false);
   await b.act(1);
   const again = connect("a");
@@ -90,14 +90,17 @@ it("keeps moves made since restoring, even if a newer old save turns up", async 
   expect(again.getState().room!.members[0]!.name).toBe("Ann");
 }, 15_000);
 
-it("copes with everyone restoring at the same moment, and with crashing twice", async () => {
+it("copes with everyone loading it at the same moment, and with crashing twice", async () => {
   const { a, b, restart } = await startGame();
   await a.act(2);
   for (let i = 0; i < 2; ++i) {
     await restart();
     await lost(a);
     await lost(b);
-    await Promise.all([a, b].map((client) => client.restore(client.getState().saves[0]!.uid)));
+    const results = await Promise.allSettled([loadLast(a), loadLast(b)]);
+    const [first, second] = results[0]!.status === "fulfilled" ? [a, b] : [b, a];
+    expect(results.map((r) => (r.status === "rejected" ? r.reason.message : "")).join("")).toMatch(/^That game is still going in room \w+/);
+    await second.joinRoom(first.getState().room!.code, "Late");
     await until(a, (s) => s.room?.game && !s.room.game.paused);
     expect(a.getState().room!.code).toBe(b.getState().room!.code);
     await (i === 0 ? b : a).act(1);
@@ -115,7 +118,7 @@ it("restores after everyone closed the page and the room expired", async () => {
   const later = connect("a");
   await until(later, (s) => s.status === "online" && s.saves.length === 1);
   expect(later.getState().room).toBeNull();
-  await later.restore(later.getState().saves[0]!.uid);
+  await loadLast(later);
   const friend = connect("b"); // just opens the page
   await until(friend, (s) => s.room?.game?.canAct && !s.room.game.paused);
 });
@@ -146,7 +149,8 @@ it("moves a save to a device that was never in the game", async () => {
   const other = connect("other");
   await until(other, (s) => s.status === "online");
   expect(() => other.importSave("{}")).toThrow("not a saved game");
-  await other.restore(other.importSave(text));
+  await other.createRoom("adding", "Other");
+  await other.loadSave(other.importSave(text));
   expect(total(other)).toBe(6);
 });
 
@@ -156,7 +160,7 @@ it("undoes a game ending because someone left by accident", async () => {
   const { code } = a.getState().room!;
   await b.leaveRoom();
   await until(a, (s) => s.room?.status === "lobby" && s.room.canContinue);
-  expect(b.getState().saves).toEqual([]);
+  expect(b.getState().saves).toMatchObject([{ hasGame: true }]);
   await a.continueGame();
   expect(a.getState().room!.game!.paused).toBe(true);
   await b.joinRoom(code, "Bob");
@@ -174,20 +178,22 @@ it("refuses saves it cannot use, and still works afterwards", async () => {
   await stop();
   await start({ games: [{ ...adding, saveVersion: 2 }] });
   await lost(a);
-  await expect(a.restore(uid)).rejects.toThrow("has been updated");
+  await expect(loadLast(a)).rejects.toThrow("has been updated");
   await stop();
-  await start({ games: [] });
+  await start({ games: [{ ...adding, id: "other" }] });
   await lost(a);
-  await expect(a.restore(uid)).rejects.toThrow("not available");
+  await a.createRoom("other", "Ann");
+  await expect(a.loadSave(uid)).rejects.toThrow("not available");
   await stop();
   await start();
   await lost(a);
   const broken = a.exportSave(uid)!.replace(/"state":"/, '"state":"oops');
   a.deleteSave(uid);
-  await expect(a.restore(uid)).rejects.toThrow("no longer exists");
-  await expect(a.restore(a.importSave(broken))).rejects.toThrow("could not be loaded");
-  expect(errors).toHaveLength(1);
   await a.createRoom("adding", "Ann");
+  await expect(a.loadSave(uid)).rejects.toThrow("no longer exists");
+  await expect(a.loadSave(a.importSave(broken))).rejects.toThrow("could not be loaded");
+  expect(errors).toHaveLength(1);
+  await a.start();
 }, 20_000);
 
 it("works when the browser has no storage", async () => {
@@ -211,6 +217,45 @@ it("sends a final save when the server is asked to stop", async () => {
   await a.act(8); // too soon after the last save for this one to be sent normally
   await restart();
   await lost(a);
-  await a.restore(a.getState().saves[0]!.uid);
+  await loadLast(a);
   expect(total(a)).toBe(8);
+}, 15_000);
+
+it("lets only the host load a save, into the room everyone is already in", async () => {
+  const { a, b, connect, restart } = await startGame();
+  await a.act(3);
+  await until(b, (s) => s.room?.game?.canAct);
+  await new Promise((r) => setTimeout(r, 50));
+  await restart();
+  await lost(a);
+  await lost(b);
+  const c = connect("c");
+  await c.createRoom("adding", "Cat");
+  const { code } = c.getState().room!;
+  const mine = a.getState().saves[0]!.uid;
+  await a.joinRoom(code, "Annie");
+  await expect(a.loadSave(mine)).rejects.toThrow("Only the host");
+  await c.makeHost(a.getState().playerId!);
+  await a.loadSave(mine);
+  await until(b, (s) => s.room?.game?.canAct && !s.room.game.paused); // was in the main menu
+  await until(c, () => total(c) === 3);
+  expect(c.getState().room).toMatchObject({ code, hostId: a.getState().playerId });
+  expect(c.getState().room!.members.map((m) => m.name)).toEqual(["Annie", "Bob", "Cat"]);
+  await expect(a.loadSave(mine)).rejects.toThrow("current game");
+  await until(c, (s) => s.saves.length === 1); // the room it was before had nothing worth keeping
+}, 15_000);
+
+it("does not take a game away from people still playing it, and can go back to an older file", async () => {
+  const { a, b, connect } = await startGame();
+  await until(b, (s) => s.saves[0]?.status === "playing");
+  const text = b.exportSave(b.getState().saves[0]!.uid)!;
+  const c = connect("c");
+  await c.createRoom("adding", "Cat");
+  await expect(c.loadSave(c.importSave(text))).rejects.toThrow(`still going in room ${a.getState().room!.code}`);
+  await a.act(5);
+  await until(b, () => total(b) === 5);
+  await a.backToLobby();
+  await a.loadSave(a.importSave(text));
+  await new Promise((r) => setTimeout(r, 200));
+  expect([total(a), total(b)]).toEqual([0, 0]);
 }, 15_000);

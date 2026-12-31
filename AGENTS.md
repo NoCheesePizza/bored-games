@@ -71,7 +71,7 @@ or `games/destinationdash` for a single-player one on the table with picture car
 4. **Register it** in `apps/server/src/games.ts` and `apps/web/src/games.ts`, and add the package to
    the `dependencies` of both apps. Then run `npm install`.
 5. **Play it** with `npm run dev`, in two tabs, the second with `?player=2`. Check a phone in portrait
-   and landscape, and a desktop window. Take a picture of it for `cover`. Refresh one tab mid-game, and restart the server and resume.
+   and landscape, and a desktop window. Take a picture of it for `cover`. Refresh one tab mid-game, and restart the server and load the save.
 6. **Run `npm run check`.**
 
 ### Rules to get right

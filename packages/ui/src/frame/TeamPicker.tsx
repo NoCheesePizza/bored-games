@@ -5,16 +5,16 @@ import { Button } from "../blocks/basics.js";
 import { PlayerBadge, playerColor, teamName } from "../blocks/players.js";
 import { playerInfo, useAttempt, useClient, useClientState } from "./context.js";
 
-/** Where everyone chooses a team. The leader can also pick someone else and move them. */
+/** Where everyone chooses a team. The host can also pick someone else and move them. */
 export function TeamPicker({ room }: { room: RoomSnapshot }) {
   const client = useClient();
   const { playerId } = useClientState();
   const attempt = useAttempt();
   const [picked, setPicked] = useState<string | null>(null);
   const info = playerInfo(room, playerId);
-  const isLeader = room.leaderId === playerId;
+  const isHost = room.hostId === playerId;
   const playing = room.members.filter((m) => !m.spectating);
-  const moving = playing.find((m) => m.id === picked && isLeader) ?? playing.find((m) => m.id === playerId);
+  const moving = playing.find((m) => m.id === picked && isHost) ?? playing.find((m) => m.id === playerId);
   const teams = [...new Set(playing.map((m) => m.team))].sort((a, b) => a - b);
   const unused = Array.from({ length: teams.length + 1 }, (_, i) => i).find((i) => !teams.includes(i))!;
   const alone = playing.filter((m) => m.team === moving?.team).length === 1;
@@ -28,7 +28,7 @@ export function TeamPicker({ room }: { room: RoomSnapshot }) {
   return (
     <div className="bg-stack">
       <h2>Teams</h2>
-      {isLeader && <p className="bg-muted">Tap a name to move that player.</p>}
+      {isHost && <p className="bg-muted">Tap a name to move that player.</p>}
       <ul className="bg-list">
         {teams.map((team) => (
           <li key={team} className="bg-team" style={{ borderColor: playerColor(team) }}>
@@ -37,7 +37,7 @@ export function TeamPicker({ room }: { room: RoomSnapshot }) {
               {playing
                 .filter((m) => m.team === team)
                 .map((m) =>
-                  isLeader ? (
+                  isHost ? (
                     <Button key={m.id} small aria-pressed={m.id === picked} onClick={() => setPicked(m.id === picked ? null : m.id)}>
                       <PlayerBadge player={info(m.id)} />
                     </Button>

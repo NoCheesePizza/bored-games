@@ -117,8 +117,8 @@ it("tells players when a server restart ended their game", async () => {
   expect(a.getState().room!.status).toBe("lobby");
 }, 15_000);
 
-it("passes leadership on only after the leader has been gone a while", async () => {
-  const { connect, proxy } = await setup({ leaderTimeoutMs: 400 });
+it("passes the host role on only after the host has been gone a while", async () => {
+  const { connect, proxy } = await setup({ hostTimeoutMs: 400 });
   const lead = connect("lead", { viaProxy: true });
   const other = connect("other");
   await lead.createRoom("adding", "Lee");
@@ -127,9 +127,9 @@ it("passes leadership on only after the leader has been gone a while", async () 
   await until(other, (s) => s.room?.members.some((m) => !m.connected));
   await until(lead, (s) => s.status === "online");
   await sleep(500);
-  expect(other.getState().room!.leaderId).toBe(lead.getState().playerId);
+  expect(other.getState().room!.hostId).toBe(lead.getState().playerId);
   proxy.block();
-  await until(other, (s) => s.room?.leaderId === s.playerId);
+  await until(other, (s) => s.room?.hostId === s.playerId);
 });
 
 it("closes a room once everyone has been gone for long enough", async () => {

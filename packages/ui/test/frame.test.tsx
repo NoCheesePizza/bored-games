@@ -153,7 +153,7 @@ it("goes from an empty page to a finished game and back", async () => {
   await ann.press("Step");
   await bob.press("Scores");
   await bob.see("Total after 2 games");
-  expect(bob.view.queryByRole("button", { name: "Reset" })).toBeNull(); // only the leader can
+  expect(bob.view.queryByRole("button", { name: "Reset" })).toBeNull(); // only the host can
   await bob.press("Close");
   await ann.press("Back to room");
   await bob.press("Back to room");
@@ -163,9 +163,9 @@ it("goes from an empty page to a finished game and back", async () => {
   await waitFor(() => expect(bob.view.queryByText(/Total after/)).toBeNull());
 }, 15_000);
 
-it("lets the leader change the game, and goes straight back to the room if it asks for that", async () => {
+it("lets the host change the game, and goes straight back to the room if it asks for that", async () => {
   const { ann, bob } = await openRoom();
-  expect(bob.view.queryByRole("button", { name: "Change game" })).toBeNull();
+  for (const name of ["Change game", "Saved games"]) expect(bob.view.queryByRole("button", { name })).toBeNull();
   await ann.press("Change game");
   expect(await problems(ann.container)).toEqual([]);
   await ann.press(/^Table/);
@@ -214,7 +214,7 @@ it("shows why a move failed", async () => {
   await ann.see("Something went wrong");
 }, 15_000);
 
-it("resumes after the server restarts, from one press", async () => {
+it("carries on after the server restarts, once the host loads the save", async () => {
   const { ann, bob } = await openRoom();
   await ann.press("Start game");
   await ann.press("Step");
@@ -226,7 +226,12 @@ it("resumes after the server restarts, from one press", async () => {
   await server.listen(port);
   await bob.see("The server restarted");
   expect(await problems(ann.container)).toEqual([]);
-  await ann.press("Resume");
+  expect(ann.view.queryByText("Saved games")).toBeNull();
+  await ann.press("Create room");
+  await ann.press("Saved games");
+  await ann.see("Ann, Bob");
+  expect(await problems(ann.container)).toEqual([]);
+  await ann.press("Load");
   await bob.see("Steps: 1");
   await bob.press("Step");
 }, 20_000);

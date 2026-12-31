@@ -177,7 +177,14 @@ export function until(client: Client, check: (state: ClientState<View, any>) => 
   );
 }
 
-/** Two players in a started game. `a` leads and `b` goes through the proxy. */
+/** Carries on with a client's newest save, as the host of a new room if it is not in one. */
+export async function loadLast(client: Client, gameId = "adding") {
+  const { uid } = client.getState().saves[0]!;
+  if (!client.getState().room) await client.createRoom(gameId, "Host");
+  await client.loadSave(uid);
+}
+
+/** Two players in a started game. `a` hosts and `b` goes through the proxy. */
 export async function startGame(config: { target?: number; turnMs?: number } = {}, options: Partial<GameServerOptions> = {}) {
   const env = await setup(options);
   const a = env.connect("a", { viaProxy: options.saveIntervalMs === 0 });

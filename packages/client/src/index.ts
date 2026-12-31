@@ -15,7 +15,7 @@ import type {
 } from "@bored/protocol";
 import { io, type Socket } from "socket.io-client";
 import { MemoryStore } from "./memory.js";
-import { nameIn, parseSave, safeStorage, SaveStore, type SaveStorage, type SaveSummary } from "./saves.js";
+import { hasGame, parseSave, safeStorage, SaveStore, type SaveStorage, type SaveSummary } from "./saves.js";
 
 export type * from "@bored/protocol";
 export type * from "@bored/engine";
@@ -39,7 +39,7 @@ export interface ClientState<View = unknown, Config = unknown> {
   games: GameInfo[] | null;
   /** Every room on the server, newest first. Only kept up to date outside a room, and null until it is known. */
   rooms: RoomListing[] | null;
-  /** Games kept on this device, newest first. Offer `restore(uid)` for these when `room` is null. */
+  /** Games kept on this device, newest first. The host of a room can load one with `loadSave(uid)`. */
   saves: SaveSummary[];
 }
 
@@ -166,11 +166,11 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
   createRoom = (gameId: string, name: string) => this.#request({ type: "createRoom", gameId, name });
   joinRoom = (code: string, name: string) => this.#request({ type: "joinRoom", code, name });
   leaveRoom = () => this.#request({ type: "leaveRoom" });
-  /** Closes any room for everyone in it. They keep their saves, and can resume from those. */
+  /** Closes any room for everyone in it. They keep their saves, and can load those in another room. */
   closeRoom = (code: string) => this.#request({ type: "closeRoom", code });
   rename = (name: string) => this.#request({ type: "rename", name });
   setSpectating = (spectating: boolean) => this.#request({ type: "setSpectating", spectating });
-  /** Choose a team, when `room.teams` is true. The leader can also move other people. */
+  /** Choose a team, when `room.teams` is true. The host can also move other people. */
   setTeam = (playerId: PlayerId, team: number) => this.#request({ type: "setTeam", playerId, team });
   setGame = (gameId: string) => this.#request({ type: "setGame", gameId });
   setConfig = (config: Config) => this.#request({ type: "setConfig", config });
@@ -179,7 +179,7 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
   resetTotals = () => this.#request({ type: "resetTotals" });
   backToLobby = () => this.#request({ type: "backToLobby" });
   kick = (playerId: PlayerId) => this.#request({ type: "kick", playerId });
-  makeLeader = (playerId: PlayerId) => this.#request({ type: "makeLeader", playerId });
+  makeHost = (playerId: PlayerId) => this.#request({ type: "makeHost", playerId });
 
   /** Stop or restart the clock. Anyone can do this, for example to carry on without a missing player. */
   setPaused = (paused: boolean) => this.#request({ type: "setPaused", paused });
@@ -187,14 +187,14 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
   continueGame = () => this.#request({ type: "continueGame" });
 
   /**
-   * Bring back a saved room, such as after the server restarted. Everyone else who was in it is
-   * brought back too, now or whenever they reconnect. If the room still exists, this rejoins it.
+   * Turn the current room into a saved one, such as after the server restarted. Only the host can.
+   * Its other players are brought in too, now or whenever they reconnect, unless they are in another room.
    */
-  restore = (uid: string): Promise<void> => {
+  loadSave = (uid: string): Promise<void> => {
     const stored = this.#saves.get(uid);
     if (!stored) return Promise.reject(new GameError("not_found", "That save no longer exists"));
     const { save, stoppedAt } = stored;
-    return this.#request({ type: "restoreRoom", save, stoppedAt, name: nameIn(save, this.#id) });
+    return this.#request({ type: "loadSave", save, stoppedAt });
   };
 
   deleteSave = (uid: string): void => {
@@ -208,7 +208,7 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
     return stored && JSON.stringify(stored.save);
   };
 
-  /** Adds an exported save to this device and returns its uid for `restore`. */
+  /** Adds an exported save to this device and returns its uid for `loadSave`. */
   importSave = (text: string): string => {
     const save = parseSave(text);
     if (!save) throw new GameError("bad_save", "That is not a saved game");
@@ -285,9 +285,7 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
   #onRoom(update: RoomUpdate): void {
     const previous = this.#state;
     this.#clockOffset = update.serverNow - Date.now();
-    // Someone who left on purpose does not need the save. After anything else, they might.
-    const leftOnPurpose = update.reason === "left" || update.reason === "kicked";
-    if (!update.room && leftOnPurpose && this.#roomUid) this.#saves.remove(this.#roomUid);
+    if (!update.room && (update.reason === "left" || update.reason === "kicked")) this.#dropIfUnplayed(this.#roomUid);
     if (!update.room) this.#roomUid = this.#sharedWith = null;
     this.#set({
       status: "online",
@@ -301,19 +299,27 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
   }
 
   #onSave({ save, restoredFrom }: SaveUpdate): void {
+    // The room was just loaded from a save, so what it was before no longer matters.
+    if (this.#roomUid !== save.uid) this.#dropIfUnplayed(this.#roomUid);
     this.#roomUid = save.uid;
     const room = `${save.uid}.${save.epoch}`;
     if (room !== this.#sharedWith) {
       this.#sharedWith = room;
       this.#request({ type: "shareRemembered", remembered: this.#memory.all() }).catch(() => {}); // left already
     }
-    const mine = this.#saves.get(save.uid)?.save;
-    // Another player restored an older save than this one, and nobody has moved since.
+    const stored = this.#saves.get(save.uid);
+    const mine = stored?.save;
+    // The host loaded an older save than this one, and nobody has moved since.
     if (mine && restoredFrom && mine.epoch < save.epoch && isNewer(mine, restoredFrom)) {
-      this.restore(save.uid).catch(() => this.#keep(save));
+      this.#request({ type: "offerSave", ...stored! }).catch(() => this.#keep(save));
       return;
     }
     this.#keep(save);
+  }
+
+  #dropIfUnplayed(uid: string | null): void {
+    const save = uid && this.#saves.get(uid)?.save;
+    if (save && !hasGame(save)) this.#saves.remove(save.uid);
   }
 
   #keep(save: RoomSave): void {

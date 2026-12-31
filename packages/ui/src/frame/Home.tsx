@@ -1,5 +1,5 @@
 import type { RoomListing } from "@bored/client";
-import { faGear, faPlay, faPlus, faRightToBracket, faTrash } from "@fortawesome/free-solid-svg-icons";
+import { faGear, faPlus, faRightToBracket, faTrash } from "@fortawesome/free-solid-svg-icons";
 import { useRef, useState } from "react";
 import { Button, Field, useToast } from "../blocks/basics.js";
 import { Icon } from "../blocks/icon.js";
@@ -8,9 +8,9 @@ import { useAttempt, useClient, useClientState, type GameUI } from "./context.js
 import { NameField, PersonalSettingsDialog } from "./PersonalSettings.js";
 
 const WHY_LEFT = {
-  none: "The server restarted. If you were in a game, it is saved below and can be picked up where it stopped.",
-  closed: "That room was closed. If you were in a game, it is still saved below.",
-  kicked: "The leader removed you from the room.",
+  none: "The server restarted, but your game is saved. One of you can create a room and load it from Saved games, which brings everyone back.",
+  closed: "That room was closed. If you were in a game, the host of a new room can load it from Saved games.",
+  kicked: "The host removed you from the room.",
 };
 
 const STATUS = { lobby: "Not started", playing: "Playing", finished: "Between games" };
@@ -20,7 +20,7 @@ export function Home({ games }: { games: GameUI[] }) {
   const client = useClient();
   const attempt = useAttempt();
   const toast = useToast();
-  const { status, rooms, saves, leftBecause, games: running } = useClientState();
+  const { status, rooms, leftBecause, games: running } = useClientState();
   // Links to a room have its code in them, so only that room is shown.
   const [wanted, setWanted] = useState(() => (leftBecause ? "" : location.hash.slice(1).toUpperCase()));
   const [busy, setBusy] = useState(false);
@@ -35,8 +35,6 @@ export function Home({ games }: { games: GameUI[] }) {
   const found = (rooms ?? []).filter((room) =>
     [room.code, room.gameName, ...room.members].some((text) => text.toLowerCase().includes(terms)),
   );
-  /** Games whose room is gone from the server. */
-  const lost = saves.filter((save) => save.status !== "lobby" && !rooms?.some((room) => room.uid === save.uid));
 
   const enter = async (request: (name: string) => Promise<unknown>) => {
     const myName = getPrefs().name.trim();
@@ -110,45 +108,6 @@ export function Home({ games }: { games: GameUI[] }) {
         )}
       </section>
 
-      {lost.length > 0 && (
-        <section className="bg-panel">
-          <h2>Saved on this device</h2>
-          <p className="bg-muted">These rooms are gone from the server. Resuming brings one back for everyone in it.</p>
-          <ul className="bg-list">
-            {lost.map((save) => (
-              <li key={save.uid}>
-                <span className="bg-lines">
-                  <strong>{save.gameName}</strong>
-                  <span>{save.players.join(", ")}</span>
-                  <small className="bg-muted">
-                    {new Date(save.savedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}
-                  </small>
-                </span>
-                <span className="bg-row">
-                  <Button
-                    kind="primary"
-                    icon={faPlay}
-                    disabled={!ready}
-                    onClick={() => void attempt(() => client.restore(save.uid))}
-                  >
-                    Resume
-                  </Button>
-                  <Button
-                    kind="danger"
-                    icon={faTrash}
-                    iconOnly
-                    onClick={() => {
-                      if (confirm("Delete this saved game from this device?")) client.deleteSave(save.uid);
-                    }}
-                  >
-                    Delete save
-                  </Button>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
       {settings && <PersonalSettingsDialog onClose={() => setSettings(false)} />}
     </main>
   );
@@ -171,7 +130,7 @@ function RoomRow({ room, icon, ready, onJoin }: RoomRowProps) {
         <Icon icon={icon ?? faRightToBracket} />
         <span className="bg-lines">
           <span className="bg-row bg-spread">
-            <strong>{room.leader}'s room</strong>
+            <strong>{room.host}'s room</strong>
             <span className="bg-room-code">{room.code}</span>
           </span>
           <span>
@@ -189,12 +148,12 @@ function RoomRow({ room, icon, ready, onJoin }: RoomRowProps) {
         disabled={!ready}
         onClick={() => {
           const warning = room.connected > 0 ? ` ${room.connected} still in it will be sent out.` : "";
-          if (confirm(`Close ${room.leader}'s room?${warning} Games stay saved on the players' devices.`)) {
+          if (confirm(`Close ${room.host}'s room?${warning} Games stay saved on the players' devices.`)) {
             void attempt(() => client.closeRoom(room.code));
           }
         }}
       >
-        {`Close ${room.leader}'s room`}
+        {`Close ${room.host}'s room`}
       </Button>
     </li>
   );

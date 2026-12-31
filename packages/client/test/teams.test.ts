@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { adding, setup, until, type Client } from "./helpers.js";
+import { loadLast, adding, setup, until, type Client } from "./helpers.js";
 
 const teams = (client: Client) => client.getState().room!.members.map(({ name, team }) => [name, team]);
 
@@ -16,7 +16,7 @@ it("spreads people over teams, and lets them switch between games", async () => 
   expect(teams(a)).toEqual([["Ann", 0], ["Bob", 1], ["Cat", 0]]);
 
   const id = (client: Client) => client.getState().playerId!;
-  await expect(b.setTeam(id(a), 1)).rejects.toThrow("leader");
+  await expect(b.setTeam(id(a), 1)).rejects.toThrow("host");
   await b.setTeam(id(b), 4);
   await a.setTeam(id(c), 4);
   expect(teams(a)).toEqual([["Ann", 0], ["Bob", 4], ["Cat", 4]]);
@@ -42,6 +42,6 @@ it("keeps teams through a server restart", async () => {
   await new Promise((r) => setTimeout(r, 100));
   await restart();
   await until(a, (s) => s.status === "online" && s.room === null, 8000);
-  await a.restore(a.getState().saves[0]!.uid);
-  expect(teams(a)).toEqual([["Ann", 3]]);
+  await loadLast(a);
+  expect(teams(a)).toEqual([["Host", 3]]);
 }, 20_000);

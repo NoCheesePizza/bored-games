@@ -1,6 +1,5 @@
 import { Dialog, Field } from "../blocks/basics.js";
 import { setPref, usePrefs } from "../prefs.js";
-import { SaveFiles } from "./SaveFiles.js";
 import { SettingsForm } from "./SettingsForm.js";
 
 /** Choices for one person on one device. Add new ones here, so every game gets them. */
@@ -22,7 +21,6 @@ export function PersonalSettingsDialog({ onClose }: { onClose: () => void }) {
         }}
       />
       <p className="bg-muted">These are only for you, on this device.</p>
-      <SaveFiles />
     </Dialog>
   );
 }

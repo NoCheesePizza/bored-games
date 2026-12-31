@@ -25,12 +25,12 @@ function Settings(props: SettingsProps<Config>) {
   );
 }
 
-function Status({ view, me, active, player, totals, leads, leader }: BoardProps<View, Action, Config>) {
+function Status({ view, me, active, player, totals, hosts, host }: BoardProps<View, Action, Config>) {
   const { phase, question, sheet } = view;
   if (phase === "write") return <>Round {(totals?.games ?? 0) + 1}</>;
   if (phase === "collect") return <>Time is up!</>;
   if (me && active.includes(me)) return <>Vote on the answers</>;
-  if (active.length === 0) return leads ? <>Everyone has voted</> : <>Waiting for {leader.name} to go on</>;
+  if (active.length === 0) return hosts ? <>Everyone has voted</> : <>Waiting for {host.name} to go on</>;
   return <>Waiting for {active.length > 2 ? `${active.length} players` : active.map((id) => player(id).name).join(" and ")}</>;
 }
 
@@ -105,8 +105,8 @@ export const scattergoriesUI = defineGameUI<View, Action, Config>({
       </p>
       <p>
         <strong>Then vote</strong> on each other's answers, from -2 to +2. An answer is worth a point if its votes add
-        up to more than 0. The leader moves on to the next question. Points add up from round to round, until the
-        leader resets them.
+        up to more than 0. The host moves on to the next question. Points add up from round to round, until the
+        host resets them.
       </p>
       <p>
         <strong>In teams</strong> of any size, teammates fill in one sheet together. You see what they write, can change

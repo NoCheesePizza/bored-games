@@ -57,7 +57,7 @@ saved games, status bar, pausing, game over and connection messages. A game plug
 | `icon` | Shown beside the game's name in the list of rooms |
 | `cover` | A 16 by 10 picture of the game being played, about 640 pixels wide, shown when choosing a game |
 | `Board` | Draws the game. Its props are described by `BoardProps`. |
-| `settings` | Yes or no choices, drop-down lists (`options`) and toggles (`options` with `many`) for the game's config. The room draws them, the leader changes them, everyone sees them. |
+| `settings` | Yes or no choices, drop-down lists (`options`) and toggles (`options` with `many`) for the game's config. The room draws them, the host changes them, everyone sees them. |
 | `Settings` | Your own form, shown below `settings`, for anything it cannot draw |
 | `howToPlay` | Shown in the room and during a game |
 | `Status` | Replaces "Your turn" in the bar, for example "Round 2 of 5" |
@@ -70,16 +70,16 @@ saved games, status bar, pausing, game over and connection messages. A game plug
 
 The room looks the same for every game apart from its `cover` and `theme`.
 
-If the group has to move on together, such as to the next question, only show that button when `leads` from
-`BoardProps` is true, and tell everyone else they are waiting for `leader`.
+If the group has to move on together, such as to the next question, only show that button when `hosts` from
+`BoardProps` is true, and tell everyone else they are waiting for `host`.
 
-Points add up from game to game in the room and the Scores window, until the leader presses Reset. A game only
+Points add up from game to game in the room and the Scores window, until the host presses Reset. A game only
 needs to return `scores` from its `result`. Without scores, each win is one point.
 
 Teams are built in too. If a game's rules have `teams`, the room shows a team picker while it returns true, teammates
 share a colour (`player.color`) and stand together in the player list, and `player.team` is the team's number.
 
-There are two kinds of settings. A game's rules are its `settings`, chosen by the leader in the room. Personal
+There are two kinds of settings. A game's rules are its `settings`, chosen by the host in the room. Personal
 choices, such as sound and simple graphics, are in `src/prefs.ts` and apply to every game on that device. Read
 them with `usePrefs()`, and add new ones there and in `PersonalSettings.tsx`.
 

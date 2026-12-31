@@ -134,26 +134,36 @@ updated after each change. Games get this for free, and `packages/ui` already ha
 
 | Situation | Show | Call |
 |---|---|---|
-| `room` is null and `saves` is not empty, for example after a server restart | "Resume" for each save | `restore(uid)` |
+| The host is in a room with no game going, for example after a server restart | "Load" for each save where `hasGame` is true | `loadSave(uid)` |
 | `room.game.paused` | Who is missing, and "Carry on" | `setPaused(false)` |
 | `room.canContinue`, after someone left by accident or a bug ended the game | "Continue last game" | `continueGame()` |
 | Someone returned on another device | "That's me" next to a disconnected player | `claimSeat(playerId)` |
 | Moving a save between devices | Export and import | `exportSave(uid)`, `importSave(text)` |
 
-Only one player needs to press Resume. Everyone else is brought back when they are online, and the
-game stays paused, with its timers stopped, until all its players have returned or someone chooses
-to carry on. If the restored save was out of date, a player with a newer one sends it automatically,
+Saves are loaded from inside a room, and only by its host. The room becomes the saved one but keeps its
+code and host. The game's other players are brought in from the main menu, now or when they come online,
+and the game stays paused, with its timers stopped, until they are all back or someone chooses to carry on.
+A game that people are still playing in another room cannot be loaded. If the restored save was out of date, a player with a newer one sends it automatically,
 as long as nobody has moved yet.
+
+### What happens when people disconnect
+
+| Who is gone | What happens |
+|---|---|
+| One player | Their seat is kept, and the game carries on. Opening the page again puts them straight back in. |
+| The host | The same. After a minute, someone who is connected becomes the host, and stays the host. |
+| Everyone | The room waits 10 minutes (`emptyRoomMs`), and anyone who opens the page is put straight back in. After that, load the save. |
+| The server | Everyone is sent to the main menu. The host of a new room loads the save, which brings everyone back. |
 
 ## Totals
 
 A room adds up everyone's `scores` (or wins) from one game to the next, separately for each kind of game, until
-the leader calls `resetTotals()`. They are in `room.totals`, and are part of saves.
+the host calls `resetTotals()`. They are in `room.totals`, and are part of saves.
 
 ## Teams
 
 While a game's `teams(config)` returns true, `room.teams` is true and players choose a team with `setTeam(playerId, team)`.
-The leader can move anyone. New people start in the smallest team. Teams stay the same from game to game, and nobody
+The host can move anyone. New people start in the smallest team. Teams stay the same from game to game, and nobody
 can switch during one.
 
 ## Remembering questions
@@ -167,4 +177,4 @@ a room adds theirs, so a new game starts with questions nobody there has seen, t
 - Moves made while offline are sent on reconnecting, unless the game has moved on.
 - Players are trusted. Saves contain everyone's hidden cards, and ids work like passwords that all
   players in a room can see. Do not use this for games between strangers.
-- A device keeps its five most recent rooms. Leaving a room on purpose deletes its save.
+- A device keeps its five most recent rooms. Rooms where nothing was played are not kept.

@@ -4,7 +4,7 @@ import { Button } from "../blocks/basics.js";
 import { TotalsTable } from "../blocks/tables.js";
 import { playerInfo, useAttempt, useClient, useClientState } from "./context.js";
 
-/** Everyone's points added up over every game in this room, which the leader can reset. */
+/** Everyone's points added up over every game in this room, which the host can reset. */
 export function TotalsPanel({ room }: { room: RoomSnapshot }) {
   const client = useClient();
   const { playerId } = useClientState();
@@ -17,7 +17,7 @@ export function TotalsPanel({ room }: { room: RoomSnapshot }) {
         <h2>
           Total after {totals.games} {totals.games === 1 ? "game" : "games"}
         </h2>
-        {room.leaderId === playerId && room.status !== "playing" && (
+        {room.hostId === playerId && room.status !== "playing" && (
           <Button
             small
             icon={faRotateLeft}

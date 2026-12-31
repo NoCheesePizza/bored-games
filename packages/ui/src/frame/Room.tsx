@@ -1,4 +1,4 @@
-import { faBookOpen, faCrown, faEye, faGear, faPlay, faRightFromBracket, faShareNodes, faTableCellsLarge, faUserCheck, faUserXmark } from "@fortawesome/free-solid-svg-icons";
+import { faBookOpen, faCrown, faEye, faFloppyDisk, faGear, faPlay, faRightFromBracket, faShareNodes, faTableCellsLarge, faUserCheck, faUserXmark } from "@fortawesome/free-solid-svg-icons";
 import type { RoomSnapshot } from "@bored/client";
 import { useState } from "react";
 import { Button, Dialog, useToast } from "../blocks/basics.js";
@@ -10,6 +10,7 @@ import { GameCard, GamePicker, playerCount } from "./GamePicker.js";
 import { PersonalSettingsDialog } from "./PersonalSettings.js";
 import { resultText } from "./Play.js";
 import { setPref } from "../prefs.js";
+import { SavedGames } from "./SavedGames.js";
 import { TeamPicker } from "./TeamPicker.js";
 import { TotalsPanel } from "./TotalsPanel.js";
 import { SettingsForm } from "./SettingsForm.js";
@@ -18,18 +19,18 @@ export function Lobby({ room, games }: { room: RoomSnapshot; games: GameUI[] }) 
   const client = useClient();
   const { playerId, status } = useClientState();
   const attempt = useAttempt();
-  const [dialog, setDialog] = useState<"rules" | "games" | "settings" | null>(null);
+  const [dialog, setDialog] = useState<"rules" | "games" | "saves" | "settings" | null>(null);
   /** Shown while the server has not answered yet, so that several quick changes add up. */
   const [changed, setChanged] = useState<unknown>(null);
-  const isLeader = room.leaderId === playerId;
+  const isHost = room.hostId === playerId;
   const ui = games.find((g) => g.id === room.gameInfo.id);
   const result = room.game?.result;
-  const leader = playerInfo(room, playerId)(room.leaderId);
+  const host = playerInfo(room, playerId)(room.hostId);
   const { minPlayers, maxPlayers } = room.gameInfo;
   const ready = room.members.filter((m) => m.connected && !m.spectating).length;
   const settings = {
-    config: (isLeader && changed) || (room.config as any),
-    disabled: !isLeader,
+    config: (isHost && changed) || (room.config as any),
+    disabled: !isHost,
     onChange: async (config: unknown) => {
       setChanged(config);
       await attempt(() => client.setConfig(config));
@@ -50,7 +51,7 @@ export function Lobby({ room, games }: { room: RoomSnapshot; games: GameUI[] }) 
   return (
     <main className="bg-page" style={themeStyle(ui)}>
       <div className="bg-row bg-spread">
-        <h1>{room.leaderId === playerId ? "Your room" : `${leader.name}'s room`}</h1>
+        <h1>{room.hostId === playerId ? "Your room" : `${host.name}'s room`}</h1>
         <span className="bg-row">
           <Button icon={faGear} iconOnly onClick={() => setDialog("settings")}>
             Your settings
@@ -86,9 +87,14 @@ export function Lobby({ room, games }: { room: RoomSnapshot; games: GameUI[] }) 
             <GameCard ui={ui} info={room.gameInfo} />
           </div>
           <div className="bg-row">
-            {isLeader && (
+            {isHost && (
               <Button icon={faTableCellsLarge} onClick={() => setDialog("games")}>
                 Change game
+              </Button>
+            )}
+            {isHost && (
+              <Button icon={faFloppyDisk} onClick={() => setDialog("saves")}>
+                Saved games
               </Button>
             )}
             {ui?.howToPlay && (
@@ -100,12 +106,12 @@ export function Lobby({ room, games }: { room: RoomSnapshot; games: GameUI[] }) 
           {(ui?.settings || ui?.Settings) && (
             <>
               <h2>Settings</h2>
-              {!isLeader && <p className="bg-muted">Only the leader can change these.</p>}
+              {!isHost && <p className="bg-muted">Only the host can change these.</p>}
               {ui.settings && <SettingsForm settings={ui.settings} {...settings} />}
               {ui.Settings && <ui.Settings {...settings} />}
             </>
           )}
-          {isLeader ? (
+          {isHost ? (
             <Button
               kind="primary"
               icon={faPlay}
@@ -115,12 +121,13 @@ export function Lobby({ room, games }: { room: RoomSnapshot; games: GameUI[] }) 
               Start game
             </Button>
           ) : (
-            <p>Waiting for {leader.name} to start.</p>
+            <p>Waiting for {host.name} to start.</p>
           )}
           {problem && <p className="bg-muted">{problem}</p>}
         </section>
       </div>
       {dialog === "settings" && <PersonalSettingsDialog onClose={() => setDialog(null)} />}
+      {dialog === "saves" && isHost && <SavedGames room={room} onClose={() => setDialog(null)} />}
       {dialog === "games" && (
         <GamePicker
           games={games}
@@ -176,7 +183,7 @@ export function MemberList({ room }: { room: RoomSnapshot }) {
   const { playerId } = useClientState();
   const attempt = useAttempt();
   const info = playerInfo(room, playerId);
-  const isLeader = room.leaderId === playerId;
+  const isHost = room.hostId === playerId;
   const iAmPlaying = room.status === "playing" && room.game!.players.includes(playerId!);
 
   return (
@@ -184,7 +191,7 @@ export function MemberList({ room }: { room: RoomSnapshot }) {
       {room.members.map((member) => (
         <li key={member.id}>
           <PlayerBadge player={info(member.id)}>
-            {member.id === room.leaderId && <Icon icon={faCrown} label="leader" />}
+            {member.id === room.hostId && <Icon icon={faCrown} label="host" />}
             {member.spectating && <Icon icon={faEye} label="watching" />}
           </PlayerBadge>
           <span className="bg-row">
@@ -198,11 +205,11 @@ export function MemberList({ room }: { room: RoomSnapshot }) {
                 That's me
               </Button>
             )}
-            {isLeader && member.id !== playerId && (
+            {isHost && member.id !== playerId && (
               <>
                 {member.connected && (
-                  <Button icon={faCrown} onClick={() => void attempt(() => client.makeLeader(member.id))}>
-                    Make leader
+                  <Button icon={faCrown} onClick={() => void attempt(() => client.makeHost(member.id))}>
+                    Make host
                   </Button>
                 )}
                 <Button

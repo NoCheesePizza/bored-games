@@ -28,25 +28,25 @@ export interface BoardProps<View = any, Action = any, Config = any> {
   /** Whether this player may make a move right now. */
   canAct: boolean;
   active: PlayerId[];
-  /** Whether this player decides when to move on: the leader, or anyone if the leader is only watching. */
-  leads: boolean;
+  /** Whether this player decides when to move on: the host, or anyone if the host is only watching. */
+  hosts: boolean;
   /** Who that is for everyone else. */
-  leader: PlayerInfo;
+  host: PlayerInfo;
   /** Make a move. If the rules refuse it, the player is told why and this resolves to false. */
   act: (action: Action) => Promise<boolean>;
   result: GameResult | null;
-  /** Points added up since the leader last reset them. Includes this game once it is over. */
+  /** Points added up since the host last reset them. Includes this game once it is over. */
   totals: Totals | null;
 }
 
 export interface SettingsProps<Config = any> {
   config: Config;
-  /** Only the leader can change settings. Everyone else sees them disabled. */
+  /** Only the host can change settings. Everyone else sees them disabled. */
   disabled: boolean;
   onChange: (config: Config) => void;
 }
 
-/** One thing the leader can change about a game. The lobby draws it, and everyone can see it. */
+/** One thing the host can change about a game. The lobby draws it, and everyone can see it. */
 export interface Setting<Config = any> {
   /** The name of a value in the game's config. It is yes or no, unless there are `options`. */
   key: keyof Config & string;

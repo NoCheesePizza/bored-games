@@ -1,10 +1,10 @@
 import { expect, it } from "vitest";
-import { startGame, until, type Client } from "./helpers.js";
+import { loadLast, startGame, until, type Client } from "./helpers.js";
 
 const lines = (client: Client) =>
   client.getState().room!.totals?.players.map(({ name, won, points, last }) => [name, won, points, last]);
 
-it("adds up results until the leader resets them", async () => {
+it("adds up results until the host resets them", async () => {
   const { a, b, connect } = await startGame({ target: 5 });
   expect(a.getState().room!.totals).toBeNull();
   await expect(a.resetTotals()).rejects.toThrow("current game");
@@ -21,7 +21,7 @@ it("adds up results until the leader resets them", async () => {
   await until(c, (s) => s.room?.totals?.games === 2);
   expect(lines(c)).toEqual([["Ann", 2, 2, 1], ["Bob", 0, 0, null], ["Cat", 0, 0, 0]]);
 
-  await expect(b.resetTotals()).rejects.toThrow("leader");
+  await expect(b.resetTotals()).rejects.toThrow("host");
   await a.resetTotals();
   expect(a.getState().room!.totals).toBeNull();
   await a.backToLobby();
@@ -38,7 +38,7 @@ it("keeps totals through a server restart without adding a game twice", async ()
   await until(a, (s) => s.saves[0]?.status === "finished");
   await restart();
   await until(a, (s) => s.status === "online" && s.room === null, 8000);
-  await a.restore(a.getState().saves[0]!.uid);
+  await loadLast(a);
   await until(b, (s) => s.room?.totals, 8000);
   expect(lines(a)).toEqual([["Ann", 1, 1, 1], ["Bob", 0, 0, 0]]);
   await a.start();

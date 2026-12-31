@@ -1,4 +1,3 @@
-import type { PlayerId } from "@bored/engine";
 import type { RoomSave, RoomStatus } from "@bored/protocol";
 
 export type SaveStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -12,6 +11,8 @@ export interface SaveSummary {
   status: RoomStatus;
   players: string[];
   savedAt: number;
+  /** False if nothing has been played in the room yet, so there is nothing worth loading. */
+  hasGame: boolean;
 }
 
 interface StoredSave {
@@ -84,6 +85,7 @@ export class SaveStore {
         status: save.status,
         players: save.members.map((m) => m.name),
         savedAt: save.savedAt,
+        hasGame: hasGame(save),
       };
     });
   }
@@ -135,6 +137,6 @@ export function parseSave(text: string): RoomSave | null {
   }
 }
 
-export function nameIn(save: RoomSave, id: PlayerId | null): string {
-  return save.members.find((m) => m.id === id)?.name ?? "Player";
+export function hasGame({ session, stopped, totals }: RoomSave): boolean {
+  return session !== null || stopped !== null || Object.values(totals ?? {}).some((t) => t.games > 0);
 }

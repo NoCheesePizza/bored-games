@@ -38,7 +38,7 @@ export function Play({ room, ui, onClose }: { room: RoomSnapshot; ui: GameUI; on
   const strip = [...players].sort((a, b) => (a.team ?? 0) - (b.team ?? 0));
   const missing = players.filter((p) => !p.connected);
 
-  const isLeader = room.leaderId === playerId;
+  const isHost = room.hostId === playerId;
   const board: BoardProps = {
     view: game.view,
     config: room.config,
@@ -47,8 +47,8 @@ export function Play({ room, ui, onClose }: { room: RoomSnapshot; ui: GameUI; on
     player,
     canAct: game.canAct && !game.paused,
     active: game.active,
-    leads: isLeader || !game.players.includes(room.leaderId),
-    leader: player(room.leaderId),
+    hosts: isHost || !game.players.includes(room.hostId),
+    host: player(room.hostId),
     act: (action) => attempt(() => client.act(action)),
     result: game.result,
     totals: room.totals,
@@ -152,7 +152,7 @@ export function Play({ room, ui, onClose }: { room: RoomSnapshot; ui: GameUI; on
                 Pause
               </Button>
             )}
-            {isLeader && !game.result && (
+            {isHost && !game.result && (
               <Button
                 icon={faStop}
                 onClick={() => {

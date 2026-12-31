@@ -20,7 +20,7 @@ export interface RoomMember {
 /** For each game id, ids of things its players have had, such as questions. Longest ago first. */
 export type Remembered = Record<string, string[]>;
 
-/** Everyone's results in one game, added up until the leader resets them. */
+/** Everyone's results in one game, added up until the host resets them. */
 export interface Totals {
   games: number;
   /** The last game added, so it is never added twice. */
@@ -40,10 +40,12 @@ export type RoomStatus = "lobby" | "playing" | "finished";
 
 /** The whole room as one member sees it. Always sent in full, so there is nothing to catch up on. */
 export interface RoomSnapshot<View = unknown, Config = unknown> {
+  /** Identifies the room for good, and matches its save. */
+  uid: string;
   code: string;
   gameInfo: GameInfo;
   status: RoomStatus;
-  leaderId: PlayerId;
+  hostId: PlayerId;
   members: RoomMember[];
   config: Config;
   /** Whether the current settings mean playing in teams. */
@@ -64,8 +66,8 @@ export interface RoomListing {
   gameId: string;
   gameName: string;
   status: RoomStatus;
-  leader: string;
-  /** Everyone's names, with the leader's first. */
+  host: string;
+  /** Everyone's names, with the host's first. */
   members: string[];
   /** How many of them are connected. */
   connected: number;
@@ -89,7 +91,6 @@ export interface RoomSave {
   gameName: string;
   gameVersion: number;
   config: unknown;
-  leaderId: PlayerId;
   members: Omit<RoomMember, "connected">[];
   status: RoomStatus;
   notice: string | null;
@@ -127,23 +128,25 @@ export type Request =
   | { type: "closeRoom"; code: string }
   | { type: "rename"; name: string }
   | { type: "setSpectating"; spectating: boolean }
-  /** Only the leader can choose for someone else. */
+  /** Only the host can choose for someone else. */
   | { type: "setTeam"; playerId: PlayerId; team: number }
   | { type: "act"; action: unknown; stamp: string }
   | { type: "setPaused"; paused: boolean }
   | { type: "continueGame" }
   /** What this player has had in earlier games, sent once after entering a room. */
   | { type: "shareRemembered"; remembered: Remembered }
-  /** `stoppedAt` is the server time when the sender lost the connection, if known. */
-  | { type: "restoreRoom"; save: RoomSave; stoppedAt: number; name: string }
-  // Leader only
+  /** Sent by itself when a room was loaded from an older save than this one. See `SaveUpdate.restoredFrom`. */
+  | { type: "offerSave"; save: RoomSave; stoppedAt: number }
+  // Host only
+  /** Turns the room into the saved one. `stoppedAt` is the server time when the sender lost the connection, if known. */
+  | { type: "loadSave"; save: RoomSave; stoppedAt: number }
   | { type: "setGame"; gameId: string }
   | { type: "setConfig"; config: unknown }
   | { type: "start" }
   | { type: "backToLobby" }
   | { type: "resetTotals" }
   | { type: "kick"; playerId: PlayerId }
-  | { type: "makeLeader"; playerId: PlayerId };
+  | { type: "makeHost"; playerId: PlayerId };
 
 export type ErrorCode =
   | "bad_request"

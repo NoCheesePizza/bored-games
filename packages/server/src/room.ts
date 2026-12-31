@@ -13,7 +13,7 @@ export function gameInfo({ id, name, minPlayers, maxPlayers }: GameDefinition): 
   return { id, name, minPlayers, maxPlayers };
 }
 
-/** People, seats and leadership around one game at a time. Knows nothing about sockets. */
+/** People, seats and the host role around one game at a time. Knows nothing about sockets. */
 export class Room {
   /** In seat order. */
   readonly #members = new Map<PlayerId, RoomMember>();
@@ -22,8 +22,8 @@ export class Room {
   #definition: GameDefinition;
   #config: unknown;
   #session: GameSession | null = null;
-  #leaderId: PlayerId = "";
-  #leaderTimer: ReturnType<typeof setTimeout> | undefined;
+  #hostId: PlayerId = "";
+  #hostTimer: ReturnType<typeof setTimeout> | undefined;
   #notice: string | null = null;
   #stopped: RoomSave["stopped"] = null;
   /** Resume by itself once every player is back. Off when someone paused on purpose. */
@@ -44,7 +44,7 @@ export class Room {
     readonly code: string,
     definition: GameDefinition,
     private readonly hooks: RoomHooks,
-    private readonly leaderTimeoutMs: number,
+    private readonly hostTimeoutMs: number,
   ) {
     this.#definition = definition;
     this.#config = structuredClone(definition.defaultConfig);
@@ -80,13 +80,21 @@ export class Room {
     return save.epoch > from.epoch || (save.epoch === from.epoch && save.revision > from.revision);
   }
 
+  requireCanLoad(id: PlayerId): void {
+    this.#requireHost(id);
+    this.#requireNotPlaying();
+  }
+
   /**
-   * Become the saved room. People already here stay connected. Throws, changing nothing, if the
-   * save does not work with the current rules.
+   * Become the saved room, but keep the code, the host and everyone already here. Throws, changing
+   * nothing, if the save does not work with the current rules.
    */
   load(save: RoomSave, definition: GameDefinition, stoppedAt: number): void {
     const config = definition.config.parse(save.config);
     const session = save.session && this.#restoreSession(definition, save.session, Math.max(stoppedAt, save.savedAt));
+
+    // Going back to an earlier point of this same game is on purpose, so newer saves should not undo it.
+    const goingBack = save.uid === this.#uid && !this.isMissing(save);
 
     this.#session?.dispose();
     this.#session = session;
@@ -96,28 +104,29 @@ export class Room {
     this.#notice = save.notice;
     this.#stopped = save.stopped;
     this.#totals = save.totals ?? {};
-    this.#leaderId = save.leaderId;
 
     const here = new Map(this.#members);
     this.#members.clear();
     for (const { id, name, spectating, team } of save.members) {
-      this.#members.set(id, { id, name, spectating, team, connected: here.get(id)?.connected ?? false });
+      const { name: newName = name, connected = false } = here.get(id) ?? {};
+      this.#members.set(id, { id, name: newName, spectating, team, connected });
       this.#teams.set(id, team);
     }
-    for (const [id, member] of here) if (!this.#members.has(id)) this.#members.set(id, member);
+    for (const [id, member] of here) {
+      if (this.#members.has(id)) continue;
+      this.#members.set(id, member);
+      if (session?.canJoin && member.connected) this.#guard("join", () => session.join(id));
+    }
 
     this.#uid = save.uid;
     this.#epoch = Math.max(this.#epoch, save.epoch + 1);
     this.#revision = save.revision;
-    this.#restoredFrom = { epoch: save.epoch, revision: save.revision };
+    this.#restoredFrom = goingBack ? null : { epoch: save.epoch, revision: save.revision };
     this.#lastSaved = JSON.stringify(this.#content());
 
     for (const player of session?.players ?? []) {
       session!.setConnected(player, this.#members.get(player)?.connected ?? false);
     }
-    clearTimeout(this.#leaderTimer);
-    this.#leaderTimer = undefined;
-    if (!this.#members.get(this.#leaderId)?.connected) this.#startLeaderTimer();
     this.#unpauseIfReady();
   }
 
@@ -173,7 +182,7 @@ export class Room {
   }
 
   resetTotals(id: PlayerId): void {
-    this.#requireLeader(id);
+    this.#requireHost(id);
     this.#requireNotPlaying();
     // The finished game still on screen must not be added again.
     const { id: gameId } = this.#definition;
@@ -184,7 +193,7 @@ export class Room {
 
   get listing(): RoomListing {
     const members = [...this.#members.values()].sort(
-      (a, b) => Number(b.id === this.#leaderId) - Number(a.id === this.#leaderId),
+      (a, b) => Number(b.id === this.#hostId) - Number(a.id === this.#hostId),
     );
     return {
       uid: this.#uid,
@@ -192,7 +201,7 @@ export class Room {
       gameId: this.#definition.id,
       gameName: this.#definition.name,
       status: this.status,
-      leader: members[0]?.name ?? "",
+      host: members[0]?.name ?? "",
       members: members.map((m) => m.name),
       connected: members.filter((m) => m.connected).length,
     };
@@ -202,10 +211,11 @@ export class Room {
     this.#countResult();
     const totals = this.#totals[this.#definition.id];
     return {
+      uid: this.#uid,
       code: this.code,
       gameInfo: gameInfo(this.#definition),
       status: this.status,
-      leaderId: this.#leaderId,
+      hostId: this.#hostId,
       members: [...this.#members.values()].map((member) => ({ ...member })),
       config: this.#config,
       teams: this.#hasTeams,
@@ -220,7 +230,7 @@ export class Room {
     // Someone from a restored game, coming back by typing the code.
     if (this.#members.has(id)) return this.setConnected(id, true);
     this.#members.set(id, { id, name, connected: true, spectating: false, team: this.#teamFor(id) });
-    if (!this.#leaderId) this.#leaderId = id;
+    if (!this.#hostId) this.#hostId = id;
     const session = this.#session;
     if (session?.canJoin) this.#guard("join", () => session.join(id));
     this.hooks.onChange();
@@ -231,7 +241,7 @@ export class Room {
     if (!member) return;
     this.#members.delete(id);
     this.#restoredFrom = null;
-    if (id === this.#leaderId) this.#chooseLeader();
+    if (id === this.#hostId) this.#chooseHost();
     this.#removeFromGame(member);
     this.hooks.onChange();
   }
@@ -241,15 +251,15 @@ export class Room {
     if (!member || member.connected === connected) return;
     member.connected = connected;
 
-    const leader = this.#members.get(this.#leaderId);
-    if (id === this.#leaderId && !connected) {
-      this.#startLeaderTimer();
-    } else if (id === this.#leaderId) {
-      clearTimeout(this.#leaderTimer);
-      this.#leaderTimer = undefined;
-    } else if (connected && !leader?.connected && !this.#leaderTimer) {
-      // The leader's time ran out while nobody else was here to take over.
-      this.#chooseLeader();
+    const host = this.#members.get(this.#hostId);
+    if (id === this.#hostId && !connected) {
+      this.#startHostTimer();
+    } else if (id === this.#hostId) {
+      clearTimeout(this.#hostTimer);
+      this.#hostTimer = undefined;
+    } else if (connected && !host?.connected && !this.#hostTimer) {
+      // The host's time ran out while nobody else was here to take over.
+      this.#chooseHost();
     }
 
     this.#guard("onPresence", () => this.#session?.setConnected(id, connected));
@@ -269,7 +279,7 @@ export class Room {
   }
 
   setTeam(id: PlayerId, target: PlayerId, team: number): void {
-    if (id !== target) this.#requireLeader(id);
+    if (id !== target) this.#requireHost(id);
     this.#requireNotPlaying();
     const member = this.#members.get(target);
     if (!member) throw new RequestError("bad_request", "That player is not in this room");
@@ -323,7 +333,7 @@ export class Room {
   }
 
   setGame(id: PlayerId, definition: GameDefinition): void {
-    this.#requireLeader(id);
+    this.#requireHost(id);
     this.#requireNotPlaying();
     this.#endSession(null);
     this.#definition = definition;
@@ -332,7 +342,7 @@ export class Room {
   }
 
   setConfig(id: PlayerId, input: unknown): void {
-    this.#requireLeader(id);
+    this.#requireHost(id);
     this.#requireNotPlaying();
     try {
       this.#config = this.#definition.config.parse(input);
@@ -345,7 +355,7 @@ export class Room {
 
   /** Starts the first game, or another one after a game has finished. */
   start(id: PlayerId): void {
-    this.#requireLeader(id);
+    this.#requireHost(id);
     this.#requireNotPlaying();
     const players = [...this.#members.values()].filter((m) => m.connected && !m.spectating).map((m) => m.id);
 
@@ -364,32 +374,32 @@ export class Room {
     this.hooks.onChange();
   }
 
-  /** Also lets the leader abandon a game in progress. */
+  /** Also lets the host abandon a game in progress. */
   backToLobby(id: PlayerId): void {
-    this.#requireLeader(id);
-    this.#stopSession(this.status === "playing" ? "The leader ended the game" : null);
+    this.#requireHost(id);
+    this.#stopSession(this.status === "playing" ? "The host ended the game" : null);
     this.hooks.onChange();
   }
 
   kick(id: PlayerId, target: PlayerId): void {
-    this.#requireLeader(id);
+    this.#requireHost(id);
     if (id === target || !this.#members.has(target)) {
       throw new RequestError("bad_request", "That player cannot be removed");
     }
     this.remove(target);
   }
 
-  makeLeader(id: PlayerId, target: PlayerId): void {
-    this.#requireLeader(id);
+  makeHost(id: PlayerId, target: PlayerId): void {
+    this.#requireHost(id);
     if (!this.#members.get(target)?.connected) {
       throw new RequestError("bad_request", "That player is not connected");
     }
-    this.#leaderId = target;
+    this.#hostId = target;
     this.hooks.onChange();
   }
 
   dispose(): void {
-    clearTimeout(this.#leaderTimer);
+    clearTimeout(this.#hostTimer);
     this.#endSession(null);
   }
 
@@ -435,7 +445,6 @@ export class Room {
       gameName: this.#definition.name,
       gameVersion: this.#definition.saveVersion ?? 1,
       config: this.#config,
-      leaderId: this.#leaderId,
       members: [...this.#members.values()].map(({ id, name, spectating, team }) => ({ id, name, spectating, team })),
       status: this.status,
       notice: this.#notice,
@@ -460,27 +469,27 @@ export class Room {
     this.#guard("onPresence", () => session.unpause());
   }
 
-  #startLeaderTimer(): void {
-    this.#leaderTimer = setTimeout(() => {
-      this.#chooseLeader();
+  #startHostTimer(): void {
+    this.#hostTimer = setTimeout(() => {
+      this.#chooseHost();
       this.hooks.onChange();
-    }, this.leaderTimeoutMs);
+    }, this.hostTimeoutMs);
   }
 
-  #requireLeader(id: PlayerId): void {
-    if (id !== this.#leaderId) throw new RequestError("not_allowed", "Only the leader can do that");
+  #requireHost(id: PlayerId): void {
+    if (id !== this.#hostId) throw new RequestError("not_allowed", "Only the host can do that");
   }
 
   #requireNotPlaying(): void {
     if (this.status === "playing") throw new RequestError("not_allowed", "Wait for the current game to end");
   }
 
-  #chooseLeader(): void {
-    clearTimeout(this.#leaderTimer);
-    this.#leaderTimer = undefined;
+  #chooseHost(): void {
+    clearTimeout(this.#hostTimer);
+    this.#hostTimer = undefined;
     const members = [...this.#members.values()];
-    const current = this.#members.get(this.#leaderId);
-    this.#leaderId = (members.find((m) => m.connected) ?? current ?? members[0])?.id ?? "";
+    const current = this.#members.get(this.#hostId);
+    this.#hostId = (members.find((m) => m.connected) ?? current ?? members[0])?.id ?? "";
   }
 
   #removeFromGame(member: RoomMember): void {

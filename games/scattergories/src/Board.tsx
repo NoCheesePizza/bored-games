@@ -24,7 +24,7 @@ export function Board(props: Props) {
     return (
       <Page>
         <Voting {...props} />
-        {props.me && props.leads && (
+        {props.me && props.hosts && (
           <Footer>
             <Next key={question} {...props} />
           </Footer>

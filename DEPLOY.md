@@ -25,11 +25,11 @@ the finished run, usually `https://<owner>.github.io/bored-games/`.
 
 In Render, open the service's **Environment** page and set `ENABLED_GAMES` to a comma-separated list
 such as `tictactoe,wordgame`. Remove it to run every game. Saving restarts the server, so players will
-need to press Resume.
+need to load their save in a new room.
 
 ## Good to know
 
-- **Updating the server interrupts games.** Everyone gets a final save and can press Resume. Changes
+- **Updating the server interrupts games.** Everyone gets a final save, which the host of a new room can load. Changes
   that only affect the website or tests do not restart the server.
 - **The server and website update separately.** If a change affects both, refresh once both are done.
 - **The free server sleeps** after 15 minutes without traffic, and takes about a minute to wake up.
@@ -45,7 +45,7 @@ These are the cases automated tests cannot fully copy. Start a game between a ph
 2. Turn on airplane mode for 20 seconds.
 3. Lock the phone for a few minutes, then unlock it.
 4. Switch to another app for a while and come back.
-5. Restart the server from the Render dashboard and press Resume.
+5. Restart the server from the Render dashboard, create a room and load the save.
 
 Each time, the phone should return to the same seat by itself, except in step 5, where one person
-presses Resume.
+loads the save.

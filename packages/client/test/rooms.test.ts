@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { setup, startGame, until } from "./helpers.js";
+import { loadLast, setup, startGame, until } from "./helpers.js";
 
 it("plays a full game, then another", async () => {
   const { a, b } = await startGame({ target: 3 });
@@ -20,15 +20,15 @@ it("keeps secrets from other players", async () => {
   expect(b.getState().room!.game!.view.secret).toBe(`secret of ${b.getState().playerId}`);
 });
 
-it("only lets the leader run the room", async () => {
+it("only lets the host run the room", async () => {
   const { a, b } = await startGame();
-  await expect(b.backToLobby()).rejects.toThrow("Only the leader");
-  await expect(b.kick(a.getState().playerId!)).rejects.toThrow("Only the leader");
+  await expect(b.backToLobby()).rejects.toThrow("Only the host");
+  await expect(b.kick(a.getState().playerId!)).rejects.toThrow("Only the host");
   await expect(a.setConfig({ target: 1, turnMs: 0 })).rejects.toThrow("Wait for the current game");
   await a.backToLobby();
-  await until(b, (s) => s.room?.status === "lobby" && s.room.notice === "The leader ended the game");
+  await until(b, (s) => s.room?.status === "lobby" && s.room.notice === "The host ended the game");
   await expect(a.setConfig({ target: "x" } as any)).rejects.toThrow("settings are not valid");
-  await a.makeLeader(b.getState().playerId!);
+  await a.makeHost(b.getState().playerId!);
   await b.kick(a.getState().playerId!);
   await until(a, (s) => s.room === null && s.leftBecause === "kicked");
 });
@@ -44,11 +44,11 @@ it("lets latecomers watch, and play the next game", async () => {
   await until(c, (s) => s.room?.game?.view.secret);
 });
 
-it("ends the game when a needed player leaves, and passes on leadership", async () => {
+it("ends the game when a needed player leaves, and passes on the host role", async () => {
   const { a, b } = await startGame();
   await a.leaveRoom();
   expect(a.getState().leftBecause).toBe("left");
-  await until(b, (s) => s.room?.status === "lobby" && s.room.leaderId === s.playerId);
+  await until(b, (s) => s.room?.status === "lobby" && s.room.hostId === s.playerId);
   expect(b.getState().room!.notice).toBe("The game ended because Ann left");
 });
 
@@ -108,7 +108,7 @@ it("lists rooms to people outside, and lets anyone close one without losing the 
   await until(c, (s) => s.rooms?.length === 1);
   const { code } = a.getState().room!;
   expect(c.getState().rooms![0]).toMatchObject({
-    code, gameName: "Adding", status: "playing", leader: "Ann", members: ["Ann", "Bob"], connected: 2,
+    code, gameName: "Adding", status: "playing", host: "Ann", members: ["Ann", "Bob"], connected: 2,
   });
 
   await c.closeRoom(code);
@@ -117,7 +117,7 @@ it("lists rooms to people outside, and lets anyone close one without losing the 
   await until(c, (s) => s.rooms?.length === 0);
   await c.closeRoom(code); // already gone
 
-  await a.restore(a.getState().saves[0]!.uid);
+  await loadLast(a);
   await until(b, (s) => s.room?.game?.view.total === 5);
   await until(c, (s) => s.rooms?.length === 1);
 });

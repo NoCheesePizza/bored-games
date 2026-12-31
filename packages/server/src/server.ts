@@ -23,8 +23,8 @@ export interface GameServerOptions {
   /** A connection is dropped after pingInterval + pingTimeout of silence, on both ends. */
   pingIntervalMs?: number;
   pingTimeoutMs?: number;
-  /** How long a disconnected leader keeps the role. */
-  leaderTimeoutMs?: number;
+  /** How long a disconnected host keeps the role. */
+  hostTimeoutMs?: number;
   /** How long a room survives with nobody connected. */
   emptyRoomMs?: number;
   maxRooms?: number;
@@ -36,7 +36,7 @@ export interface GameServer {
   http: HttpServer;
   /** Returns the port, which is useful when asking for port 0. */
   listen(port: number): Promise<number>;
-  /** Sends everyone a final save first, so call this when the host asks the server to stop. */
+  /** Sends everyone a final save first, so call this when the hosting provider asks the server to stop. */
   close(): Promise<void>;
 }
 
@@ -68,7 +68,7 @@ export function createGameServer(options: GameServerOptions): GameServer {
     logError = (message, error) => console.error(message, error),
     pingIntervalMs = 3000,
     pingTimeoutMs = 4000,
-    leaderTimeoutMs = 60_000,
+    hostTimeoutMs = 60_000,
     emptyRoomMs = 10 * 60_000,
     maxRooms = 500,
     saveIntervalMs = 1000,
@@ -173,9 +173,9 @@ export function createGameServer(options: GameServerOptions): GameServer {
     saveTimers.set(room, timer);
   }
 
-  function createRoom(definition: GameDefinition, preferredCode?: string): Room {
+  function createRoom(definition: GameDefinition): Room {
     if (rooms.size >= maxRooms) throw new RequestError("server_full", "The server is full, try again later");
-    let code = preferredCode ?? "";
+    let code = "";
     while (!code || rooms.has(code)) {
       code = Array.from({ length: CODE_LENGTH }, () => CODE_LETTERS[randomInt(CODE_LETTERS.length)]).join("");
     }
@@ -194,7 +194,7 @@ export function createGameServer(options: GameServerOptions): GameServer {
         },
         logError,
       },
-      leaderTimeoutMs,
+      hostTimeoutMs,
     );
     rooms.set(code, room);
     return room;
@@ -246,40 +246,51 @@ export function createGameServer(options: GameServerOptions): GameServer {
     forgetIfGone(player);
   }
 
-  function restoreRoom(player: Player, save: RoomSave, stoppedAt: number, name: string): void {
-    const definition = requireGame(save.gameId);
-    let room = [...rooms.values()].find((r) => r.uid === save.uid);
-
-    if (!room || room.isMissing(save)) {
-      if ((definition.saveVersion ?? 1) !== save.gameVersion) {
-        throw new RequestError("bad_save", "This game has been updated, so the save no longer works");
-      }
-      const target = room ?? createRoom(definition, save.code);
-      try {
-        target.load(save, definition, stoppedAt);
-      } catch (error) {
-        logError(`Could not restore a save of ${save.gameId}`, error);
-        if (!room) closeRoom(target);
-        throw new RequestError("bad_save", "That save could not be loaded");
-      }
-      room = target;
-
-      // Bring back everyone who is online now, and hold the seats of those who are not.
-      for (const id of room.memberIds) {
-        const member = getPlayer(id);
-        if (member.room && member.room !== room) continue;
-        member.room = room;
-        if (member.socket) room.setConnected(id, true);
-      }
+  function loadSave(player: Player, room: Room, save: RoomSave, stoppedAt: number): void {
+    room.requireCanLoad(player.id);
+    const other = [...rooms.values()].find((r) => r !== room && r.uid === save.uid);
+    if (other?.hasConnectedMembers) {
+      throw new RequestError("not_allowed", `That game is still going in room ${other.code}. Join it from the main menu.`);
     }
+    loadInto(room, save, stoppedAt);
+    if (other) closeRoom(other);
+    bringBack(room);
+  }
 
-    if (player.room !== room) enterRoom(player, room, name);
+  function offerSave(player: Player, room: Room, save: RoomSave, stoppedAt: number): void {
+    if (room.uid !== save.uid || !room.isMissing(save)) throw new RequestError("not_allowed", "That save is not needed");
+    loadInto(room, save, stoppedAt);
+    bringBack(room);
+  }
+
+  function loadInto(room: Room, save: RoomSave, stoppedAt: number): void {
+    const definition = requireGame(save.gameId);
+    if ((definition.saveVersion ?? 1) !== save.gameVersion) {
+      throw new RequestError("bad_save", "This game has been updated, so the save no longer works");
+    }
+    try {
+      room.load(save, definition, stoppedAt);
+    } catch (error) {
+      logError(`Could not load a save of ${save.gameId}`, error);
+      throw new RequestError("bad_save", "That save could not be loaded");
+    }
+  }
+
+  /** Brings a loaded game's players into the room if they are in the main menu, and holds seats for the rest. */
+  function bringBack(room: Room): void {
+    for (const id of room.memberIds) {
+      const member = getPlayer(id);
+      if (member.room && member.room !== room) continue;
+      member.room = room;
+      if (member.socket) room.setConnected(id, true);
+    }
     for (const id of room.memberIds) {
       const member = players.get(id);
       if (member?.room === room) sendRoom(member);
     }
     checkEmpty(room);
     scheduleSaves(room);
+    scheduleRooms();
   }
 
   function requireGame(id: string): GameDefinition {
@@ -306,13 +317,15 @@ export function createGameServer(options: GameServerOptions): GameServer {
         if (room) closeRoom(room);
         return;
       }
-      case "restoreRoom":
-        return restoreRoom(player, request.save, request.stoppedAt, request.name);
     }
 
     const room = player.room;
     if (!room) throw new RequestError("not_allowed", "You are not in a room");
     switch (request.type) {
+      case "loadSave":
+        return loadSave(player, room, request.save, request.stoppedAt);
+      case "offerSave":
+        return offerSave(player, room, request.save, request.stoppedAt);
       case "rename":
         return room.rename(player.id, request.name);
       case "setSpectating":
@@ -345,8 +358,8 @@ export function createGameServer(options: GameServerOptions): GameServer {
         return room.backToLobby(player.id);
       case "resetTotals":
         return room.resetTotals(player.id);
-      case "makeLeader":
-        return room.makeLeader(player.id, request.playerId);
+      case "makeHost":
+        return room.makeHost(player.id, request.playerId);
       case "kick": {
         room.kick(player.id, request.playerId);
         const kicked = players.get(request.playerId);
