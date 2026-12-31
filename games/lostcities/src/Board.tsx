@@ -1,12 +1,14 @@
 import {
-  CardThing, cluster, Disc, DropZone, Hand, Label, Pawn, Piece, Pile, Slab, Table, Thing, useWide,
-  CARD_HEIGHT, CARD_THICKNESS, CARD_WIDTH, plainBack, Spotlight, type CloseUpProps, type LitArea, type Item, type Vec3,
+  CardThing, cluster, Disc, DropZone, Hand, Label, Lamp, Motes, Piece, Pile, Sheet, Slab, Table, Thing, useWide,
+  CARD_HEIGHT, CARD_THICKNESS, CARD_WIDTH, plainBack, Spotlight, type CloseUpProps, type LitArea, type Item, type TableLight, type Vec3,
 } from "@bored/table";
 import { faBan, faHatCowboy, faPersonHiking, faPlay, faTrash } from "@fortawesome/free-solid-svg-icons";
 import { Button, Prompt, useColor, useSoundWhen, type BoardProps, type PlayerInfo } from "@bored/ui";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { makeLayout, type Layout } from "./layout.js";
-import { BRASS, cardFace, coinFace, crestFace, INK, PAINT, PARCHMENT, slotFace, stoneFace, tileFace } from "./look.js";
+import { BRASS, cardFace, coinFace, INK, PAINT, PARCHMENT, slotFace, stoneFace, tileFace } from "./look.js";
+import { mapFace, planksFace } from "./map.js";
+import { City, EXPLORER, ExplorerBody, Flag, Lantern, RopeBridge } from "./models.js";
 import {
   COLORS, CROSSINGS_TO_END, LAST_STONE, refusal, STONES,
   type Action, type Card, type Color, type Config, type Explorer, type View,
@@ -14,7 +16,17 @@ import {
 
 type Props = BoardProps<View, Action, Config>;
 
-const WOOD = "#4a3626";
+/** A clear night around the table. The lamps do the rest. */
+const NIGHT: Partial<TableLight> = {
+  above: "#9db2e6",
+  below: "#3a2a1c",
+  ambient: 0.65,
+  sun: { color: "#a9c0ff", intensity: 0.7, from: [-7, 13, 5] },
+  background: "#05070c",
+  cards: 0.55,
+  print: 0.1,
+  corners: 0.5,
+};
 const STONE_TOP = 0.13;
 const COLUMN_SCALE = 0.96;
 /** Discard piles are smaller than the cards on your paths. */
@@ -31,6 +43,10 @@ export default function Board(props: Props) {
   return (
     <Table
       home={(wide) => makeLayout(wide).home}
+      tilt={(wide) => (wide ? 0.55 : 0.4)}
+      light={NIGHT}
+      color="#2b1b10"
+      surface={planksFace}
       places={(wide) =>
         others.map((p, i) => ({ label: p.name, area: makeLayout(wide).area(i, others.length) }))
       }
@@ -159,7 +175,7 @@ function Everything(props: Props & { others: PlayerInfo[]; look: (card: Card) =>
 
   return (
     <>
-      <Scenery layout={layout} playing={me !== null} />
+      <Scenery layout={layout} playing={me !== null} found={new Set(view.explorers.flatMap((e) => (e.color && e.stone === LAST_STONE ? [e.color] : [])))} />
       <Spotlight areas={lit()} hand={phase.name === "draw"} />
 
       {view.tiles.map(({ id, color, stone, tile }) => (
@@ -168,7 +184,7 @@ function Everything(props: Props & { others: PlayerInfo[]; look: (card: Card) =>
         </Thing>
       ))}
       {view.crossings.map((id, i) => (
-        <Peg key={i} position={layout.peg(i)} player={props.player(id)} />
+        <Crossing key={i} position={layout.peg(i)} player={props.player(id)} />
       ))}
 
       <Explorers {...props} layout={layout} />
@@ -236,17 +252,20 @@ function Everything(props: Props & { others: PlayerInfo[]; look: (card: Card) =>
 }
 
 /** Everything that never changes during a game. */
-function Scenery({ layout, playing }: { layout: Layout; playing: boolean }) {
+function Scenery({ layout, playing, found }: { layout: Layout; playing: boolean; found: Set<Color> }) {
+  const map = useMemo(() => mapFace(layout), [layout.wide]);
   return (
     <>
-      <Slab size={layout.board.size} thickness={0.05} radius={0.4} color="#24473c" position={layout.board.position} />
+      <Sheet size={layout.map.size} position={layout.map.position} face={map} />
+      {/* A lamp swinging over the map, out of sight. It throws all the long shadows. */}
+      <Lamp position={[layout.map.position[0] - 2, 4.6, layout.map.position[2] - 2]} color="#ffdcb0" intensity={34} distance={19} flicker={0.06} swing={0.7} shadow />
+      <Motes area={layout.home} count={46} color="#ffd98a" size={0.045} />
       {COLORS.map((color) => {
-        const [path, crest] = [layout.path(color), layout.crest(color)];
         const [dx, , dz] = layout.discard(color);
         return (
           <group key={color}>
-            <Slab size={path.size} thickness={0.06} color={PAINT[color]} position={path.position} />
-            <Slab size={crest.size} thickness={0.12} color={PAINT[color]} position={crest.position} face={crestFace(color)} />
+            <City color={color} position={layout.city(color)} found={found.has(color)} />
+            <RopeBridge position={layout.bridge(color)} across={layout.wide} />
             {STONES.map((points, i) => (
               <Disc
                 key={i}
@@ -272,7 +291,7 @@ function Scenery({ layout, playing }: { layout: Layout; playing: boolean }) {
               size={[CARD_WIDTH * DISCARD_SCALE + 0.06, CARD_HEIGHT * DISCARD_SCALE + 0.06]}
               thickness={0.006}
               radius={0.1}
-              color="#1a2422"
+              color="#17110d"
               position={[dx, 0, dz]}
               face={slotFace(color, "DISCARD")}
             />
@@ -280,9 +299,8 @@ function Scenery({ layout, playing }: { layout: Layout; playing: boolean }) {
         );
       })}
       <Label text="Discard piles, shared by everyone" width={5} height={0.36} position={layout.discardLabel} />
-      <Slab size={layout.bridge.size} thickness={0.09} radius={0.05} color={WOOD} position={layout.bridge.position} />
       {Array.from({ length: CROSSINGS_TO_END }, (_, i) => (
-        <Disc key={i} radius={0.15} height={0.012} color="#1c130c" position={[layout.peg(i)[0], 0.09, layout.peg(i)[2]]} />
+        <Disc key={i} radius={0.17} height={0.05} color="#8b8f88" position={layout.peg(i)} />
       ))}
     </>
   );
@@ -343,6 +361,16 @@ function Lane({ color, layout, view, me, canAct, act }: Props & { color: Color; 
   );
 }
 
+const sizeOf = (e: Explorer) => (e.researcher ? 1.02 : 0.78);
+
+function PlayerExplorer({ player, researcher }: { player: PlayerInfo; researcher: boolean }) {
+  return <ExplorerBody color={useColor(player.color)} researcher={researcher} />;
+}
+
+function Crossing({ position, player }: { position: Vec3; player: PlayerInfo }) {
+  return <Flag position={position} color={useColor(player.color)} />;
+}
+
 function Explorers({ view, me, canAct, act, player, layout, others }: Props & { layout: Layout; others: PlayerInfo[] }) {
   const { phase } = view;
   /** The stone this explorer could be moved to right now. */
@@ -388,28 +416,16 @@ function Explorers({ view, me, canAct, act, player, layout, others }: Props & { 
           data={e}
           position={place(e)}
           highlight={goal(e) !== null}
+          solid={{ radius: EXPLORER.radius * sizeOf(e), height: EXPLORER.height * sizeOf(e) }}
+          sound="steps"
           {...(goal(e) && { onTap: () => void act({ type: "move", explorer: e.id }) })}
         >
-          <group scale={e.researcher ? 0.98 : 0.72}>
-            <PlayerPawn player={player(e.owner)} researcher={e.researcher} />
+          <group scale={sizeOf(e)}>
+            <PlayerExplorer player={player(e.owner)} researcher={e.researcher} />
           </group>
         </Piece>
       ))}
     </>
-  );
-}
-
-function PlayerPawn({ player, researcher }: { player: PlayerInfo; researcher: boolean }) {
-  return <Pawn color={useColor(player.color)} {...(researcher && { ring: BRASS })} />;
-}
-
-function Peg({ position, player }: { position: Vec3; player: PlayerInfo }) {
-  const color = useColor(player.color);
-  return (
-    <mesh position={[position[0], 0.28, position[2]]} castShadow>
-      <cylinderGeometry args={[0.12, 0.1, 0.42, 16]} />
-      <meshStandardMaterial color={color} roughness={0.4} />
-    </mesh>
   );
 }
 
@@ -437,7 +453,7 @@ function OtherPlayer({ player, view, centre: [x, , z] }: { player: PlayerInfo; v
   const color = useColor(player.color);
   return (
     <>
-      <Slab size={[6.2, 4.4]} thickness={0.02} radius={0.3} color="#1c3a32" position={[x, 0, z]} />
+      <Slab size={[6.2, 4.4]} thickness={0.02} radius={0.3} color="#3a2418" position={[x, 0, z]} />
       <Label text={player.name} width={2.4} height={0.5} color={INK} background={color} position={[x - 1.7, 0.04, z - 1.8]} />
       {Array.from({ length: seat.cards }, (_, i) => (
         <group key={i} position={[x + 0.2 + i * 0.32, 0.04 + i * 0.012, z - 1.75]} scale={0.42}>
@@ -462,26 +478,6 @@ function OtherPlayer({ player, view, centre: [x, , z] }: { player: PlayerInfo; v
         )),
       )}
       <Treasure seat={seat} place={(i) => [x + 1.4 + (i % 3) * 0.6, 0.03 + Math.floor(i / 6) * 0.08, z + 1.2 + (Math.floor(i / 3) % 2) * 0.6]} />
-    </>
-  );
-}
-
-function Lantern() {
-  return (
-    <>
-      <mesh position={[0, 0.06, 0]} castShadow>
-        <cylinderGeometry args={[0.26, 0.3, 0.12, 20]} />
-        <meshStandardMaterial color={BRASS} metalness={0.6} roughness={0.3} />
-      </mesh>
-      <mesh position={[0, 0.36, 0]}>
-        <cylinderGeometry args={[0.17, 0.2, 0.46, 20]} />
-        <meshStandardMaterial color="#ffdf8a" emissive="#ffb53d" emissiveIntensity={1.4} />
-      </mesh>
-      <mesh position={[0, 0.7, 0]} castShadow>
-        <coneGeometry args={[0.27, 0.24, 20]} />
-        <meshStandardMaterial color={BRASS} metalness={0.6} roughness={0.3} />
-      </mesh>
-      <pointLight position={[0, 0.9, 0]} color="#ffc760" intensity={5} distance={4} />
     </>
   );
 }

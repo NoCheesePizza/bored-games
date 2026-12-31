@@ -1,6 +1,7 @@
 import type { Draw, Face } from "@bored/table";
 import { printText } from "@bored/table";
 import type { Card, Color, Tile } from "./rules.js";
+import { paintScene } from "./scenes.js";
 
 export const PAINT: Record<Color, string> = {
   blue: "#3f83dd",
@@ -80,16 +81,40 @@ function symbol(c: CanvasRenderingContext2D, color: Color, x: number, y: number,
 
 export const cardFace = ({ color, value }: Card): Face => ({
   key: `lostcities card ${color} ${value}`,
+  pixels: 384,
   draw: (c, w, h) => {
-    c.fillStyle = PARCHMENT;
+    paintScene(c, w, h, color, value);
+    const shade = c.createLinearGradient(0, h * 0.62, 0, h);
+    shade.addColorStop(0, "rgba(8,12,18,0)");
+    shade.addColorStop(1, "rgba(8,12,18,.6)");
+    c.fillStyle = shade;
     c.fillRect(0, 0, w, h);
+    c.strokeStyle = PARCHMENT;
+    c.lineWidth = w * 0.05;
+    c.strokeRect(0, 0, w, h);
+
+    // The corner is what still shows when other cards lie on top.
+    const [tagWidth, tagHeight] = [w * 0.34, h * 0.355];
+    c.beginPath();
+    c.roundRect(-w * 0.1, -w * 0.1, tagWidth + w * 0.1, tagHeight + w * 0.1, w * 0.08);
     c.fillStyle = PAINT[color];
-    c.fillRect(0, 0, w, h * 0.3);
-    c.fillRect(0, h * 0.93, w, h * 0.07);
-    // The number is in the corner too, to be readable when other cards cover the rest.
-    printText(c, `${value}`, { x: w * 0.22, y: h * 0.155, size: h * 0.23, maxWidth: w * 0.36, color: "#14201c" });
-    symbol(c, color, w * 0.76, h * 0.15, w * 0.24, DARK[color]);
-    printText(c, `${value}`, { x: w / 2, y: h * 0.61, size: h * 0.42, maxWidth: w * 0.8, color: INK });
+    c.fill();
+    c.lineWidth = w * 0.022;
+    c.stroke();
+    printText(c, `${value}`, { x: tagWidth * 0.53, y: h * 0.13, size: h * 0.2, maxWidth: tagWidth * 0.8, color: "#101a17" });
+    symbol(c, color, tagWidth * 0.53, h * 0.28, w * 0.17, DARK[color]);
+
+    c.font = `700 ${h * 0.29}px Georgia, 'Times New Roman', serif`;
+    c.textAlign = "right";
+    c.textBaseline = "alphabetic";
+    c.lineJoin = "round";
+    c.lineWidth = w * 0.045;
+    c.strokeStyle = "rgba(8,12,18,.75)";
+    // Some digits hang below the line.
+    const y = h * 0.94 - c.measureText(`${value}`).actualBoundingBoxDescent;
+    c.strokeText(`${value}`, w * 0.92, y);
+    c.fillStyle = "#fff6dc";
+    c.fillText(`${value}`, w * 0.92, y);
   },
 });
 
@@ -98,15 +123,16 @@ export const slotFace = (color: Color, use: "PLAY" | "DISCARD"): Face => ({
   key: `lostcities slot ${color} ${use}`,
   draw: (c, w, h) => {
     const play = use === "PLAY";
-    c.fillStyle = play ? PAINT[color] : "#1a2422";
+    if (play) paintScene(c, w, h, color, 0);
+    c.fillStyle = play ? "rgba(10,14,20,.5)" : "#17110d";
     c.fillRect(0, 0, w, h);
-    c.strokeStyle = play ? PARCHMENT : "#5b6b66";
+    c.strokeStyle = play ? PAINT[color] : "#6b5a48";
     c.lineWidth = w * 0.03;
     c.setLineDash([w * 0.08, w * 0.05]);
     c.strokeRect(w * 0.07, w * 0.07, w * 0.86, h - w * 0.14);
     c.setLineDash([]);
-    symbol(c, color, w / 2, h * 0.38, w * (play ? 0.5 : 0.34), play ? DARK[color] : PAINT[color]);
-    printText(c, use, { x: w / 2, y: h * 0.75, size: h * 0.15, maxWidth: w * 0.74, color: play ? "#14201c" : "#aebbb6" });
+    symbol(c, color, w / 2, h * 0.4, w * (play ? 0.46 : 0.34), PAINT[color]);
+    printText(c, use, { x: w / 2, y: h * 0.75, size: h * 0.15, maxWidth: w * 0.74, color: play ? PARCHMENT : "#b9ab98" });
   },
 });
 
@@ -130,7 +156,8 @@ export const crestFace = (color: Color): Face => ({
   draw: (c, w, h) => {
     c.fillStyle = PAINT[color];
     c.fillRect(0, 0, w, h);
-    symbol(c, color, w / 2, h / 2, Math.min(w, h) * 0.75, DARK[color]);
+    // The city stands on the rest of it.
+    symbol(c, color, w / 2, h * 0.88, w * 0.15, DARK[color]);
   },
 });
 

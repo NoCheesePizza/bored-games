@@ -8,7 +8,7 @@ is in [AGENTS.md](../../AGENTS.md). `games/lostcities` is a complete example.
 
 | Name | Use it for |
 |---|---|
-| `Table` | The table, light and camera. `home` is the area that must fit on screen, and `places` adds buttons that look at other areas. The table ends just past them, and players cannot zoom out further. If something lies outside, say how much table there is with `field`. `closeUp` floats one card in front of the player, who can turn it in the light, with your buttons to use it under it. `overlay` is flat UI on top. |
+| `Table` | The table, light and camera. `home` is the area that must fit on screen, and `places` adds buttons that look at other areas. The table ends just past them, and players cannot zoom out further. If something lies outside, say how much table there is with `field`. `closeUp` floats one card in front of the player, who can turn it in the light, with your buttons to use it under it. `overlay` is flat UI on top. `light` sets the mood, such as a dark night, `surface` prints wood or cloth on the table, and `tilt` leans the camera. |
 | `Hand` | The player's cards along the bottom of the screen. Players can sort them, and drag them to a drop zone. The one under the mouse grows until it can be read. In `onTap`, show the card with the table's `closeUp`. Give cards a `tag` if their value is hard to see once they overlap. |
 | `Pile` | A deck or discard pile that gets thinner. The top card can be dragged off or tapped, or only played with if it is a `toy`. |
 | `CardThing` | One card on the table. Under the mouse it grows until it can be read, or only hops with `hover="hop"`, for cards that are just a number. |
@@ -16,6 +16,10 @@ is in [AGENTS.md](../../AGENTS.md). `games/lostcities` is a complete example.
 | `Spotlight` | Darkens everything except what the player can use now. While something is picked, it lights the places that accept it. Say how `tall` the things in an area are, or their tops stay dark. |
 | `Piece` | A solid piece that can be thrown and knocked over. It returns to its place by itself. |
 | `Thing` | Anything else that should glide when its position changes. `sound` plays when it sets off. |
+| `Lamp` | A light that flickers like a flame, and can swing. Only one lamp should have a `shadow`. |
+| `Motes` | Fireflies, dust, sparks or snow drifting over an area. |
+| `Sheet` | A thin sheet of any outline, such as a torn map. |
+| `Still` | Wrap it around a model made of many shapes that never change, so that phones can draw it quickly. |
 | `Pawn` | The body of a standing piece. Goes inside a `Piece`. |
 | `CardBody` | The body of a card, for use inside a `Thing`. |
 | `Die` | A six-sided die, with pips or your own `faces`, that tumbles to the number the rules chose. Throwing it only counts while `onRoll` is set. |

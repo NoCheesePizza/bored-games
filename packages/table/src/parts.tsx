@@ -1,6 +1,7 @@
 import { CuboidCollider, CylinderCollider, RigidBody } from "@react-three/rapier";
 import { createContext, useContext, useMemo } from "react";
 import { ExtrudeGeometry, LatheGeometry, Shape, ShapeGeometry, Vector2, type BufferGeometry } from "three";
+import { LightContext } from "./light.js";
 import { printText, useFace, type Face } from "./face.js";
 import type { Vec3 } from "./pose.js";
 
@@ -55,13 +56,15 @@ const block = (width: number, height: number, thickness: number, radius: number)
     }).rotateX(-Math.PI / 2),
   );
 
-function Printed({ face, width, height, radius, y, down = false }: {
-  face: Face; width: number; height: number; radius: number; y: number; down?: boolean;
+function Printed({ face, width, height, radius, y, down = false, glow }: {
+  face: Face; width: number; height: number; radius: number; y: number; down?: boolean; glow?: number | undefined;
 }) {
   const map = useFace(face, width / height);
+  const { print } = useContext(LightContext);
+  const own = glow ?? print;
   return (
     <mesh geometry={flat(width, height, radius)} position={[0, y, 0]} rotation={[0, 0, down ? Math.PI : 0]} receiveShadow>
-      <meshStandardMaterial map={map} roughness={0.75} />
+      <meshStandardMaterial map={map} roughness={0.75} {...(own > 0 && { emissive: "#ffffff", emissiveMap: map, emissiveIntensity: own })} />
     </mesh>
   );
 }
@@ -81,19 +84,32 @@ export interface SlabProps {
   shadow?: boolean;
   /** Whether pieces bump into it and can land on it. */
   solid?: boolean;
+  /** How much its print shines by itself, from 0 to 1. Usually the table's `light` decides. */
+  glow?: number;
 }
 
 /** A flat piece with rounded corners: a tile, a board, a plank, a name plate. */
-export function Slab({ size: [w, h], thickness = 0.06, radius = 0.08, color = "#e9dcbe", face, back, position = [0, 0, 0], shadow = true, solid = false }: SlabProps) {
+export function Slab({ size: [w, h], thickness = 0.06, radius = 0.08, color = "#e9dcbe", face, back, position = [0, 0, 0], shadow = true, solid = false, glow }: SlabProps) {
   return (
     <group position={position}>
       {solid && <Block size={[w, h]} height={thickness} />}
       <mesh geometry={block(w, h, thickness, radius)} castShadow={shadow} receiveShadow>
         <meshStandardMaterial color={color} roughness={0.8} />
       </mesh>
-      {face && <Printed face={face} width={w} height={h} radius={radius} y={thickness + 0.002} />}
-      {back && <Printed face={back} width={w} height={h} radius={radius} y={-0.002} down />}
+      {face && <Printed face={face} width={w} height={h} radius={radius} y={thickness + 0.002} glow={glow} />}
+      {back && <Printed face={back} width={w} height={h} radius={radius} y={-0.002} down glow={glow} />}
     </group>
+  );
+}
+
+/** A thin sheet of any outline, such as a torn map or a cloth. It is see-through where its `face` draws nothing. */
+export function Sheet({ size: [width, height], face, position }: { size: [width: number, height: number]; face: Face; position: Vec3 }) {
+  const map = useFace(face, width / height);
+  const { print } = useContext(LightContext);
+  return (
+    <mesh geometry={flat(width, height, 0)} position={position} receiveShadow>
+      <meshStandardMaterial map={map} roughness={0.85} transparent depthWrite={false} {...(print > 0 && { emissive: "#ffffff", emissiveMap: map, emissiveIntensity: print })} />
+    </mesh>
   );
 }
 
@@ -132,7 +148,8 @@ export const plainBack: Face = {
 export function CardBody({ face = plainBack, back = plainBack, shadow = true }: {
   face?: Face | undefined; back?: Face | undefined; shadow?: boolean | undefined;
 }) {
-  return <Slab size={[useCardWidth(), CARD_HEIGHT]} thickness={CARD_THICKNESS} radius={CARD_RADIUS} color="#d8c9a4" face={face} back={back} shadow={shadow} />;
+  const { cards } = useContext(LightContext);
+  return <Slab glow={cards} size={[useCardWidth(), CARD_HEIGHT]} thickness={CARD_THICKNESS} radius={CARD_RADIUS} color="#d8c9a4" face={face} back={back} shadow={shadow} />;
 }
 
 export interface DiscProps {

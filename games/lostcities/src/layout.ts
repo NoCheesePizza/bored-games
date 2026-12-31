@@ -5,10 +5,14 @@ const PITCH = 1.75;
 const STEP = 1.12;
 const GAP = 0.55;
 const EDGE = 4.95;
+/** How far the map goes past the first and last stones. */
+const MAP_START = -1;
+const MAP_END = 2.2;
 const END = (LAST_STONE - 1) * STEP + GAP;
 
 /** How far along its path a stone is. */
 const along = (stone: number) => (stone - 1) * STEP + (stone >= BRIDGE_STONE ? GAP : 0);
+const RIVER = (along(BRIDGE_STONE - 1) + along(BRIDGE_STONE)) / 2;
 const across = (color: Color) => (COLORS.indexOf(color) - 2) * PITCH;
 
 /**
@@ -21,25 +25,35 @@ export function makeLayout(wide: boolean) {
   const size = (u: number, v: number): [number, number] => (wide ? [u, v] : [v, u]);
   const areaCentre = (index: number, count: number): Vec3 => {
     const x = (index - (count - 1) / 2) * 6.6;
-    return wide ? [x + END / 2, 0, -8.6] : [x, 0, -END - 4];
+    return wide ? [x + END / 2, 0, -8.6] : [x, 0, -END - 4.7];
   };
   return {
     wide,
-    board: { position: at(END / 2, 0), size: size(END + 1.6, PITCH * 5 + 0.5) },
+    pitch: PITCH,
+    map: { position: at((END + MAP_END + MAP_START) / 2, 0, 0.012), size: size(END + MAP_END - MAP_START, PITCH * 5 + 0.7) },
     stone: (color: Color, stone: number, y = 0) => at(along(stone), across(color), y),
     tile: (color: Color, stone: number, y = 0): Vec3 => {
       const [x, , z] = at(along(stone), across(color));
       return [x + (wide ? 0.33 : 0.62), y, z + (wide ? -0.62 : -0.3)];
     },
-    path: (color: Color) => ({ position: at(END / 2, across(color)), size: size(END, 0.16) }),
-    crest: (color: Color) => ({ position: at(END + 1.12, across(color)), size: size(0.5, 1.3) }),
+    /** Room for a drawing on the other side of the path than the tiles. */
+    sketch: (color: Color, stone: number): Vec3 => {
+      const [x, , z] = at(along(stone), across(color));
+      return wide ? [x + 0.5, 0, z + 0.62] : [x - 0.66, 0, z - 0.42];
+    },
+    /** The lost city itself. */
+    city: (color: Color) => at(END + 1.32, across(color), 0.012),
+    compass: at(along(4) + STEP / 2, 0),
     /** A whole path and the cards beside it: easy to hit with a finger. */
     lane: (color: Color) => ({
       position: at((END + 1.1 - 4.7) / 2, across(color)),
       size: size(END + 1.1 + 4.7, PITCH),
     }),
-    bridge: { position: at((along(BRIDGE_STONE - 1) + along(BRIDGE_STONE)) / 2, 0), size: size(0.34, PITCH * 5 + 0.4) },
-    peg: (index: number) => at((along(6) + along(7)) / 2, (index - 2) * PITCH + 0.6, 0.12),
+    /** The river, from -1 on one side of the map to 1 on the other. */
+    river: (side: number) => at(RIVER, side * (PITCH * 2.5 + 0.35)),
+    bridge: (color: Color) => at(RIVER, across(color), 0.02),
+    /** Stones in the river, one for each crossing. */
+    peg: (index: number) => at(RIVER, (index - 2) * PITCH + (wide ? 0.62 : -0.62), 0.012),
     column: (color: Color, index: number, count: number): Vec3 => {
       const fan = index * Math.min(0.45, (wide ? 1.5 : 2) / Math.max(1, count - 1));
       const [x, , z] = at(0, across(color));
@@ -53,14 +67,14 @@ export function makeLayout(wide: boolean) {
       return wide ? [place * 0.75, 0.01, -EDGE - row * 0.75] : [EDGE + row * 0.75, 0.01, -place * 0.75];
     },
     discard: (color: Color): Vec3 =>
-      wide ? [END + 2.6, 0.01, (across(color) / PITCH) * 2] : [(COLORS.indexOf(color) - 1.5) * 1.6, 0.01, 5.8],
-    deck: (wide ? [END + 4.2, 0.01, 0] : [-2.5 * 1.6, 0.01, 5.8]) as Vec3,
-    discardLabel: (wide ? [END + 2.6, 0.01, 5.05] : [0.8, 0.01, 6.72]) as Vec3,
+      wide ? [END + 2.85, 0.01, (across(color) / PITCH) * 2] : [(COLORS.indexOf(color) - 1.5) * 1.6, 0.01, 5.8],
+    deck: (wide ? [END + 4.45, 0.01, 0] : [-2.5 * 1.6, 0.01, 5.8]) as Vec3,
+    discardLabel: (wide ? [END + 2.85, 0.01, 5.05] : [0.8, 0.01, 6.72]) as Vec3,
     lantern: (wide ? [-1.6, 0, EDGE] : [-EDGE, 0, 1.6]) as Vec3,
     areaCentre,
     home: (wide
-      ? { left: -4.5, right: END + 5, far: -EDGE - 0.5, near: EDGE + 0.5 }
-      : { left: -EDGE - 0.5, right: EDGE + 0.5, far: -END - 2.9, near: 7.1 }) as Area,
+      ? { left: -4.5, right: END + 5.25, far: -EDGE - 0.5, near: EDGE + 0.5 }
+      : { left: -EDGE - 0.5, right: EDGE + 0.5, far: -END - 2.6, near: 7.1 }) as Area,
     area: (index: number, count: number): Area => {
       const [x, , z] = areaCentre(index, count);
       return { left: x - 3.2, right: x + 3.2, far: z - 2.3, near: z + 2.3 };

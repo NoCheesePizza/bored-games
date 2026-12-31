@@ -1,6 +1,6 @@
-import { playSound } from "@bored/ui";
+import { playSound, type Sound } from "@bored/ui";
 import { useFrame } from "@react-three/fiber";
-import { RigidBody, type RapierRigidBody } from "@react-three/rapier";
+import { CylinderCollider, RigidBody, type RapierRigidBody } from "@react-three/rapier";
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { Euler, MathUtils, Quaternion, Vector3 } from "three";
 import { useDrag } from "./drag.js";
@@ -42,6 +42,10 @@ export interface PieceProps {
   recall?: string | number;
   /** Draws attention to it. */
   highlight?: boolean;
+  /** Its solid shape, for a piece made of many parts. Otherwise every part is solid by itself. */
+  solid?: { radius: number; height: number };
+  /** Played when it sets off for a new place. */
+  sound?: Sound;
   children: ReactNode;
 }
 
@@ -49,7 +53,7 @@ export interface PieceProps {
  * A solid piece that can be picked up, thrown and knocked over. Playing with it never changes the
  * game: it goes back to its place by itself after a while.
  */
-export function Piece({ id, position, kind = "piece", data, grab = true, onTap, onThrow, recall, highlight, children }: PieceProps) {
+export function Piece({ id, position, kind = "piece", data, grab = true, onTap, onThrow, recall, highlight, solid, sound, children }: PieceProps) {
   const table = useTable();
   const body = useRef<RapierRigidBody>(null);
   const home = useMemo(() => new Vector3(...position), [position.join()]);
@@ -80,7 +84,10 @@ export function Piece({ id, position, kind = "piece", data, grab = true, onTap, 
 
   const mounted = useRef(false);
   useEffect(() => {
-    if (mounted.current && mode.current !== "held") goTo("walk");
+    if (mounted.current && mode.current !== "held") {
+      goTo("walk");
+      if (sound) playSound(sound);
+    }
     mounted.current = true;
   }, [home, recall]);
 
@@ -191,7 +198,7 @@ export function Piece({ id, position, kind = "piece", data, grab = true, onTap, 
   return (
     <RigidBody
       ref={body}
-      colliders="hull"
+      colliders={solid ? false : "hull"}
       position={first.current}
       friction={0.8}
       restitution={0.25}
@@ -205,6 +212,7 @@ export function Piece({ id, position, kind = "piece", data, grab = true, onTap, 
         if (speed > HEARD_SPEED) playSound("knock", Math.min(1, speed / 5));
       }}
     >
+      {solid && <CylinderCollider args={[solid.height / 2, solid.radius]} position={[0, solid.height / 2, 0]} />}
       <group onPointerDown={drag.onPointerDown}>{children}</group>
       {highlight && <pointLight position={[0, 1.3, 0]} color="#ffd76a" intensity={2.5} distance={2.2} />}
     </RigidBody>

@@ -35,6 +35,11 @@ const SOUNDS = {
     { from: 230, to: 130, seconds: 0.09, volume: 0.45 },
     { from: 1200, seconds: 0.03, volume: 0.2, shape: "noise" },
   ],
+  /** A few soft steps on dry ground. */
+  steps: [0, 0.13, 0.26].flatMap((at): Note[] => [
+    { from: 420, to: 260, at, seconds: 0.06, volume: 0.3, shape: "noise" },
+    { from: 110, to: 70, at, seconds: 0.07, volume: 0.22 },
+  ]),
   /** Wood hitting wood. */
   knock: [
     { from: 520, to: 340, seconds: 0.06, volume: 0.32, shape: "triangle" },

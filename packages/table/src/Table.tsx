@@ -8,6 +8,8 @@ import { Box3, Vector3, type PerspectiveCamera } from "three";
 import { CARD_WIDTH, CardWidthContext, Slab } from "./parts.js";
 import { CloseUpScreen, FloatingCard, type CloseUpProps } from "./CloseUp.js";
 import { around, fitArea, type Area } from "./layout.js";
+import { DAYLIGHT, LightContext, type TableLight } from "./light.js";
+import type { Face } from "./face.js";
 import { TableContext, TableStore, useTable, useTableState } from "./store.js";
 
 const { ACTION } = CameraControlsImpl;
@@ -21,8 +23,12 @@ export interface TableProps {
   /** How much of the table there is, if some things lie outside `home` and `places`. Players cannot zoom out further. */
   field?: (wide: boolean) => Area;
   /** How far the camera leans back at first, in radians. 0 looks straight down. */
-  tilt?: number;
+  tilt?: number | ((wide: boolean) => number);
   color?: string;
+  /** Printed on the table, such as wood. */
+  surface?: Face;
+  /** The mood, for example a dark night with lamps. Only what differs from daylight. */
+  light?: Partial<TableLight>;
   /** Everything on the table. */
   children: ReactNode;
   /** Ordinary HTML at the bottom, over the lower half of the hand. See `Prompt`. */
@@ -44,6 +50,7 @@ const styles = {
   table: { position: "relative", flex: 1, minHeight: 0, overflow: "hidden", touchAction: "none", userSelect: "none", WebkitUserSelect: "none" },
   places: { position: "absolute", top: 6, right: 6, display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: 6, maxWidth: "70%" },
   reason: { position: "absolute", top: "18%", left: "50%", translate: "-50% 0", pointerEvents: "none" },
+  corners: { position: "absolute", inset: 0, pointerEvents: "none", background: "radial-gradient(ellipse at 50% 45%, transparent 45%, #000 125%)" },
   overlay: { position: "absolute", left: 0, right: 0, bottom: 10, display: "flex", justifyContent: "center", pointerEvents: "none" },
 } satisfies Record<string, CSSProperties>;
 
@@ -51,9 +58,10 @@ const styles = {
  * A table seen from above. Drag it to look around, pinch or scroll to zoom, and use two fingers or
  * the right mouse button to turn it.
  */
-export function Table({ home, places, field, tilt = 0.32, color = "#16302a", children, overlay, tray, closeUp, cardWidth = CARD_WIDTH }: TableProps) {
+export function Table({ home, places, field, tilt = 0.32, color = "#16302a", surface, light, children, overlay, tray, closeUp, cardWidth = CARD_WIDTH }: TableProps) {
   const store = useMemo(() => new TableStore(), []);
   const { simpleGraphics } = usePrefs();
+  const mood = { ...DAYLIGHT, ...light };
   return (
     <TableContext value={store}>
       <div style={styles.root}>
@@ -68,13 +76,16 @@ export function Table({ home, places, field, tilt = 0.32, color = "#16302a", chi
           // Tapping bare table puts back whatever was picked.
           onPointerMissed={() => store.letGo()}
         >
-          <Scene home={home} field={field ?? ((wide) => around([home(wide), ...(places?.(wide).map((p) => p.area) ?? [])], EDGE))} tilt={tilt} color={color}>
+          <Scene home={home} field={field ?? ((wide) => around([home(wide), ...(places?.(wide).map((p) => p.area) ?? [])], EDGE))} tilt={typeof tilt === "number" ? () => tilt : tilt} color={color} surface={surface} light={mood}>
+            <LightContext value={mood}>
             <CardWidthContext value={cardWidth}>
               {children}
               {closeUp && <FloatingCard key={closeUp.id} id={closeUp.id} face={closeUp.face} back={closeUp.back} />}
             </CardWidthContext>
+            </LightContext>
           </Scene>
         </Canvas>
+        {mood.corners > 0 && <div style={{ ...styles.corners, opacity: mood.corners }} />}
         <Controls store={store} places={places} />
         {overlay && (
           <div style={styles.overlay}>
@@ -93,7 +104,7 @@ export function Table({ home, places, field, tilt = 0.32, color = "#16302a", chi
 const EDGE = 0.7;
 const isWide = ({ width, height }: { width: number; height: number }) => width > height * 1.1;
 
-function Scene({ home, field, tilt, color, children }: Pick<TableProps, "home" | "children"> & { field: (wide: boolean) => Area; tilt: number; color: string }) {
+function Scene({ home, field, tilt, color, surface, light, children }: Pick<TableProps, "home" | "children"> & { field: (wide: boolean) => Area; tilt: (wide: boolean) => number; color: string; surface: Face | undefined; light: TableLight }) {
   const table = useTable();
   const size = useThree((s) => s.size);
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
@@ -107,7 +118,7 @@ function Scene({ home, field, tilt, color, children }: Pick<TableProps, "home" |
   const [across, deep] = [ground.right - ground.left, ground.near - ground.far];
   const middle: [number, number] = [(ground.left + ground.right) / 2, (ground.far + ground.near) / 2];
 
-  const look = (area: Area, smooth: boolean, lean = tilt) => {
+  const look = (area: Area, smooth: boolean, lean = tilt(wide)) => {
     const covered = (table.hand?.height ?? 0) / size.height;
     const options = { fov: FOV, aspect: size.width / size.height, tilt: lean, covered };
     const { position, target } = fitArea(area, options);
@@ -166,11 +177,12 @@ function Scene({ home, field, tilt, color, children }: Pick<TableProps, "home" |
   return (
     <WideContext value={wide}>
       <CameraControls ref={controls} />
-      <color attach="background" args={["#0b1514"]} />
-      <hemisphereLight args={["#fff4dc", "#3b4f49", 1.7]} />
+      <color attach="background" args={[light.background]} />
+      <hemisphereLight args={[light.above, light.below, light.ambient]} />
       <directionalLight
-        position={[-7, 13, 5]}
-        intensity={1.7}
+        position={light.sun.from}
+        color={light.sun.color}
+        intensity={light.sun.intensity}
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-18}
@@ -187,7 +199,7 @@ function Scene({ home, field, tilt, color, children }: Pick<TableProps, "home" |
         <RigidBody key={Object.values(ground).join()} type="fixed" colliders={false}>
           <CuboidCollider args={[across / 2, 1, deep / 2]} position={[middle[0], -1, middle[1]]} />
         </RigidBody>
-        <Slab size={[across, deep]} thickness={0.5} radius={0.6} color={color} position={[middle[0], -0.505, middle[1]]} />
+        <Slab size={[across, deep]} thickness={0.5} radius={0.6} color={color} position={[middle[0], -0.505, middle[1]]} {...(surface && { face: surface })} />
         {children}
       </Physics>
     </WideContext>
