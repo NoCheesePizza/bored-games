@@ -150,7 +150,7 @@ describe("the seasons", () => {
   it("sells idols after winter, then puts everything back for the next year", () => {
     const g = game((s) => {
       season(s, "winter", "slope");
-      s.gold = 5;
+      s.gold = 7;
       s.health = 2;
       s.tiles.reverse();
       s.tiles[0]!.plant = true;
@@ -162,7 +162,7 @@ describe("the seasons", () => {
     g.act({ type: "buy", color: "sun", idol: "lesser" });
     expect(() => g.act({ type: "buy", color: "sun", idol: "lesser" })).toThrow("already");
     g.act({ type: "buy", color: "sun", idol: "greater" });
-    expect(() => g.act({ type: "buy", color: "leaf", idol: "lesser" })).toThrow("costs 2 gold");
+    expect(() => g.act({ type: "buy", color: "leaf", idol: "lesser" })).toThrow("costs 3 gold");
     const layout = (decode(g.session.save().state) as State).layout.map((t) => t.id);
     g.act({ type: "nextYear" });
     expect(g.see()).toMatchObject({ year: 2, season: "spring", at: MIDDLE, gold: 1, health: 2, used: [], idols: { sun: { greater: true } } });
@@ -425,7 +425,7 @@ describe("powers", () => {
 });
 
 describe("the end", () => {
-  const market = (s: State) => ((s.phase = { name: "market" }), own(s, "leaf", "sun"), (s.idols.water.lesser = true), (s.gold = 2));
+  const market = (s: State) => ((s.phase = { name: "market" }), own(s, "leaf", "sun"), (s.idols.water.lesser = true), (s.gold = 3));
   it("is won with the third greater idol, even at the end of year 7", () => {
     const g = game((s) => (market(s), (s.year = 7)));
     g.act({ type: "buy", color: "water", idol: "greater" });

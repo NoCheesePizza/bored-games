@@ -4,7 +4,7 @@ import { calamityOf, CARD_IDS, cardOf, COLORS, SUMMER, WINTER, type CalamityId, 
 
 export const YEARS = 7;
 export const HEALTH = 3;
-export const IDOL_COST = 2;
+export const IDOL_COST = 3;
 const CALAMITIES = 4;
 const MORE_CALAMITIES = 2;
 /** A plant next to this many water tiles gives extra gold. */

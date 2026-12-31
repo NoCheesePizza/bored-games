@@ -2,7 +2,7 @@ import { defineGameUI, Icon, type BoardProps } from "@bored/ui";
 import { faCoins, faHeart, faMonument, faSun } from "@fortawesome/free-solid-svg-icons";
 import { lazy } from "react";
 import { COLORS } from "./cards.js";
-import { HEALTH, YEARS, type Action, type Config, type View } from "./rules.js";
+import { HEALTH, IDOL_COST, YEARS, type Action, type Config, type View } from "./rules.js";
 
 const SEASON = { spring: "Spring", summer: "Summer", autumn: "Autumn", winter: "Winter" };
 const greater = ({ idols }: View) => COLORS.filter((color) => idols[color].greater).length;
@@ -70,7 +70,7 @@ export const jubileeUI = defineGameUI<View, Action, Config>({
         happens.
       </p>
       <p>
-        <strong>Idols</strong> cost 2 gold each at the end of the year. With a colour's lesser idol, its cards can end on
+        <strong>Idols</strong> cost {IDOL_COST} gold each at the end of the year. With a colour's lesser idol, its cards can end on
         any of their colours. Its greater idol unlocks the powers written on its cards.
       </p>
       <p>Each year the tiles go back to where they were and you get all of your cards back. You keep your gold and idols.</p>
