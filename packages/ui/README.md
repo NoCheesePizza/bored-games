@@ -15,13 +15,16 @@ Check here before building something for a game. How to add to it is in [AGENTS.
 | `Timer` | Time left on a named timer. The frame already shows every timer in the bar. |
 | `Prompt` | Telling a player what to do now, with buttons for their choices. |
 | `ScoreTable` | Where everyone's points came from. Use it in a game's `Summary`. |
+| `AnswerList` | A sheet of numbered questions to type answers to, which says why an answer does not count. |
+| `useDraft` | Sending what a player is typing every so often, so it survives a crash or running out of time. |
+| `Segmented` | Picking one of a few short options, such as a vote. |
 | `useColor` | Turning `player.color` into a colour a canvas or 3D scene understands. |
 | `FitBoard` | Keeping a board of a fixed shape as large as possible. |
 | `Grid` | A board of square cells that can be tapped, such as tic-tac-toe or chess. |
 
 For a game on a 3D table (cards, pieces, piles, zooming), use [`@bored/table`](../table/README.md).
 
-Not built yet, so the first game to need one should add it: hex cells, text answers, voting.
+Not built yet, so the first game to need one should add it: hex cells.
 
 ## Sounds
 
@@ -43,8 +46,8 @@ connection messages. A game plugs into it with `defineGameUI`:
 | `id` | The same as in the rules |
 | `icon` | Shown beside the game's name in the list of games |
 | `Board` | Draws the game. Its props are described by `BoardProps`. |
-| `settings` | Yes or no choices for the game's config. The lobby draws them, the leader changes them, everyone sees them. |
-| `Settings` | Your own form, for settings that `settings` cannot draw yet |
+| `settings` | Yes or no choices and drop-down lists (`options`) for the game's config. The lobby draws them, the leader changes them, everyone sees them. |
+| `Settings` | Your own form, shown below `settings`, for anything it cannot draw |
 | `howToPlay` | Shown in the main menu, the lobby and during a game |
 | `Status` | Replaces "Your turn" in the bar, for example "Round 2 of 5" |
 | `PlayerStatus` | Shown next to each player's name, such as their score |

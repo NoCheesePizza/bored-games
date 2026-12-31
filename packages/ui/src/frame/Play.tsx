@@ -60,9 +60,11 @@ export function Play({ room, ui }: { room: RoomSnapshot; ui: GameUI }) {
         <div className="bg-bar-status" role="status">
           {ui.Status && !game.result ? <ui.Status {...board} /> : <DefaultStatus {...board} />}
         </div>
-        {game.timers.map((timer) => (
-          <Timer key={timer.name} name={timer.name} />
-        ))}
+        {game.timers
+          .filter((timer) => !timer.name.startsWith("_"))
+          .map((timer) => (
+            <Timer key={timer.name} name={timer.name} />
+          ))}
         <MuteButton />
         <Button icon={faBars} onClick={() => setDialog("menu")}>
           Menu

@@ -10,6 +10,7 @@
   --bg-accent: #1d5fd1;
   --bg-on-accent: #ffffff;
   --bg-danger: #b3261e;
+  --bg-good: #1e7d3c;
   --bg-warn-surface: #ffe9a8;
   --bg-warn-ink: #3d2e00;
   --bg-player-1: #c0392b;
@@ -38,6 +39,7 @@
     --bg-accent: #8db4ff;
     --bg-on-accent: #0a1f47;
     --bg-danger: #ffb4ab;
+    --bg-good: #6fd08c;
     --bg-warn-surface: #4a3a00;
     --bg-warn-ink: #ffe9a8;
     --bg-player-1: #ff8a7a;
@@ -109,6 +111,37 @@ body { margin: 0; background: var(--bg-table); }
   border: 1px solid var(--bg-line); border-radius: var(--bg-radius); background: var(--bg-sunken);
 }
 
+.bg-select { display: grid; grid-template-columns: 1fr minmax(8rem, auto); gap: 0 0.75rem; align-items: center; font-weight: 700; }
+.bg-select select {
+  min-height: 2.75rem; padding: 0.5rem 0.75rem; font-weight: 400;
+  border: 1px solid var(--bg-line); border-radius: var(--bg-radius); background: var(--bg-sunken);
+}
+.bg-select small { grid-column: 1 / -1; font-weight: 400; color: var(--bg-muted); }
+
+.bg-segments { display: inline-flex; border: 1px solid var(--bg-line); border-radius: var(--bg-radius); background: var(--bg-sunken); }
+.bg-segments label { position: relative; display: grid; cursor: pointer; }
+.bg-segments input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.bg-segments span {
+  display: grid; place-items: center; min-width: 2.9rem; min-height: 2.75rem; padding: 0 0.6rem;
+  font-weight: 700; border-radius: calc(var(--bg-radius) - 1px);
+}
+.bg-segments label:hover input:enabled + span { background: color-mix(in srgb, transparent, var(--bg-ink) 12%); }
+.bg-app .bg-segments input:checked + span { background: var(--segment, var(--bg-accent)); color: var(--bg-on-accent); }
+.bg-segments input:disabled { cursor: not-allowed; }
+.bg-segments input:disabled + span { opacity: 0.6; }
+.bg-segments input:focus-visible + span { outline: 3px solid var(--bg-accent); outline-offset: 2px; }
+
+.bg-answers { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem 1.5rem; grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr)); }
+.bg-answers label { display: grid; gap: 0.2rem; }
+.bg-answers b { display: inline-block; min-width: 1.4rem; color: var(--bg-accent); }
+.bg-answers input {
+  width: 100%; min-height: 2.75rem; padding: 0.4rem 0.75rem; scroll-margin: 6rem 0 3rem;
+  border: 2px solid var(--bg-line); border-radius: var(--bg-radius); background: var(--bg-surface);
+}
+.bg-answers small { min-height: 1.4em; color: var(--bg-danger); font-weight: 700; }
+.bg-answer-good input { border-color: var(--bg-good); }
+.bg-answer-wrong input { border-color: var(--bg-danger); }
+
 .bg-player { display: inline-flex; align-items: center; gap: 0.5rem; min-width: 0; }
 .bg-player-name { color: var(--player); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bg-player-offline { opacity: 0.65; }
@@ -151,9 +184,13 @@ body { margin: 0; background: var(--bg-table); }
 
 /* Pages: home and room lobby */
 .bg-page {
-  width: min(60rem, 100%); margin-inline: auto; display: grid; gap: 1rem;
+  width: min(60rem, 100%); min-height: 100dvh; margin-inline: auto; display: grid; gap: 1rem; align-content: start;
   padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
     max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+}
+/* The lobby fills the whole window with the game's own background. */
+.bg-page[style] {
+  color: var(--bg-ink); background: var(--bg-table); box-shadow: 0 0 0 100vmax var(--bg-table); clip-path: inset(0 -100vmax);
 }
 .bg-panel {
   display: grid; gap: var(--bg-gap); align-content: start; padding: 1rem; min-width: 0;
@@ -188,7 +225,7 @@ body { margin: 0; background: var(--bg-table); }
 
 /* A game being played. Portrait stacks everything; landscape moves the players to the side. */
 .bg-play {
-  height: 100dvh; display: grid; overflow: hidden;
+  height: 100dvh; display: grid; overflow: hidden; color: var(--bg-ink); background: var(--bg-table);
   grid-template: "bar" auto "players" auto "alerts" auto "stage" minmax(0, 1fr) / minmax(0, 1fr);
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }

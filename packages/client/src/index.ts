@@ -14,7 +14,7 @@ import type {
   ServerToClientEvents,
 } from "@bored/protocol";
 import { io, type Socket } from "socket.io-client";
-import { RecordStore } from "./records.js";
+import { MemoryStore, RecordStore } from "./records.js";
 import { nameIn, parseSave, safeStorage, SaveStore, type SaveStorage, type SaveSummary } from "./saves.js";
 
 export type * from "@bored/protocol";
@@ -91,6 +91,7 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
   readonly #idKey: string;
   readonly #saves: SaveStore;
   readonly #records: RecordStore;
+  readonly #memory: MemoryStore;
   /** How far this device has read the room's list of results. A restored room starts a new list. */
   #recordsRead = { room: "", next: 0 };
   /** News may have been missed while disconnected. */
@@ -126,6 +127,7 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
     this.#storage.setItem(this.#idKey, this.#id);
     this.#saves = new SaveStore(this.#storage, profile);
     this.#records = new RecordStore(this.#storage, profile);
+    this.#memory = new MemoryStore(this.#storage, profile);
     this.#state = { ...this.#state, saves: this.#saves.list(), records: this.#records.list() };
 
     this.#socket = io(url, {
@@ -145,6 +147,7 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
     this.#socket.on("records", (count) => {
       if (count > this.#recordsRead.next) void this.#shareRecords();
     });
+    this.#socket.on("remembered", (remembered) => this.#memory.add(remembered));
     this.#socket.on("replaced", () => {
       this.#set({ status: "replaced" });
       this.#rejectAll(new GameError("replaced", "You are playing in another tab"));
@@ -335,7 +338,12 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
       const { room, next } = this.#recordsRead;
       try {
         const records = next < 0 ? this.#records.list() : [];
-        const response = await this.#send({ type: "shareRecords", records, after: Math.max(0, next) });
+        const response = await this.#send({
+          type: "shareRecords",
+          records,
+          after: Math.max(0, next),
+          ...(next < 0 && { remembered: this.#memory.all() }),
+        });
         if (room === this.#recordsRead.room) this.#recordsRead.next = response.records!.next;
         if (this.#records.add(response.records!.list)) this.#set({ records: this.#records.list() });
       } catch {

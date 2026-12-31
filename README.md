@@ -27,6 +27,9 @@ can open the network address that `npm run dev` prints.
 
 **Adding a game?** Start with [AGENTS.md](AGENTS.md). `games/tictactoe` is a small complete example.
 
+**Changing the Scattergories questions?** Edit the Google Docs, run `npm run bank -w @bored/game-scattergories`,
+then commit and deploy.
+
 ## Settings
 
 [DEPLOY.md](DEPLOY.md) explains how to put it online.
@@ -76,7 +79,8 @@ Change `state` directly. If `act` throws, the move is undone completely.
 | Hidden cards or roles | Leave them out of `view` for other viewers (`null` is a spectator) |
 | Secretly acting players | Also write `visibleActive` |
 | Dice or shuffling | Use `ctx.random`, never `Math.random` |
-| Time limits | `ctx.setTimer` and `onTimer` |
+| Time limits | `ctx.setTimer` and `onTimer`. Start the name with `_` to hide the timer. |
+| Questions that should not repeat | Return their ids from `remember`, and avoid `ctx.remembered` in `setup` |
 | Rounds where players stay active | Return the round number from `step`, so late moves are rejected |
 | Players leaving part way | Write `onLeave`, otherwise the game ends |
 | Players joining part way | Write `onJoin`, otherwise they watch |
@@ -146,6 +150,9 @@ Every finished game is recorded in the browsers of everyone in the room, using t
 so everyone ends up with the same list. Games that were ended early do not count, and each game counts once,
 even if it was restored. `getState().records` has the results, and the UI adds them up by player name, so
 someone who uses two devices should type the same name on both. The server keeps nothing for good.
+
+Browsers also keep the ids of questions their player has had, for games that use `remember`. Everyone in
+a room adds theirs, so a new game starts with questions nobody there has seen, then the ones from longest ago.
 
 ## Good to know
 

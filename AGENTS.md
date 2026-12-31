@@ -58,14 +58,14 @@ change the frame.
 
 ## Adding a game
 
-Copy `games/tictactoe` for a flat game, or `games/lostcities` for one on the 3D table.
+Copy `games/tictactoe` for a flat game, `games/scattergories` for one with typing and voting, or `games/lostcities` for one on the 3D table.
 
 1. **Agree on the rules** with the user first: player count, turn order, hidden information, timers,
    how it ends, and what happens if someone leaves.
 2. **Write `src/rules.ts`** with no UI or networking. Test it in `test/` using `GameSession`,
    including illegal moves, every way the game can end, and that `view` hides what it should.
 3. **Write `src/ui.tsx`** with a `Board`. Add `settings` (yes or no choices
-   the lobby draws for you), `howToPlay`, `PlayerStatus` and `Summary` if they apply.
+   and drop-down lists the lobby draws for you), `howToPlay`, `PlayerStatus` and `Summary` if they apply.
 4. **Register it** in `apps/server/src/games.ts` and `apps/web/src/games.ts`, and add the package to
    the `dependencies` of both apps. Then run `npm install`.
 5. **Play it** with `npm run dev`, in two tabs, the second with `?player=2`. Check a phone in portrait

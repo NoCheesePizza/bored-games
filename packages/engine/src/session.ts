@@ -19,6 +19,8 @@ export interface SessionOptions<Config> {
   players: PlayerId[];
   config: Config;
   random?: Random;
+  /** What these players had in earlier games, for `setup`. */
+  remembered?: readonly string[];
   /** Called after a timer changes the game. Other changes happen inside calls you make. */
   onChange?: () => void;
   /** Called if the rules crash inside a timer. The session has stopped by then. */
@@ -105,7 +107,10 @@ export class GameSession<State extends object = any, Action = any, View = any, C
 
     const players = [...options.players];
     const timers = new Map<string, number>();
-    const state = definition.setup(this.#context(players, timers));
+    const state = definition.setup({
+      ...this.#context(players, timers),
+      remembered: options.remembered ?? [],
+    });
     this.#current = this.#evaluate(state, players, timers, null);
     this.#schedule();
   }
@@ -116,6 +121,11 @@ export class GameSession<State extends object = any, Action = any, View = any, C
 
   get result(): GameResult | null {
     return this.#current.result;
+  }
+
+  /** What this game's players should not get again soon. */
+  get remember(): string[] {
+    return this.#definition.remember?.(decode(this.#current.state) as State) ?? [];
   }
 
   /** Anyone who is not a player gets the spectator's view. */

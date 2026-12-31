@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { GameSession, type GameDefinition, type PlayerId, type SessionSave } from "@bored/engine";
-import type { GameInfo, GameRecord, RoomMember, RoomSave, RoomSnapshot, RoomStatus, SaveUpdate } from "@bored/protocol";
+import type { GameInfo, GameRecord, Remembered, RoomMember, RoomSave, RoomSnapshot, RoomStatus, SaveUpdate } from "@bored/protocol";
 import { RequestError } from "./errors.js";
 
 export interface RoomHooks {
@@ -29,6 +29,8 @@ export class Room {
 
   #record: GameRecord | null = null;
   readonly #shared = new Map<string, GameRecord>();
+  /** By game id. What anyone here has had before, longest ago first. */
+  readonly #remembered = new Map<string, string[]>();
 
   #uid: string = randomUUID();
   #epoch = 0;
@@ -139,6 +141,21 @@ export class Room {
 
   shareRecords(records: GameRecord[]): void {
     for (const record of records) if (!this.#shared.has(record.id)) this.#shared.set(record.id, record);
+  }
+
+  /** Adds what someone who just arrived has had before. */
+  addRemembered(remembered: Remembered): void {
+    for (const [gameId, ids] of Object.entries(remembered)) {
+      const known = this.#remembered.get(gameId) ?? [];
+      this.#remembered.set(gameId, [...new Set([...ids.filter((id) => !known.includes(id)), ...known])]);
+    }
+  }
+
+  /** What to keep from the game being played, or null if it has nothing to remember. */
+  get remembered(): Remembered | null {
+    const { id } = this.#definition;
+    const ids = this.#session && this.#definition.remember ? this.#remembered.get(id) : null;
+    return ids ? { [id]: ids } : null;
   }
 
   /** The result of the current game. Made once, so it keeps its time and names. */
@@ -303,10 +320,14 @@ export class Room {
     const session = new GameSession(this.#definition, {
       players,
       config: this.#config,
+      remembered: this.#remembered.get(this.#definition.id) ?? [],
       ...this.#sessionHooks,
     });
     this.#endSession(null);
     this.#session = session;
+    const latest = new Set(session.remember);
+    const earlier = (this.#remembered.get(this.#definition.id) ?? []).filter((id) => !latest.has(id));
+    this.#remembered.set(this.#definition.id, [...earlier, ...latest]);
     this.hooks.onChange();
   }
 

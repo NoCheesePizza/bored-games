@@ -1,0 +1,20 @@
+{
+  "name": "@bored/game-scattergories",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./rules": "./src/rules.ts",
+    "./ui": "./src/ui.tsx"
+  },
+  "scripts": {
+    "bank": "node scripts/update-bank.mjs"
+  },
+  "dependencies": {
+    "@bored/engine": "*",
+    "@bored/ui": "*",
+    "@fortawesome/free-solid-svg-icons": "^7.3.1",
+    "react": "^19.3.1",
+    "zod": "^4.6.7"
+  }
+}

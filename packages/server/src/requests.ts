@@ -53,7 +53,7 @@ export const requestSchema: z.ZodType<Request> = z.discriminatedUnion("type", [
   z.object({ type: z.literal("act"), action: z.unknown(), stamp: z.string().max(100) }),
   z.object({ type: z.literal("setPaused"), paused: z.boolean() }),
   z.object({ type: z.literal("continueGame") }),
-  z.object({ type: z.literal("shareRecords"), records: z.array(record), after: z.number().int().min(0) }),
+  z.object({ type: z.literal("shareRecords"), records: z.array(record), after: z.number().int().min(0), remembered: z.record(id, z.array(z.string().max(64))).optional() }),
   z.object({ type: z.literal("restoreRoom"), save, stoppedAt: z.number(), name }),
   z.object({ type: z.literal("setGame"), gameId: id }),
   z.object({ type: z.literal("setConfig"), config: z.unknown() }),

@@ -19,9 +19,14 @@ export interface GameContext<Config> {
   readonly random: Random;
   /** Current time in milliseconds. Stands still while the game is paused. */
   readonly now: number;
-  /** Start a timer, replacing any timer with the same name. Players can see timer names. */
+  /** Start a timer, replacing any timer with the same name. It is shown to players unless its name starts with "_". */
   setTimer(name: string, ms: number): void;
   clearTimer(name: string): void;
+}
+
+export interface SetupContext<Config> extends GameContext<Config> {
+  /** Whatever `remember` returned in these players' earlier games, longest ago first. */
+  readonly remembered: readonly string[];
 }
 
 export interface GameResult {
@@ -53,7 +58,13 @@ export interface GameDefinition<State extends object = any, Action = any, View =
   config: Parser<Config>;
   action: Parser<Action>;
 
-  setup(ctx: GameContext<Config>): State;
+  setup(ctx: SetupContext<Config>): State;
+
+  /**
+   * Ids of things that should not come up again soon, such as the questions chosen by `setup`.
+   * Players' browsers keep them, and `setup` finds them in `ctx.remembered` next time. Keep ids short.
+   */
+  remember?(state: State): string[];
 
   /**
    * Everyone who may act right now. One player for ordinary turns, several when players choose

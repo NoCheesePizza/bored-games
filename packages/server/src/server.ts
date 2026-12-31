@@ -312,13 +312,22 @@ export function createGameServer(options: GameServerOptions): GameServer {
       case "continueGame":
         return room.continueGame();
       case "shareRecords":
+        if (request.remembered) room.addRemembered(request.remembered);
         return shareRecords(room, request.records, request.after);
       case "setGame":
         return room.setGame(player.id, requireGame(request.gameId));
       case "setConfig":
         return room.setConfig(player.id, request.config);
-      case "start":
-        return room.start(player.id);
+      case "start": {
+        room.start(player.id);
+        const { remembered } = room;
+        if (!remembered) return;
+        for (const id of room.memberIds) {
+          const member = players.get(id);
+          if (member?.room === room) member.socket?.emit("remembered", remembered);
+        }
+        return;
+      }
       case "backToLobby":
         return room.backToLobby(player.id);
       case "makeLeader":

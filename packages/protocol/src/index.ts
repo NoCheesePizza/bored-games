@@ -25,6 +25,9 @@ export interface GameRecord {
   players: { id: PlayerId; name: string; won: boolean; score?: number }[];
 }
 
+/** For each game id, ids of things its players have had, such as questions. Longest ago first. */
+export type Remembered = Record<string, string[]>;
+
 export type RoomStatus = "lobby" | "playing" | "finished";
 
 /** The whole room as one member sees it. Always sent in full, so there is nothing to catch up on. */
@@ -103,7 +106,7 @@ export type Request =
    * Adds results to the room's list and asks for everything from position `after` on. Asking again
    * from the same position gives the same answer, so nothing is lost with a connection.
    */
-  | { type: "shareRecords"; records: GameRecord[]; after: number }
+  | { type: "shareRecords"; records: GameRecord[]; after: number; remembered?: Remembered }
   /** `stoppedAt` is the server time when the sender lost the connection, if known. */
   | { type: "restoreRoom"; save: RoomSave; stoppedAt: number; name: string }
   // Leader only
@@ -139,6 +142,8 @@ export interface ServerToClientEvents {
   save(update: SaveUpdate): void;
   /** The room's list of results has grown to this length. */
   records(count: number): void;
+  /** Keep these for this player's next room. */
+  remembered(remembered: Remembered): void;
   /** The games this server is running, sent on every connection. */
   games(games: GameInfo[]): void;
   /** The same player connected from somewhere else. */

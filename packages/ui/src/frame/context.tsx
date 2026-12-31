@@ -42,10 +42,12 @@ export interface SettingsProps<Config = any> {
 
 /** One thing the leader can change about a game. The lobby draws it, and everyone can see it. */
 export interface Setting<Config = any> {
-  /** The name of a yes or no value in the game's config. */
+  /** The name of a value in the game's config. It is yes or no, unless there are `options`. */
   key: keyof Config & string;
   label: string;
   help?: string;
+  /** The values to choose from. */
+  options?: { value: string | number; label: string }[];
 }
 
 /** The browser half of a game. Only `id` and `Board` are required. */
@@ -55,9 +57,9 @@ export interface GameUI<View = any, Action = any, Config = any> {
   /** Shown next to the game's name in the list of games. */
   icon?: IconDefinition;
   Board: ComponentType<BoardProps<View, Action, Config>>;
-  /** Yes or no choices, drawn by the library. */
+  /** Yes or no choices and drop-down lists, drawn by the library. */
   settings?: Setting<Config>[];
-  /** Your own form, for settings the library cannot draw yet. */
+  /** Your own form, shown below `settings`, for anything the library cannot draw. */
   Settings?: ComponentType<SettingsProps<Config>>;
   /** How to play, shown from the menu. */
   howToPlay?: ReactNode;
