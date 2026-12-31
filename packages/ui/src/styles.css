@@ -159,6 +159,12 @@ body { margin: 0; background: var(--bg-table); }
 .bg-answer-good input { border-color: var(--bg-good); }
 .bg-answer-wrong input { border-color: var(--bg-danger); }
 
+.bg-answer-taken input { border-style: dashed; opacity: 1; }
+.bg-answers .bg-answer-taken small { color: var(--bg-muted); }
+
+.bg-list > .bg-team { padding: 0.4rem 0.4rem 0.4rem 0.75rem; border-left: 0.3rem solid; border-radius: 0.4rem; background: var(--bg-sunken); }
+.bg-button[aria-pressed="true"] { outline: 3px solid var(--bg-accent); }
+
 .bg-player { display: inline-flex; align-items: center; gap: 0.5rem; min-width: 0; }
 .bg-player-name { color: var(--player); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bg-player-offline { opacity: 0.65; }
@@ -255,6 +261,7 @@ body { margin: 0; background: var(--bg-table); }
 .bg-bar-status { flex: 1; min-width: 0; font-weight: 800; }
 .bg-strip { grid-area: players; display: flex; gap: 0.4rem; padding: 0.4rem 0.75rem; overflow-x: auto; scrollbar-width: none; }
 .bg-player-extra { white-space: nowrap; }
+.bg-strip-team { align-self: center; color: var(--player); font-weight: 800; }
 .bg-strip > * { flex: none; max-width: 17rem; padding: 0.3rem 0.75rem; border-radius: var(--bg-radius); border: 2px solid transparent; }
 .bg-strip .bg-player-active { border-color: var(--player); background: var(--bg-surface); }
 .bg-alerts { grid-area: alerts; display: grid; gap: 0.4rem; padding: 0 0.75rem; }
@@ -270,6 +277,7 @@ body { margin: 0; background: var(--bg-table); }
   }
   .bg-strip { flex-direction: column; overflow: hidden auto; border-right: 1px solid var(--bg-line); }
   .bg-strip > * { max-width: 100%; flex-wrap: wrap; row-gap: 0; }
+  .bg-strip-team { align-self: start; padding-bottom: 0; }
   .bg-player-extra { flex-basis: 100%; }
 }
 /* A phone on its side has very little height. */

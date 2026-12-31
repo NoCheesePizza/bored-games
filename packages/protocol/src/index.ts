@@ -13,6 +13,8 @@ export interface RoomMember {
   connected: boolean;
   /** Chose to watch instead of play. */
   spectating: boolean;
+  /** Only matters while `RoomSnapshot.teams` is true. */
+  team: number;
 }
 
 /** For each game id, ids of things its players have had, such as questions. Longest ago first. */
@@ -44,6 +46,8 @@ export interface RoomSnapshot<View = unknown, Config = unknown> {
   leaderId: PlayerId;
   members: RoomMember[];
   config: Config;
+  /** Whether the current settings mean playing in teams. */
+  teams: boolean;
   game: GameSnapshot<View> | null;
   /** Why the last game stopped early, if it did. */
   notice: string | null;
@@ -107,6 +111,8 @@ export type Request =
   | { type: "leaveRoom" }
   | { type: "rename"; name: string }
   | { type: "setSpectating"; spectating: boolean }
+  /** Only the leader can choose for someone else. */
+  | { type: "setTeam"; playerId: PlayerId; team: number }
   | { type: "act"; action: unknown; stamp: string }
   | { type: "setPaused"; paused: boolean }
   | { type: "continueGame" }

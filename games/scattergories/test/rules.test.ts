@@ -8,20 +8,21 @@ import { scattergories, type Action, type Config } from "../src/rules.js";
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
 
-function begin(config: Partial<Config> = {}, remembered: string[] = [], players = ["a", "b", "c"], gamesPlayed = 1) {
+function begin(config: Partial<Config> = {}, remembered: string[] = [], players = ["a", "b", "c"], gamesPlayed = 1, teams?: Record<string, number>) {
   const game = new GameSession(scattergories, {
     players,
     config: { ...scattergories.defaultConfig, questions: 2, letter: "S", ...config },
     remembered,
     gamesPlayed,
+    ...(teams && { team: (id: string) => teams[id]! }),
     random: seededRandom(1),
   });
   const view = (id: string | null = null) => game.snapshot(id).view;
   return {
     game,
     view,
-    write: (id: string, answers: string[], done = true) =>
-      game.act(id, { type: "write", answers, done } satisfies Action),
+    write: (id: string, answers: string[], done = true, editing: number | null = null) =>
+      game.act(id, { type: "write", answers: Object.fromEntries(Object.entries(answers)), editing, done } satisfies Action),
     vote: (id: string, text: string, vote: number) => {
       const { question, entries } = view();
       const entry = entries.findIndex((e) => e.text === text);
@@ -85,7 +86,7 @@ it("ignores messages that arrive after everyone moved on", () => {
   next();
   game.act("b", { type: "next", ...late });
   game.act("b", { type: "vote", ...late, entry: 0, vote: 2 });
-  game.act("b", { type: "write", answers: ["Sock"], done: true });
+  game.act("b", { type: "write", answers: { 0: "Sock" }, editing: null, done: true });
   expect(view()).toMatchObject({ phase: "vote", question: 1, entries: [] });
 });
 
@@ -94,8 +95,8 @@ it("keeps answers private while writing, and names private if asked", () => {
   write("a", ["Secret"], false);
   for (const viewer of ["b", null]) expect(JSON.stringify(game.snapshot(viewer))).not.toContain("Secret");
   for (const id of ["a", "b", "c"]) write(id, ["Secret"]);
-  expect(view("a").entries.map((e) => e.player).filter(Boolean)).toEqual(["a"]);
-  expect(view().entries.every((e) => e.player === null)).toBe(true);
+  expect(view("a").entries.flatMap((e) => e.players ?? [])).toEqual(["a"]);
+  expect(view().entries.every((e) => e.players === null)).toBe(true);
 });
 
 it("carries on when someone leaves, and lets them back in with their points", () => {
@@ -165,4 +166,59 @@ it("checks answers", () => {
   expect(problem(sheet, ["Ice", "Night light"], 1)).toBeNull();
   expect(problem(sheet, ["Night light", "night-light"], 0)).toBeNull();
   expect(problem(sheet, ["Night light", "night-light"], 1)).toContain("number 1");
+});
+
+const inTeams = (teams: Record<string, number>, config: Partial<Config> = {}) =>
+  begin({ teams: true, ...config }, [], Object.keys(teams), 1, teams);
+
+it("lets teammates share a sheet, but not see other teams'", () => {
+  const { game, view, write } = inTeams({ a: 0, b: 0, c: 1, d: 2 });
+  write("a", ["Snake"], false, 0);
+  expect(view("b")).toMatchObject({ team: ["a", "b"], answers: ["Snake", ""], editing: [{ player: "a", question: 0 }] });
+  expect(view("a").editing).toEqual([]);
+  for (const id of ["c", null]) expect(JSON.stringify(game.snapshot(id))).not.toMatch(/Snake|"question":0,"player"|"player":"a"/);
+
+  write("b", ["Seal", "Sun"], false, 0); // a is on the first one
+  expect(view("a")).toMatchObject({ answers: ["Snake", "Sun"], editing: [] });
+  write("a", [], false, 1);
+  write("b", ["Seal"], false, 0);
+  expect(view("a").answers).toEqual(["Seal", "Sun"]);
+});
+
+it("frees a question when its player disconnects or leaves", () => {
+  const { game, view, write } = inTeams({ a: 0, b: 0, c: 1 });
+  write("a", [], false, 0);
+  game.setConnected("a", false);
+  expect(view("b").editing).toEqual([]);
+  game.setConnected("a", true);
+  write("a", [], false, 1);
+  game.leave("a");
+  expect(view("b").editing).toEqual([]);
+});
+
+it("counts what a teammate was halfway through when time ran out", () => {
+  const { view, write } = inTeams({ a: 0, b: 0, c: 1 }, { seconds: 60 });
+  write("a", ["Sna"], false, 0);
+  vi.advanceTimersByTime(60_000);
+  write("b", ["Seal"]); // too late to take it over
+  write("a", ["Snak"]);
+  vi.advanceTimersByTime(2500);
+  expect(view().entries).toMatchObject([{ text: "Snak", players: ["a", "b"], voters: 1 }]);
+});
+
+it("gives the whole team its points, and lets only other teams vote", () => {
+  const { game, view, write, vote, next } = inTeams({ a: 0, b: 0, c: 1 }, { questions: 1 });
+  write("a", ["Snake"]);
+  write("b", []);
+  write("c", []);
+  expect(view("b").entries[0]!.mine).toBe(true);
+  expect(() => vote("b", "Snake", 2)).toThrow("your own");
+  expect(game.snapshot(null).active).toEqual(["c"]);
+  vote("c", "Snake", 1);
+  next();
+  expect(game.result).toEqual({ winners: ["a", "b"], scores: { a: 1, b: 1, c: 0 } });
+});
+
+it("needs at least two teams", () => {
+  expect(() => inTeams({ a: 1, b: 1 })).toThrow("at least two");
 });

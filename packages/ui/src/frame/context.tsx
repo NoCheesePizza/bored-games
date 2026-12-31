@@ -119,9 +119,10 @@ export function playerInfo(room: RoomSnapshot, me: PlayerId | null) {
     return {
       id,
       name: member?.name ?? "Someone who left",
-      color: member ? playerColor(seat) : "var(--bg-muted)",
+      color: member ? playerColor(room.teams ? member.team : seat) : "var(--bg-muted)",
       connected: member?.connected ?? false,
       isMe: id === me,
+      team: room.teams && member ? member.team : null,
     };
   };
 }

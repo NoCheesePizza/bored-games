@@ -290,6 +290,8 @@ export function createGameServer(options: GameServerOptions): GameServer {
         return room.rename(player.id, request.name);
       case "setSpectating":
         return room.setSpectating(player.id, request.spectating);
+      case "setTeam":
+        return room.setTeam(player.id, request.playerId, request.team);
       case "act":
         return room.act(player.id, request.action, request.stamp);
       case "setPaused":

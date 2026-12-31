@@ -2,17 +2,20 @@
 import { GameSession } from "@bored/engine";
 import type { BoardProps } from "@bored/ui";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { Board } from "../src/Board.js";
 import { scattergories, type Action, type Config, type View } from "../src/rules.js";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 /** One player's board, connected straight to the rules. */
 function show(game: GameSession, id: string | null) {
   const props = (): BoardProps<View, Action, Config> => {
     const { view, canAct, active, result } = game.snapshot(id);
-    const player = (p: string) => ({ id: p, name: p, color: "red", connected: true, isMe: p === id });
+    const player = (p: string) => ({ id: p, name: p, color: "red", connected: true, isMe: p === id, team: null });
     return {
       view, canAct, active, result, player, me: id, config: scattergories.defaultConfig,
       players: game.players.map(player), totals: null,
@@ -24,6 +27,8 @@ function show(game: GameSession, id: string | null) {
     };
   };
   const { rerender } = render(<Board {...props()} />);
+  /** Shows what others did. */
+  return () => rerender(<Board {...props()} />);
 }
 
 function begin() {
@@ -35,12 +40,15 @@ it("sends answers as they are typed, and on Done", async () => {
   const game = begin();
   show(game, "Ann");
   const inputs = screen.getAllByRole<HTMLInputElement>("textbox");
+  await act(async () => inputs[0]!.focus());
   fireEvent.change(inputs[0]!, { target: { value: "Snake" } });
+  await act(async () => inputs[1]!.focus()); // leaving one sends it
+  expect(game.snapshot("Ann").view.answers).toEqual(["Snake", ""]);
   fireEvent.change(inputs[1]!, { target: { value: "Tea" } });
   expect(screen.getByText("Must start with S")).toBeTruthy();
-  expect(game.snapshot("Ann").view.myAnswers).toEqual([]);
+  expect(game.snapshot("Ann").view.answers[1]).toBe("");
   await act(() => new Promise((r) => setTimeout(r, 800)));
-  expect(game.snapshot("Ann").view).toMatchObject({ myAnswers: ["Snake", "Tea"], iAmDone: false });
+  expect(game.snapshot("Ann").view).toMatchObject({ answers: ["Snake", "Tea"], iAmDone: false });
   await act(async () => screen.getByRole("button", { name: "Done" }).click());
   expect(game.snapshot("Ann").view.iAmDone).toBe(true);
   expect(inputs[0]!.disabled).toBe(true);
@@ -56,7 +64,7 @@ it("jumps past answers that are fine when pressing Enter", () => {
 
 it("lets others vote, but not on their own answer", async () => {
   const game = begin();
-  for (const id of ["Ann", "Bob"]) game.act(id, { type: "write", answers: [`S ${id}`], done: true });
+  for (const id of ["Ann", "Bob"]) game.act(id, { type: "write", answers: { 0: `S ${id}` }, editing: null, done: true });
   show(game, "Ann");
   expect(screen.getAllByRole("radiogroup")).toHaveLength(1);
   await act(async () => screen.getByRole("radio", { name: "+1" }).click());
@@ -73,4 +81,43 @@ it("shows spectators the sheet without letting them write", () => {
   show(begin(), null);
   expect(screen.getAllByRole<HTMLInputElement>("textbox").every((i) => i.disabled)).toBe(true);
   expect(screen.queryByRole("button")).toBeNull();
+});
+
+it("sends a half-typed answer when time runs out", async () => {
+  vi.useFakeTimers();
+  const game = begin();
+  const update = show(game, "Ann");
+  await act(() => vi.advanceTimersByTimeAsync(119_900));
+  await act(async () => screen.getAllByRole("textbox")[0]!.focus());
+  fireEvent.change(screen.getAllByRole("textbox")[0]!, { target: { value: "Sna" } });
+  await act(() => vi.advanceTimersByTimeAsync(100)); // before the next draft would be sent
+  expect(game.snapshot("Ann").view).toMatchObject({ phase: "collect", answers: ["", ""] });
+  await act(async () => update());
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  expect(game.snapshot("Ann").view.answers[0]).toBe("Sna");
+});
+
+it("keeps teammates off the question someone is on, and shows what they write", async () => {
+  const config = { ...scattergories.defaultConfig, questions: 3, letter: "S", teams: true };
+  const team = (id: string) => Number(id === "Cat");
+  const game = new GameSession(scattergories, { players: ["Ann", "Bob", "Cat"], config, gamesPlayed: 1, team });
+  const bob = (answers: Record<number, string>, editing: number | null) =>
+    game.act("Bob", { type: "write", answers, editing, done: false });
+  const update = show(game, "Ann");
+  const inputs = screen.getAllByRole<HTMLInputElement>("textbox");
+  bob({ 1: "Sun" }, 1);
+  await act(async () => update());
+  expect(screen.getByText("Bob is answering")).toBeTruthy();
+  expect([inputs[1]!.value, inputs[1]!.disabled]).toEqual(["Sun", true]);
+
+  await act(async () => inputs[0]!.focus());
+  expect(game.snapshot("Bob").view.editing).toEqual([{ player: "Ann", question: 0 }]);
+  fireEvent.change(inputs[0]!, { target: { value: "Snake" } });
+  await act(async () => void fireEvent.keyDown(inputs[0]!, { key: "ArrowDown" }));
+  expect(document.activeElement).toBe(inputs[2]); // past Bob's
+  expect(game.snapshot("Bob").view).toMatchObject({ answers: ["Snake", "Sun", ""], editing: [{ question: 2 }] });
+
+  bob({ 0: "Seal" }, 0);
+  await act(async () => update());
+  expect(inputs.map((i) => [i.value, i.disabled])).toEqual([["Seal", true], ["Sun", false], ["", false]]);
 });

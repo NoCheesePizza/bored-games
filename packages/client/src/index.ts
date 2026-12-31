@@ -163,6 +163,8 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
   leaveRoom = () => this.#request({ type: "leaveRoom" });
   rename = (name: string) => this.#request({ type: "rename", name });
   setSpectating = (spectating: boolean) => this.#request({ type: "setSpectating", spectating });
+  /** Choose a team, when `room.teams` is true. The leader can also move other people. */
+  setTeam = (playerId: PlayerId, team: number) => this.#request({ type: "setTeam", playerId, team });
   setGame = (gameId: string) => this.#request({ type: "setGame", gameId });
   setConfig = (config: Config) => this.#request({ type: "setConfig", config });
   start = () => this.#request({ type: "start" });

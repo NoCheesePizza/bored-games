@@ -83,6 +83,7 @@ Change `state` directly. If `act` throws, the move is undone completely.
 | Something that changes from game to game | Use `ctx.gamesPlayed` in `setup` |
 | Questions that should not repeat | Return their ids from `remember`, and avoid `ctx.remembered` in `setup` |
 | Rounds where players stay active | Return the round number from `step`, so late moves are rejected |
+| Teams | Return true from `teams(config)`, and look up each player's team with `ctx.team(id)` in `setup` and `onJoin` |
 | Players leaving part way | Write `onLeave`, otherwise the game ends |
 | Players joining part way | Write `onJoin`, otherwise they watch |
 
@@ -148,6 +149,12 @@ as long as nobody has moved yet.
 
 A room adds up everyone's `scores` (or wins) from one game to the next, separately for each kind of game, until
 the leader calls `resetTotals()`. They are in `room.totals`, and are part of saves.
+
+## Teams
+
+While a game's `teams(config)` returns true, `room.teams` is true and players choose a team with `setTeam(playerId, team)`.
+The leader can move anyone. New people start in the smallest team. Teams stay the same from game to game, and nobody
+can switch during one.
 
 ## Remembering questions
 

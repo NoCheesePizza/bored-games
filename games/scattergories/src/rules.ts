@@ -21,6 +21,7 @@ const config = z.object({
   seconds: z.number().int().min(10).max(600),
   letter: z.string().regex(/^(any|[A-Z])$/),
   showNames: z.boolean(),
+  teams: z.boolean(),
   /** Topics that add no categories, and topics whose categories are never used. */
   topicsOff: z.array(z.string()),
   topicsNever: z.array(z.string()),
@@ -34,7 +35,10 @@ export type Config = z.infer<typeof config>;
 const action = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("write"),
-    answers: z.array(z.string().max(200)).max(24),
+    /** What changed, by question. */
+    answers: z.record(z.string(), z.string().max(200)),
+    /** The question this player is on. Teammates cannot change it meanwhile. */
+    editing: z.number().int().min(0).nullable(),
     done: z.boolean(),
   }),
   z.object({
@@ -48,28 +52,37 @@ const action = z.discriminatedUnion("type", [
 export type Action = z.infer<typeof action>;
 
 interface Entry {
-  player: PlayerId;
+  team: Team;
   text: string;
   votes: Record<PlayerId, number>;
 }
 
+/** Without teams, everyone is a team of their own, named after themselves. */
+type Team = string;
+
 interface State {
   players: PlayerId[];
+  /** Includes people who left. */
+  teams: Record<PlayerId, Team>;
   showNames: boolean;
   sheet: Sheet;
   phase: "write" | "collect" | "vote" | "over";
   /** The question being voted on. */
   question: number;
-  answers: Record<PlayerId, string[]>;
+  answers: Record<Team, string[]>;
+  editing: Record<PlayerId, number>;
   done: PlayerId[];
   /** Everyone's answers to each question. */
   entries: Entry[][];
-  points: Record<PlayerId, number>;
+  points: Record<Team, number>;
 }
 
 const sum = (numbers: number[]) => numbers.reduce((a, b) => a + b, 0);
 const scoreOf = (entry: Entry) => sum(Object.values(entry.votes));
-const hasVoted = (entries: Entry[], id: PlayerId) => entries.every((e) => e.player === id || id in e.votes);
+const hasVoted = ({ entries, question, teams }: State, id: PlayerId) =>
+  entries[question]!.every((e) => e.team === teams[id] || id in e.votes);
+const pointsOf = ({ points, teams }: State, id: PlayerId) => points[teams[id]!] ?? 0;
+const teamName = (id: PlayerId, team: number | null): Team => (team === null ? id : `team ${team}`);
 
 /** Marks a remembered letter, to tell it from a question. */
 const LETTER = "letter:";
@@ -86,13 +99,14 @@ export const scattergories = defineGame({
   name: "Scattergories",
   minPlayers: 2,
   maxPlayers: 16,
-  saveVersion: 2,
+  saveVersion: 3,
   defaultConfig: {
     kind: "categories",
     questions: 12,
     seconds: 120,
     letter: "any",
     showNames: true,
+    teams: false,
     topicsOff: [],
     topicsNever: [],
     always: [],
@@ -100,8 +114,11 @@ export const scattergories = defineGame({
   } as Config,
   config,
   action,
+  teams: (config) => config.teams,
 
-  setup: ({ players, config, random, remembered, gamesPlayed, setTimer }): State => {
+  setup: ({ players, team, config, random, remembered, gamesPlayed, setTimer }): State => {
+    const teams = Object.fromEntries(players.map((id) => [id, teamName(id, team(id))]));
+    if (new Set(Object.values(teams)).size < 2) throw new RuleError("Everyone is on the same team. Make at least two.");
     const pool = config.kind === "words" ? wordsInPlay(WORDS, config) : categoriesInPlay(CATEGORIES, config);
     if (pool.length === 0) throw new RuleError("Every question is switched off. Turn some on in the question bank.");
     // New ones first, then those from longest ago.
@@ -118,11 +135,13 @@ export const scattergories = defineGame({
     setTimer("write", config.seconds * 1000);
     return {
       players: [...players],
+      teams,
       showNames: config.showNames,
       sheet: { task, letter, questions: order.slice(0, config.questions) },
       phase: "write",
       question: 0,
       answers: {},
+      editing: {},
       done: [],
       entries: [],
       points: {},
@@ -134,14 +153,28 @@ export const scattergories = defineGame({
   /** Who everyone is waiting for. */
   visibleActive: (state) => {
     if (state.phase === "write") return state.players.filter((id) => !state.done.includes(id));
-    if (state.phase === "vote") return state.players.filter((id) => !hasVoted(state.entries[state.question]!, id));
+    if (state.phase === "vote") return state.players.filter((id) => !hasVoted(state, id));
     return [];
   },
 
   act: (state, player, action, ctx) => {
     if (action.type === "write") {
       if (state.phase !== "write" && state.phase !== "collect") return;
-      state.answers[player] = action.answers.map((text) => text.trim());
+      const { teams, editing, players, sheet } = state;
+      const team = teams[player]!;
+      const taken = (question: number) =>
+        players.some((id) => id !== player && teams[id] === team && editing[id] === question);
+      const answers = (state.answers[team] ??= sheet.questions.map(() => ""));
+      for (const [key, text] of Object.entries(action.answers)) {
+        const question = Number(key);
+        if (question in answers && !taken(question)) answers[question] = text.trim();
+      }
+      // Once time is up, people keep the question they were on, so that only their last letters change it.
+      if (action.editing === null) delete editing[player];
+      else if (state.phase === "write") {
+        if (taken(action.editing)) delete editing[player];
+        else editing[player] = action.editing;
+      }
       state.done = state.done.filter((id) => id !== player);
       if (action.done) state.done.push(player);
       stopWritingIfDone(state, ctx);
@@ -152,12 +185,12 @@ export const scattergories = defineGame({
     if (action.type === "vote") {
       const entry = state.phase === "vote" ? state.entries[state.question]![action.entry] : undefined;
       if (!entry) return;
-      if (entry.player === player) throw new RuleError("You cannot vote for your own answer");
+      if (entry.team === state.teams[player]) throw new RuleError("You cannot vote for your own answer");
       entry.votes[player] = action.vote;
     } else if (state.phase === "vote") {
       const { points } = state;
       for (const entry of state.entries[state.question]!) {
-        if (scoreOf(entry) > 0) points[entry.player] = (points[entry.player] ?? 0) + 1;
+        if (scoreOf(entry) > 0) points[entry.team] = (points[entry.team] ?? 0) + 1;
       }
       if (state.question + 1 < state.entries.length) ++state.question;
       else state.phase = "over";
@@ -174,40 +207,58 @@ export const scattergories = defineGame({
     }
   },
 
-  onJoin: (state, player) => void state.players.push(player),
+  onPresence: (state, player, connected) => {
+    if (!connected) delete state.editing[player];
+  },
+  onJoin: (state, player, ctx) => {
+    state.players.push(player);
+    state.teams[player] = teamName(player, ctx.team(player));
+  },
   onLeave: (state, player, ctx) => {
     state.players = state.players.filter((id) => id !== player);
     state.done = state.done.filter((id) => id !== player);
+    delete state.editing[player];
     for (const entry of state.entries.flat()) delete entry.votes[player];
     if (state.phase === "write" || state.phase === "collect") stopWritingIfDone(state, ctx);
   },
 
   view: (state, viewer) => {
-    const { phase, question, sheet } = state;
+    const { phase, question, sheet, teams, editing } = state;
+    const myTeam = viewer === null ? null : teams[viewer]!;
+    const membersOf = (team: Team) => state.players.filter((id) => teams[id] === team);
     return {
       phase,
       question,
       sheet,
-      myAnswers: (viewer && state.answers[viewer]) || [],
+      /** This player and their teammates. Just them if there are no teams, and nobody for spectators. */
+      team: myTeam === null ? [] : membersOf(myTeam),
+      /** What this player's team has written. */
+      answers: (myTeam !== null && state.answers[myTeam]) || [],
+      /** Who else in the team is on which question. */
+      editing: Object.entries(editing).flatMap(([player, question]) =>
+        player !== viewer && teams[player] === myTeam ? [{ player, question }] : [],
+      ),
       iAmDone: viewer !== null && state.done.includes(viewer),
       entries:
         phase === "vote"
           ? state.entries[question]!.map((entry) => ({
-              player: state.showNames || entry.player === viewer ? entry.player : null,
+              mine: entry.team === myTeam,
+              /** Whoever is still here of the team that wrote it. Null if names are hidden. */
+              players: state.showNames || entry.team === myTeam ? membersOf(entry.team) : null,
               text: entry.text,
               score: scoreOf(entry),
               votes: Object.keys(entry.votes).length,
-              voters: state.players.filter((id) => id !== entry.player).length,
+              voters: state.players.filter((id) => teams[id] !== entry.team).length,
               myVote: viewer === null ? null : (entry.votes[viewer] ?? null),
             }))
           : [],
-      points: Object.fromEntries(state.players.map((id) => [id, state.points[id] ?? 0])),
+      points: Object.fromEntries(state.players.map((id) => [id, pointsOf(state, id)])),
     };
   },
 
   result: (state) => {
     if (state.phase !== "over") return null;
-    const scores = Object.fromEntries(state.players.map((id) => [id, state.points[id] ?? 0]));
+    const scores = Object.fromEntries(state.players.map((id) => [id, pointsOf(state, id)]));
     const best = Math.max(...Object.values(scores));
     return { winners: best > 0 ? state.players.filter((id) => scores[id] === best) : [], scores };
   },
@@ -231,7 +282,7 @@ function startVoting(state: State, ctx: Context): void {
     ctx.random.shuffle(
       Object.entries(state.answers)
         .filter(([, answers]) => answers[index] && !problem(sheet, answers, index))
-        .map(([player, answers]): Entry => ({ player, text: answers[index]!, votes: {} })),
+        .map(([team, answers]): Entry => ({ team, text: answers[index]!, votes: {} })),
     ),
   );
 }

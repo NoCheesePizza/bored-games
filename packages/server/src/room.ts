@@ -17,6 +17,8 @@ export function gameInfo({ id, name, minPlayers, maxPlayers }: GameDefinition): 
 export class Room {
   /** In seat order. */
   readonly #members = new Map<PlayerId, RoomMember>();
+  /** Everyone's team, including people who left, so they get it back if they return. */
+  readonly #teams = new Map<PlayerId, number>();
   #definition: GameDefinition;
   #config: unknown;
   #session: GameSession | null = null;
@@ -98,8 +100,9 @@ export class Room {
 
     const here = new Map(this.#members);
     this.#members.clear();
-    for (const { id, name, spectating } of save.members) {
-      this.#members.set(id, { id, name, spectating, connected: here.get(id)?.connected ?? false });
+    for (const { id, name, spectating, team } of save.members) {
+      this.#members.set(id, { id, name, spectating, team, connected: here.get(id)?.connected ?? false });
+      this.#teams.set(id, team);
     }
     for (const [id, member] of here) if (!this.#members.has(id)) this.#members.set(id, member);
 
@@ -189,6 +192,7 @@ export class Room {
       leaderId: this.#leaderId,
       members: [...this.#members.values()].map((member) => ({ ...member })),
       config: this.#config,
+      teams: this.#hasTeams,
       game: this.#session?.snapshot(viewer) ?? null,
       notice: this.#notice,
       canContinue: this.#stopped !== null,
@@ -199,7 +203,7 @@ export class Room {
   add(id: PlayerId, name: string): void {
     // Someone from a restored game, coming back by typing the code.
     if (this.#members.has(id)) return this.setConnected(id, true);
-    this.#members.set(id, { id, name, connected: true, spectating: false });
+    this.#members.set(id, { id, name, connected: true, spectating: false, team: this.#teamFor(id) });
     if (!this.#leaderId) this.#leaderId = id;
     const session = this.#session;
     if (session?.canJoin) this.#guard("join", () => session.join(id));
@@ -248,6 +252,17 @@ export class Room {
     this.hooks.onChange();
   }
 
+  setTeam(id: PlayerId, target: PlayerId, team: number): void {
+    if (id !== target) this.#requireLeader(id);
+    this.#requireNotPlaying();
+    const member = this.#members.get(target);
+    if (!member) throw new RequestError("bad_request", "That player is not in this room");
+    member.team = team;
+    this.#teams.set(target, team);
+    this.#restoredFrom = null;
+    this.hooks.onChange();
+  }
+
   /** RuleErrors reach the player. Any other error leaves the game exactly as it was. */
   act(id: PlayerId, action: unknown, stamp: string): void {
     if (!this.#session) throw new RequestError("not_allowed", "No game is being played");
@@ -284,7 +299,7 @@ export class Room {
     const names = new Map(stopped.names);
     for (const id of session.players) {
       const member = this.#members.get(id);
-      if (!member) this.#members.set(id, { id, name: names.get(id) ?? "?", connected: false, spectating: false });
+      if (!member) this.#members.set(id, { id, name: names.get(id) ?? "?", connected: false, spectating: false, team: this.#teamFor(id) });
       session.setConnected(id, member?.connected ?? false);
     }
     this.#unpauseIfReady();
@@ -362,7 +377,25 @@ export class Room {
     this.#endSession(null);
   }
 
+  get #hasTeams(): boolean {
+    return this.#definition.teams?.(this.#config) ?? false;
+  }
+
+  /** The team someone had before, or else the smallest one. */
+  #teamFor(id: PlayerId): number {
+    let team = this.#teams.get(id);
+    if (team === undefined) {
+      const sizes = new Map<number, number>();
+      for (const m of this.#members.values()) sizes.set(m.team, (sizes.get(m.team) ?? 0) + Number(!m.spectating));
+      for (let empty = 0; sizes.size < 2; ++empty) if (!sizes.has(empty)) sizes.set(empty, 0);
+      team = [...sizes].reduce((a, b) => (b[1] < a[1] || (b[1] === a[1] && b[0] < a[0]) ? b : a))[0];
+      this.#teams.set(id, team);
+    }
+    return team;
+  }
+
   readonly #sessionHooks = {
+    team: (id: PlayerId) => (this.#hasTeams ? (this.#teams.get(id) ?? null) : null),
     onChange: () => {
       this.#restoredFrom = null;
       this.hooks.onChange();
@@ -387,7 +420,7 @@ export class Room {
       gameVersion: this.#definition.saveVersion ?? 1,
       config: this.#config,
       leaderId: this.#leaderId,
-      members: [...this.#members.values()].map(({ id, name, spectating }) => ({ id, name, spectating })),
+      members: [...this.#members.values()].map(({ id, name, spectating, team }) => ({ id, name, spectating, team })),
       status: this.status,
       notice: this.#notice,
       session: this.#session?.save() ?? null,

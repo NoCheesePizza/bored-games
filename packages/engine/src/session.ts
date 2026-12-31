@@ -23,6 +23,8 @@ export interface SessionOptions<Config> {
   remembered?: readonly string[];
   /** Games finished since the totals were last reset, for `setup`. */
   gamesPlayed?: number;
+  /** Which team a player is on, if there are teams. */
+  team?: (player: PlayerId) => number | null;
   /** Called after a timer changes the game. Other changes happen inside calls you make. */
   onChange?: () => void;
   /** Called if the rules crash inside a timer. The session has stopped by then. */
@@ -255,6 +257,7 @@ export class GameSession<State extends object = any, Action = any, View = any, C
       config: structuredClone(this.#options.config),
       random: this.#options.random ?? secureRandom,
       now,
+      team: (player) => this.#options.team?.(player) ?? null,
       setTimer: (name, ms) => {
         if (!(ms >= 0 && ms <= MAX_TIMER_MS)) throw new Error(`Invalid duration for timer "${name}": ${ms}`);
         if (!this.#definition.onTimer) throw new Error(`Timer "${name}" was set but the game has no onTimer`);

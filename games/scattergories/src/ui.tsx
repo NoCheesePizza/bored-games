@@ -64,6 +64,7 @@ export const scattergoriesUI = defineGameUI<View, Action, Config>({
       ),
     },
     { key: "showNames", label: "Show who wrote each answer" },
+    { key: "teams", label: "Play in teams", help: "Teammates share one sheet. Choose teams under the list of players." },
   ],
   theme: {
     colorScheme: "dark",
@@ -104,6 +105,11 @@ export const scattergoriesUI = defineGameUI<View, Action, Config>({
         <strong>Then vote</strong> on each other's answers, from -2 to +2. An answer is worth a point if its votes add
         up to more than 0. Points add up from round to round, until the
         leader resets them.
+      </p>
+      <p>
+        <strong>In teams</strong> of any size, teammates fill in one sheet together. You see what they write, can change
+        it, and see which line they are on, which you cannot change until they leave it. You vote for the other teams'
+        answers, and everyone in a team gets its points.
       </p>
     </>
   ),

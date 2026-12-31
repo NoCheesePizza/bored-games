@@ -1,10 +1,10 @@
 import { faArrowLeft, faBars, faBookOpen, faGear, faPause, faPlay, faRankingStar, faRotateRight, faStop, faVolumeHigh, faVolumeXmark } from "@fortawesome/free-solid-svg-icons";
 import type { RoomSnapshot } from "@bored/client";
-import { Component, Suspense, useState, type ReactNode } from "react";
+import { Component, Fragment, Suspense, useState, type CSSProperties, type ReactNode } from "react";
 import { Button, Dialog } from "../blocks/basics.js";
 import { setPref, usePrefs } from "../prefs.js";
 import { useSoundWhen } from "../sound.js";
-import { PlayerBadge } from "../blocks/players.js";
+import { PlayerBadge, teamName } from "../blocks/players.js";
 import {
   playerInfo,
   themeStyle,
@@ -34,6 +34,8 @@ export function Play({ room, ui }: { room: RoomSnapshot; ui: GameUI }) {
   }
   const player = playerInfo(room, playerId);
   const players = game.players.map(player);
+  /** Teammates next to each other. */
+  const strip = [...players].sort((a, b) => (a.team ?? 0) - (b.team ?? 0));
   const isLeader = room.leaderId === playerId;
   const missing = players.filter((p) => !p.connected);
 
@@ -73,8 +75,14 @@ export function Play({ room, ui }: { room: RoomSnapshot; ui: GameUI }) {
       </header>
 
       <div className="bg-strip">
-        {players.map((p) => (
-          <PlayerBadge key={p.id} player={p} active={game.active.includes(p.id)}>
+        {strip.map((p, i) => (
+          <Fragment key={p.id}>
+          {p.team !== null && p.team !== strip[i - 1]?.team && (
+            <span className="bg-strip-team" style={{ "--player": p.color } as CSSProperties}>
+              {teamName(p.team)}
+            </span>
+          )}
+          <PlayerBadge player={p} active={game.active.includes(p.id)}>
             {game.result?.scores?.[p.id] !== undefined ? (
               <strong>{game.result.scores[p.id]}</strong>
             ) : (
@@ -85,6 +93,7 @@ export function Play({ room, ui }: { room: RoomSnapshot; ui: GameUI }) {
               )
             )}
           </PlayerBadge>
+          </Fragment>
         ))}
       </div>
 

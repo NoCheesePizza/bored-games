@@ -9,12 +9,16 @@ export interface PlayerInfo {
   color: string;
   connected: boolean;
   isMe: boolean;
+  /** Null unless the game is being played in teams. Teammates share a colour. */
+  team: number | null;
 }
 
 const COLOR_COUNT = 8;
 
 /** A CSS colour that works on both light and dark backgrounds. */
 export const playerColor = (seat: number): string => `var(--bg-player-${(seat % COLOR_COUNT) + 1})`;
+
+export const teamName = (team: number): string => `Team ${team + 1}`;
 
 export interface PlayerBadgeProps {
   player: PlayerInfo;

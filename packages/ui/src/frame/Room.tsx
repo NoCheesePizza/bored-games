@@ -7,6 +7,7 @@ import { useSoundWhen } from "../sound.js";
 import { PlayerBadge } from "../blocks/players.js";
 import { playerInfo, themeStyle, useAttempt, useClient, useClientState, type GameUI } from "./context.js";
 import { playerCount } from "./Home.js";
+import { TeamPicker } from "./TeamPicker.js";
 import { TotalsPanel } from "./TotalsPanel.js";
 import { SettingsForm } from "./SettingsForm.js";
 
@@ -26,12 +27,15 @@ export function Lobby({ room, games }: { room: RoomSnapshot; games: GameUI[] }) 
     onChange: (config: unknown) => void attempt(() => client.setConfig(config)),
   };
   useSoundWhen("join", room.members.filter((m) => m.connected).length);
+  const teams = new Set(room.members.filter((m) => m.connected && !m.spectating).map((m) => m.team)).size;
   const problem =
     ready < minPlayers
       ? `Waiting for ${minPlayers - ready} more ${minPlayers - ready === 1 ? "player" : "players"}`
       : ready > maxPlayers
         ? `Too many players. ${ready - maxPlayers} must watch instead.`
-        : null;
+        : room.teams && teams < 2
+          ? "Everyone is on the same team. Make at least two."
+          : null;
 
   return (
     <main className="bg-page" style={themeStyle(ui)}>
@@ -57,6 +61,7 @@ export function Lobby({ room, games }: { room: RoomSnapshot; games: GameUI[] }) 
           </h2>
           <MemberList room={room} />
           <SpectateToggle room={room} />
+          {room.teams && <TeamPicker room={room} />}
           <TotalsPanel room={room} />
         </section>
         <section className="bg-panel">

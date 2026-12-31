@@ -1,4 +1,4 @@
-import { AnswerList, Button, Icon, PlayerBadge, Segmented, TotalsTable, useDraft, useSoundWhen, type BoardProps } from "@bored/ui";
+import { AnswerList, Button, Icon, PlayerBadge, Segmented, TotalsTable, useAnswerSheet, useSoundWhen, type BoardProps } from "@bored/ui";
 import { faArrowRight, faCheck, faPen } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useState } from "react";
 import { instructions, problem, sameness } from "./answers.js";
@@ -70,16 +70,22 @@ function Next({ view: { question }, active, canAct, act }: Props) {
   );
 }
 
-function Writing({ view, me, canAct, act }: Props) {
+const names = new Intl.ListFormat("en", { type: "conjunction" });
+
+function Writing({ view, me, player, canAct, act }: Props) {
   const { sheet, phase } = view;
-  const [answers, setAnswers] = useState(view.myAnswers);
   const [done, setDone] = useState(view.iAmDone);
   const collecting = phase === "collect";
-  // `phase` makes everyone send once more when time runs out.
-  const flush = useDraft({ answers, done: done || collecting, phase }, async ({ answers, done }) =>
-    me ? act({ type: "write", answers, done }) : true,
-  );
-  useEffect(flush, [done, phase]);
+  const inTeam = view.team.length > 1;
+  const teammateOn = (index: number) => view.editing.find((e) => e.question === index)?.player;
+  // `phase` makes everyone send once more when time runs out, even halfway through a word.
+  const { answers, ...editing } = useAnswerSheet({
+    answers: view.answers,
+    isTaken: (index) => teammateOn(index) !== undefined,
+    done: done || collecting,
+    phase,
+    send: async (changes) => (me ? act({ type: "write", ...changes }) : true),
+  });
 
   return (
     <Page>
@@ -123,19 +129,33 @@ function Writing({ view, me, canAct, act }: Props) {
           </Button>
         )}
       </header>
+      {inTeam && (
+        <p className="bg-muted">
+          Sharing this sheet with {names.format(view.team.filter((id) => id !== me).map((id) => player(id).name))}.
+        </p>
+      )}
       {done && !collecting && <p className="bg-muted">Waiting for the others. You can still edit your answers.</p>}
       <AnswerList
         questions={sheet.questions}
         answers={answers}
         problem={(index) => problem(sheet, answers, index)}
         disabled={!me || !canAct || done || collecting}
-        onChange={setAnswers}
+        takenBy={(index) => {
+          const teammate = teammateOn(index);
+          return teammate && !collecting && (
+            <>
+              <Icon icon={faPen} /> {player(teammate).name} is answering
+            </>
+          );
+        }}
+        {...editing}
       />
     </Page>
   );
 }
 
-function Voting({ view, me, player, canAct, act }: Props) {
+function Voting({ view, config, me, player, canAct, act }: Props) {
+  const inTeams = config.teams;
   const { sheet, entries, question } = view;
   const title = sheet.questions[question]!;
   const same = entries.map((entry) => sameness(sheet, title, entry.text));
@@ -151,18 +171,24 @@ function Voting({ view, me, player, canAct, act }: Props) {
       {entries.length === 0 && <p className="bg-panel">Nobody has an answer that counts.</p>}
       <ul className="bg-list">
         {entries.map((entry, index) => {
-          const mine = me !== null && entry.player === me;
+          const { mine } = entry;
           const twins = same.filter((s) => s === same[index]).length;
           return (
             <li key={index} className="bg-panel" style={{ display: "flex" }}>
               <span style={{ flex: "1 1 12rem", minWidth: 0, overflowWrap: "anywhere" }}>
-                {entry.player && <PlayerBadge player={player(entry.player)} />}
+                {entry.players && (
+                  <span className="bg-row">
+                    {entry.players.map((id) => (
+                      <PlayerBadge key={id} player={player(id)} />
+                    ))}
+                  </span>
+                )}
                 <strong style={{ display: "block", fontSize: "1.3rem" }}>{entry.text}</strong>
-                {twins > 1 && <small className="bg-muted">{twins} players wrote this</small>}
+                {twins > 1 && <small className="bg-muted">{twins} {inTeams ? "teams" : "players"} wrote this</small>}
               </span>
               <span className="bg-row">
                 {mine ? (
-                  <span className="bg-muted">Your answer</span>
+                  <span className="bg-muted">{view.team.length > 1 ? "Your team's answer" : "Your answer"}</span>
                 ) : (
                   me && (
                     <Segmented

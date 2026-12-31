@@ -9,7 +9,7 @@ type State = ReturnType<typeof game.setup>;
 function table(set: Partial<State> = {}, dlc = false, seed = 1) {
   const ctx = {
     players: ["a"], config: { dlc }, random: seededRandom(seed), now: 0, remembered: [], gamesPlayed: 0,
-    setTimer() {}, clearTimer() {},
+    team: () => null, setTimer() {}, clearTimer() {},
   };
   const state = game.setup(ctx);
   Object.assign(state, { phase: { name: "action" }, hand: [], crises: [], scrapyard: [], hangar: [] }, set);
@@ -321,7 +321,7 @@ it("never gets stuck or loses a card, whatever is pressed", () => {
     const dlc = seed % 2 === 1;
     const { state, act, view } = (() => {
       const t = table({}, dlc, seed);
-      const ctx = { players: ["a"], config: { dlc }, random: seededRandom(seed), now: 0, remembered: [], gamesPlayed: 0, setTimer() {}, clearTimer() {} };
+      const ctx = { players: ["a"], config: { dlc }, random: seededRandom(seed), now: 0, remembered: [], gamesPlayed: 0, team: () => null, setTimer() {}, clearTimer() {} };
       Object.assign(t.state, game.setup(ctx));
       return t;
     })();

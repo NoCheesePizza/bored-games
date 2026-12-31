@@ -19,6 +19,8 @@ export interface GameContext<Config> {
   readonly random: Random;
   /** Current time in milliseconds. Stands still while the game is paused. */
   readonly now: number;
+  /** The number of this player's team, or null unless the game is being played in teams. */
+  team(player: PlayerId): number | null;
   /** Start a timer, replacing any timer with the same name. It is shown to players unless its name starts with "_". */
   setTimer(name: string, ms: number): void;
   clearTimer(name: string): void;
@@ -59,6 +61,9 @@ export interface GameDefinition<State extends object = any, Action = any, View =
   defaultConfig: Config;
   config: Parser<Config>;
   action: Parser<Action>;
+
+  /** Whether these settings mean playing in teams. If so, players choose theirs in the lobby. */
+  teams?(config: Config): boolean;
 
   setup(ctx: SetupContext<Config>): State;
 

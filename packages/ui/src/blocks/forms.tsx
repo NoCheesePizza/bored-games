@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type CSSProperties, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { playSound } from "../sound.js";
 
 export interface SegmentedProps<T extends string | number> {
@@ -40,23 +40,35 @@ export interface AnswerListProps {
   /** Why an answer does not count, or null if it does or is empty. */
   problem?: (index: number) => string | null;
   disabled?: boolean;
-  onChange: (answers: string[]) => void;
+  /** Who else is on a question right now, which stops it being changed here. */
+  takenBy?: (index: number) => ReactNode;
+  onChange: (index: number, answer: string) => void;
+  /** Called with the question being answered, or null after leaving it. */
+  onEditing?: (index: number | null) => void;
 }
 
 /** A sheet of numbered questions to type answers to. Enter jumps to the next one that needs an answer. */
-export function AnswerList({ questions, answers, problem, disabled, onChange }: AnswerListProps) {
+export function AnswerList({ questions, answers, problem, disabled, takenBy, onChange, onEditing }: AnswerListProps) {
   const list = useRef<HTMLOListElement>(null);
   const goTo = (index: number) => {
     const count = questions.length;
     list.current!.querySelectorAll("input")[(index + count) % count]!.focus();
   };
+  /** The nearest question in this direction that nobody else is on. */
+  const step = (from: number, by: number) => {
+    let index = from + by;
+    while (index !== from && takenBy?.((index + questions.length) % questions.length)) {
+      index = (index + by + questions.length) % questions.length;
+    }
+    return index;
+  };
   const onKeyDown = (event: KeyboardEvent, index: number) => {
     if (event.nativeEvent.isComposing) return;
-    if (event.key === "ArrowDown") goTo(index + 1);
-    else if (event.key === "ArrowUp") goTo(index - 1);
+    if (event.key === "ArrowDown") goTo(step(index, 1));
+    else if (event.key === "ArrowUp") goTo(step(index, -1));
     else if (event.key === "Enter") {
       const after = questions.map((_, i) => (index + 1 + i) % questions.length);
-      goTo(after.find((i) => i !== index && (!answers[i]?.trim() || problem?.(i))) ?? index + 1);
+      goTo(after.find((i) => i !== index && !takenBy?.(i) && (!answers[i]?.trim() || problem?.(i))) ?? step(index, 1));
     } else return;
     event.preventDefault();
   };
@@ -65,7 +77,8 @@ export function AnswerList({ questions, answers, problem, disabled, onChange }: 
       {questions.map((question, index) => {
         const answer = answers[index] ?? "";
         const wrong = problem?.(index) ?? null;
-        const state = wrong ? "bg-answer-wrong" : answer.trim() ? "bg-answer-good" : "";
+        const taken = takenBy?.(index);
+        const state = taken ? "bg-answer-taken" : wrong ? "bg-answer-wrong" : answer.trim() ? "bg-answer-good" : "";
         return (
           <li key={index} className={state}>
             <label>
@@ -75,16 +88,18 @@ export function AnswerList({ questions, answers, problem, disabled, onChange }: 
               <input
                 value={answer}
                 maxLength={200}
-                disabled={disabled}
+                disabled={disabled || !!taken}
                 autoComplete="off"
                 autoCorrect="off"
                 spellCheck={false}
                 enterKeyHint="next"
                 aria-invalid={wrong !== null}
                 onKeyDown={(event) => onKeyDown(event, index)}
-                onChange={(event) => onChange(questions.map((_, i) => (i === index ? event.target.value : (answers[i] ?? ""))))}
+                onChange={(event) => onChange(index, event.target.value)}
+                onFocus={() => onEditing?.(index)}
+                onBlur={() => onEditing?.(null)}
               />
-              <small>{wrong}</small>
+              <small>{taken || wrong}</small>
             </label>
           </li>
         );
@@ -122,4 +137,84 @@ export function useDraft<T>(value: T, send: (value: T) => Promise<unknown>, ever
   // The last few letters, if the screen changes first.
   useEffect(() => flush, []);
   return flush;
+}
+
+export interface AnswerChanges {
+  /** Only the answers that changed, by question. */
+  answers: Record<number, string>;
+  /** The question being answered, so that teammates can keep off it. */
+  editing: number | null;
+  done: boolean;
+}
+
+export interface AnswerSheetOptions {
+  /** The latest from the game, including what teammates wrote. */
+  answers: string[];
+  /** Whether someone else is on this question. */
+  isTaken?: (index: number) => boolean;
+  done: boolean;
+  /** Changing this sends everything at once, for example when time runs out. */
+  phase: string;
+  /** Resolves to false if the changes were not accepted. */
+  send: (changes: AnswerChanges) => Promise<boolean>;
+}
+
+/** Someone who stops typing for this long lets their teammates have the question. */
+const IDLE_MS = 20_000;
+
+/**
+ * Keeps an `AnswerList` in step with the game, for one player or for teammates who fill it in together.
+ * Shows what is typed right away and sends it soon after. Spread the result on an `AnswerList`.
+ */
+export function useAnswerSheet({ answers, isTaken, done, phase, send }: AnswerSheetOptions) {
+  /** What was typed here and has not come back from the game yet. */
+  const [typed, setTyped] = useState<Record<number, string>>({});
+  const [editing, setEditing] = useState<number | null>(null);
+  const mine = Object.fromEntries(Object.entries(typed).filter(([index]) => !isTaken?.(Number(index))));
+  const current = editing !== null && !done && !isTaken?.(editing) ? editing : null;
+  const latest = useRef(current);
+  latest.current = current;
+  const status = useRef("");
+
+  const flush = useDraft({ answers: mine, editing: current, done, phase }, async (draft) => {
+    const { phase, ...changes } = draft;
+    const now = JSON.stringify([changes.editing, changes.done, phase]);
+    if (now === status.current && Object.keys(changes.answers).length === 0) return true;
+    status.current = now;
+    const worked = await send(changes);
+    if (worked) {
+      setTyped((typed) =>
+        Object.fromEntries(
+          Object.entries(typed).filter(([i, text]) => changes.answers[Number(i)] !== text || Number(i) === latest.current),
+        ),
+      );
+    } else status.current = "";
+    return worked;
+  });
+  useEffect(flush, [current, done, phase]);
+
+  // Someone else got there first, so what they write is what counts.
+  const lost = Object.keys(typed).length > Object.keys(mine).length;
+  useEffect(() => {
+    if (lost) setTyped(mine);
+  }, [lost]);
+  useEffect(() => {
+    if (editing !== null && current === null) setEditing(null);
+  }, [current]);
+  useEffect(() => {
+    if (current === null) return;
+    const timeout = setTimeout(() => setEditing(null), IDLE_MS);
+    return () => clearTimeout(timeout);
+  }, [current, typed]);
+
+  return {
+    answers: Array.from({ length: Math.max(answers.length, ...Object.keys(mine).map((i) => Number(i) + 1)) }, (_, i) =>
+      mine[i] ?? answers[i] ?? "",
+    ),
+    onChange: (index: number, answer: string) => {
+      setTyped((typed) => ({ ...typed, [index]: answer }));
+      setEditing(index);
+    },
+    onEditing: setEditing,
+  };
 }
