@@ -8,6 +8,7 @@ import { PlayerBadge } from "../blocks/players.js";
 import { playerInfo, themeStyle, useAttempt, useClient, useClientState, type GameUI } from "./context.js";
 import { playerCount } from "./Home.js";
 import { LeaderboardDialog } from "./Leaderboard.js";
+import { TotalsPanel } from "./TotalsPanel.js";
 import { SettingsForm } from "./SettingsForm.js";
 
 export function Lobby({ room, games }: { room: RoomSnapshot; games: GameUI[] }) {
@@ -57,6 +58,7 @@ export function Lobby({ room, games }: { room: RoomSnapshot; games: GameUI[] }) 
           </h2>
           <MemberList room={room} />
           <SpectateToggle room={room} />
+          <TotalsPanel room={room} />
         </section>
         <section className="bg-panel">
           {isLeader && (running?.length ?? 0) > 1 && (

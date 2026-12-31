@@ -330,6 +330,8 @@ export function createGameServer(options: GameServerOptions): GameServer {
       }
       case "backToLobby":
         return room.backToLobby(player.id);
+      case "resetTotals":
+        return room.resetTotals(player.id);
       case "makeLeader":
         return room.makeLeader(player.id, request.playerId);
       case "kick": {

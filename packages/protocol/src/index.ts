@@ -28,6 +28,22 @@ export interface GameRecord {
 /** For each game id, ids of things its players have had, such as questions. Longest ago first. */
 export type Remembered = Record<string, string[]>;
 
+/** Everyone's results in one game, added up until the leader resets them. */
+export interface Totals {
+  games: number;
+  /** The last game added, so it is never added twice. */
+  lastId: string;
+  players: {
+    id: PlayerId;
+    name: string;
+    won: number;
+    /** Scores added up, or games won if the game has no scores. */
+    points: number;
+    /** Points from the last game, or null if they were not in it. */
+    last: number | null;
+  }[];
+}
+
 export type RoomStatus = "lobby" | "playing" | "finished";
 
 /** The whole room as one member sees it. Always sent in full, so there is nothing to catch up on. */
@@ -45,6 +61,8 @@ export interface RoomSnapshot<View = unknown, Config = unknown> {
   canContinue: boolean;
   /** The result of the game on screen, once it has finished. */
   record: GameRecord | null;
+  /** Null until a game has finished. Includes the one on screen once that has finished. */
+  totals: Totals | null;
 }
 
 /**
@@ -72,6 +90,8 @@ export interface RoomSave {
   session: SessionSave | null;
   /** A game that stopped early, with the names of its players. */
   stopped: { session: SessionSave; names: [PlayerId, string][] } | null;
+  /** By game id. */
+  totals?: Record<string, Totals>;
 }
 
 export interface SaveUpdate {
@@ -114,6 +134,7 @@ export type Request =
   | { type: "setConfig"; config: unknown }
   | { type: "start" }
   | { type: "backToLobby" }
+  | { type: "resetTotals" }
   | { type: "kick"; playerId: PlayerId }
   | { type: "makeLeader"; playerId: PlayerId };
 

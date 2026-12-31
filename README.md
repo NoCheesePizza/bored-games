@@ -80,6 +80,7 @@ Change `state` directly. If `act` throws, the move is undone completely.
 | Secretly acting players | Also write `visibleActive` |
 | Dice or shuffling | Use `ctx.random`, never `Math.random` |
 | Time limits | `ctx.setTimer` and `onTimer`. Start the name with `_` to hide the timer. |
+| Something that changes from game to game | Use `ctx.gamesPlayed` in `setup` |
 | Questions that should not repeat | Return their ids from `remember`, and avoid `ctx.remembered` in `setup` |
 | Rounds where players stay active | Return the round number from `step`, so late moves are rejected |
 | Players leaving part way | Write `onLeave`, otherwise the game ends |
@@ -142,6 +143,11 @@ Only one player needs to press Resume. Everyone else is brought back when they a
 game stays paused, with its timers stopped, until all its players have returned or someone chooses
 to carry on. If the restored save was out of date, a player with a newer one sends it automatically,
 as long as nobody has moved yet.
+
+## Totals
+
+A room adds up everyone's `scores` (or wins) from one game to the next, separately for each kind of game, until
+the leader calls `resetTotals()`. They are in `room.totals`, and are part of saves.
 
 ## Leaderboard
 

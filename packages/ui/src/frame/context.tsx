@@ -1,5 +1,5 @@
 import type { IconDefinition } from "@fortawesome/free-solid-svg-icons";
-import type { GameClient, GameResult, PlayerId, RoomSnapshot } from "@bored/client";
+import type { GameClient, GameResult, PlayerId, RoomSnapshot, Totals } from "@bored/client";
 import {
   createContext,
   useContext,
@@ -31,6 +31,8 @@ export interface BoardProps<View = any, Action = any, Config = any> {
   /** Make a move. If the rules refuse it, the player is told why and this resolves to false. */
   act: (action: Action) => Promise<boolean>;
   result: GameResult | null;
+  /** Points added up since the leader last reset them. Includes this game once it is over. */
+  totals: Totals | null;
 }
 
 export interface SettingsProps<Config = any> {

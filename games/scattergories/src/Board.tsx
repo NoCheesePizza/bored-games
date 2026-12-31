@@ -1,9 +1,8 @@
-import { AnswerList, Button, Icon, PlayerBadge, Segmented, useDraft, useSoundWhen, type BoardProps } from "@bored/ui";
-import { faArrowRight, faCheck, faPen, faPlay } from "@fortawesome/free-solid-svg-icons";
+import { AnswerList, Button, Icon, PlayerBadge, Segmented, TotalsTable, useDraft, useSoundWhen, type BoardProps } from "@bored/ui";
+import { faArrowRight, faCheck, faPen } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useState } from "react";
 import { instructions, problem, sameness } from "./answers.js";
 import type { Action, Config, View } from "./rules.js";
-import { Standings } from "./Standings.js";
 
 type Props = BoardProps<View, Action, Config>;
 
@@ -16,27 +15,26 @@ const VOTES = [
 ];
 
 export function Board(props: Props) {
-  const { view } = props;
-  const { phase, round, rounds, question } = view;
+  const { phase, question } = props.view;
   useSoundWhen("chime", phase === "collect");
-  useSoundWhen("card", round * 100 + question);
+  useSoundWhen("card", question);
 
-  const next = <Next key={`${phase} ${round} ${question}`} {...props} />;
-
-  if (phase === "write" || phase === "collect") return <Writing key={round} {...props} />;
+  if (phase === "write" || phase === "collect") return <Writing {...props} />;
   if (phase === "vote") {
     return (
       <Page>
         <Voting {...props} />
-        {props.me && <Footer>{next}</Footer>}
+        {props.me && (
+          <Footer>
+            <Next key={question} {...props} />
+          </Footer>
+        )}
       </Page>
     );
   }
   return (
     <Page>
-      <h2>{phase === "over" ? "Final scores" : `After round ${round + 1} of ${rounds}`}</h2>
-      <Standings {...props} />
-      {phase === "scores" && props.me && <Footer>{next}</Footer>}
+      {props.totals && <TotalsTable totals={props.totals} player={props.player} />}
     </Page>
   );
 }
@@ -54,7 +52,7 @@ const Footer = ({ children }: { children: React.ReactNode }) => (
 );
 
 /** Moves everyone on. It waits a moment first, so that two presses at once do not skip a question. */
-function Next({ view: { phase, round, question }, active, canAct, act }: Props) {
+function Next({ view: { question }, active, canAct, act }: Props) {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     const timeout = setTimeout(() => setReady(true), 1000);
@@ -63,23 +61,23 @@ function Next({ view: { phase, round, question }, active, canAct, act }: Props) 
   return (
     <Button
       kind={active.length === 0 ? "primary" : "normal"}
-      icon={phase === "scores" ? faPlay : faArrowRight}
+      icon={faArrowRight}
       disabled={!canAct || !ready}
-      onClick={() => void act({ type: "next", round, question })}
+      onClick={() => void act({ type: "next", question })}
     >
-      {phase === "scores" ? `Start round ${round + 2}` : active.length === 0 ? "Next" : "Next, without waiting"}
+      {active.length === 0 ? "Next" : "Next, without waiting"}
     </Button>
   );
 }
 
 function Writing({ view, me, canAct, act }: Props) {
-  const { sheet, round, phase } = view;
+  const { sheet, phase } = view;
   const [answers, setAnswers] = useState(view.myAnswers);
   const [done, setDone] = useState(view.iAmDone);
   const collecting = phase === "collect";
   // `phase` makes everyone send once more when time runs out.
   const flush = useDraft({ answers, done: done || collecting, phase }, async ({ answers, done }) =>
-    me ? act({ type: "write", round, answers, done }) : true,
+    me ? act({ type: "write", answers, done }) : true,
   );
   useEffect(flush, [done, phase]);
 
@@ -138,7 +136,7 @@ function Writing({ view, me, canAct, act }: Props) {
 }
 
 function Voting({ view, me, player, canAct, act }: Props) {
-  const { sheet, entries, question, round } = view;
+  const { sheet, entries, question } = view;
   const title = sheet.questions[question]!;
   const same = entries.map((entry) => sameness(sheet, title, entry.text));
   return (
@@ -172,7 +170,7 @@ function Voting({ view, me, player, canAct, act }: Props) {
                       options={VOTES}
                       value={entry.myVote}
                       disabled={!canAct}
-                      onChange={(vote) => void act({ type: "vote", round, question, entry: index, vote })}
+                      onChange={(vote) => void act({ type: "vote", question, entry: index, vote })}
                     />
                   )
                 )}

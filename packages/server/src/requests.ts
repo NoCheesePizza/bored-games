@@ -35,6 +35,18 @@ const save: z.ZodType<RoomSave> = z.object({
   notice: z.string().nullable(),
   session: session.nullable(),
   stopped: z.object({ session, names: z.array(z.tuple([id, name])) }).nullable(),
+  totals: z
+    .record(
+      id,
+      z.object({
+        games: z.number(),
+        lastId: z.string(),
+        players: z.array(
+          z.object({ id, name: z.string(), won: z.number(), points: z.number(), last: z.number().nullable() }),
+        ),
+      }),
+    )
+    .optional(),
 });
 
 const record: z.ZodType<GameRecord> = z.object({
@@ -59,6 +71,7 @@ export const requestSchema: z.ZodType<Request> = z.discriminatedUnion("type", [
   z.object({ type: z.literal("setConfig"), config: z.unknown() }),
   z.object({ type: z.literal("start") }),
   z.object({ type: z.literal("backToLobby") }),
+  z.object({ type: z.literal("resetTotals") }),
   z.object({ type: z.literal("kick"), playerId: id }),
   z.object({ type: z.literal("makeLeader"), playerId: id }),
 ]);

@@ -27,6 +27,8 @@ export interface GameContext<Config> {
 export interface SetupContext<Config> extends GameContext<Config> {
   /** Whatever `remember` returned in these players' earlier games, longest ago first. */
   readonly remembered: readonly string[];
+  /** Games finished since the room's totals were last reset, for rules that change from game to game. */
+  readonly gamesPlayed: number;
 }
 
 export interface GameResult {

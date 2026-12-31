@@ -15,7 +15,7 @@ function show(game: GameSession, id: string | null) {
     const player = (p: string) => ({ id: p, name: p, color: "red", connected: true, isMe: p === id });
     return {
       view, canAct, active, result, player, me: id, config: scattergories.defaultConfig,
-      players: game.players.map(player),
+      players: game.players.map(player), totals: null,
       act: async (action) => {
         game.act(id!, action);
         rerender(<Board {...props()} />);
@@ -27,8 +27,8 @@ function show(game: GameSession, id: string | null) {
 }
 
 function begin() {
-  const config = { ...scattergories.defaultConfig, questions: 2, letter: "S", rounds: 1 };
-  return new GameSession(scattergories, { players: ["Ann", "Bob"], config });
+  const config = { ...scattergories.defaultConfig, questions: 2, letter: "S" };
+  return new GameSession(scattergories, { players: ["Ann", "Bob"], config, gamesPlayed: 1 });
 }
 
 it("sends answers as they are typed, and on Done", async () => {
@@ -56,7 +56,7 @@ it("jumps past answers that are fine when pressing Enter", () => {
 
 it("lets others vote, but not on their own answer", async () => {
   const game = begin();
-  for (const id of ["Ann", "Bob"]) game.act(id, { type: "write", round: 0, answers: [`S ${id}`], done: true });
+  for (const id of ["Ann", "Bob"]) game.act(id, { type: "write", answers: [`S ${id}`], done: true });
   show(game, "Ann");
   expect(screen.getAllByRole("radiogroup")).toHaveLength(1);
   await act(async () => screen.getByRole("radio", { name: "+1" }).click());

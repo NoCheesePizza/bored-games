@@ -8,11 +8,12 @@ import { scattergories, type Action, type Config } from "../src/rules.js";
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
 
-function begin(config: Partial<Config> = {}, remembered: string[] = [], players = ["a", "b", "c"]) {
+function begin(config: Partial<Config> = {}, remembered: string[] = [], players = ["a", "b", "c"], gamesPlayed = 1) {
   const game = new GameSession(scattergories, {
     players,
     config: { ...scattergories.defaultConfig, questions: 2, letter: "S", ...config },
     remembered,
+    gamesPlayed,
     random: seededRandom(1),
   });
   const view = (id: string | null = null) => game.snapshot(id).view;
@@ -20,21 +21,20 @@ function begin(config: Partial<Config> = {}, remembered: string[] = [], players 
     game,
     view,
     write: (id: string, answers: string[], done = true) =>
-      game.act(id, { type: "write", round: view().round, answers, done } satisfies Action),
+      game.act(id, { type: "write", answers, done } satisfies Action),
     vote: (id: string, text: string, vote: number) => {
-      const { round, question, entries } = view();
+      const { question, entries } = view();
       const entry = entries.findIndex((e) => e.text === text);
-      game.act(id, { type: "vote", round, question, entry, vote } satisfies Action);
+      game.act(id, { type: "vote", question, entry, vote } satisfies Action);
     },
     next: (id = "a") => {
-      const { round, question } = view();
-      game.act(id, { type: "next", round, question } satisfies Action);
+      game.act(id, { type: "next", question: view().question } satisfies Action);
     },
   };
 }
 
-it("scores answers that others like, and adds up the rounds", () => {
-  const { game, view, write, vote, next } = begin({ rounds: 2 });
+it("scores answers that others like", () => {
+  const { game, view, write, vote, next } = begin();
   write("a", ["Snake", "Sun"]);
   write("b", ["Seal", ""]);
   expect(view().phase).toBe("write");
@@ -49,24 +49,15 @@ it("scores answers that others like, and adds up the rounds", () => {
   vote("c", "Seal", -1);
   expect(() => vote("a", "Snake", 2)).toThrow("your own");
   next();
-  expect(view().totals).toEqual({ a: 1, b: 0, c: 0 });
-  next();
-  expect(view().phase).toBe("scores");
+  expect(view().points).toEqual({ a: 1, b: 0, c: 0 });
+  vote("a", "Sand", 1);
+  vote("b", "Sun", 1);
   next("b");
-  expect(view()).toMatchObject({ phase: "write", round: 1, entries: [], myAnswers: [] });
-
-  write("a", []);
-  write("b", ["Soup", "Salt"]);
-  write("c", []);
-  vote("a", "Soup", 1);
-  next();
-  vote("a", "Salt", 1);
-  next();
-  expect(game.result).toEqual({ winners: ["b"], scores: { a: 1, b: 2, c: 0 } });
+  expect(game.result).toEqual({ winners: ["a"], scores: { a: 2, b: 0, c: 1 } });
 });
 
 it("has no winner when nobody scores", () => {
-  const { game, write, next } = begin({ rounds: 1 }, [], ["a", "b"]);
+  const { game, write, next } = begin({}, [], ["a", "b"]);
   write("a", []);
   write("b", []);
   next();
@@ -90,11 +81,11 @@ it("uses drafts when time runs out, and waits for the last few letters", () => {
 it("ignores messages that arrive after everyone moved on", () => {
   const { game, view, write, next } = begin();
   for (const id of ["a", "b", "c"]) write(id, ["Snake"]);
-  const late = { round: 0, question: 0 };
+  const late = { question: 0 };
   next();
   game.act("b", { type: "next", ...late });
   game.act("b", { type: "vote", ...late, entry: 0, vote: 2 });
-  game.act("b", { type: "write", round: 0, answers: ["Sock"], done: true });
+  game.act("b", { type: "write", answers: ["Sock"], done: true });
   expect(view()).toMatchObject({ phase: "vote", question: 1, entries: [] });
 });
 
@@ -108,7 +99,7 @@ it("keeps answers private while writing, and names private if asked", () => {
 });
 
 it("carries on when someone leaves, and lets them back in with their points", () => {
-  const { game, view, write, vote, next } = begin({ rounds: 2 });
+  const { game, view, write, vote, next } = begin();
   write("a", ["Snake"]);
   write("b", ["Seal"]);
   game.leave("c");
@@ -117,29 +108,30 @@ it("carries on when someone leaves, and lets them back in with their points", ()
   next();
   game.leave("a");
   game.join("a");
-  expect(view().totals).toEqual({ a: 1, b: 0 });
+  expect(view().points).toEqual({ a: 1, b: 0 });
 });
 
-it("changes the task every third round and never repeats a letter", () => {
-  const { game } = begin({ rounds: 10, letter: "any" });
-  const { sheets } = JSON.parse(JSON.stringify(scattergories.setup({
-    players: ["a"], config: { ...scattergories.defaultConfig, rounds: 10 }, random: seededRandom(3), now: 0,
-    remembered: [], setTimer: () => {}, clearTimer: () => {},
-  }))) as { sheets: Sheet[] };
-  expect(sheets.map((s) => s.task).slice(0, 4)).toEqual(["starts", "starts", "inside", "starts"]);
-  expect(new Set(sheets.map((s) => s.letter)).size).toBe(10);
-  expect(new Set(sheets.flatMap((s) => s.questions)).size).toBe(120);
-  expect(game.remember).toHaveLength(20);
+it("changes the task every third game, and does not bring a letter straight back", () => {
+  let remembered: string[] = [];
+  const sheets = Array.from({ length: 12 }, (_, played) => {
+    const { game, view } = begin({ letter: "any" }, remembered, ["a", "b"], played);
+    remembered = [...remembered, ...game.remember];
+    return view().sheet;
+  });
+  expect(sheets.slice(0, 4).map((s) => s.task)).toEqual(["inside", "starts", "starts", "inside"]);
+  for (let i = 0; i + 7 <= 12; ++i) expect(new Set(sheets.slice(i, i + 7).map((s) => s.letter)).size).toBe(7);
+  expect(new Set(sheets.flatMap((s) => s.questions)).size).toBe(24);
 });
 
 it("prefers questions these players have not had, then the oldest", () => {
   const always = CATEGORIES.slice(0, 6).map(([text]) => text);
   const topicsOff = [...new Set(CATEGORIES.flatMap(([, ...topics]) => topics)), "Everything else"];
-  const config = { rounds: 1, questions: 3, always, topicsOff };
-  const first = begin(config).game.remember;
-  const second = begin(config, first).game.remember;
+  const config = { questions: 3, always, topicsOff };
+  const had = (remembered: string[] = []) => begin(config, remembered).game.remember.filter((id) => !id.includes(":"));
+  const first = had();
+  const second = had(first);
   expect(new Set([...first, ...second]).size).toBe(6);
-  expect(begin(config, [...first, ...second]).game.remember.sort()).toEqual([...first].sort());
+  expect(had([...first, ...second]).sort()).toEqual([...first].sort());
 });
 
 it("chooses categories by topic, with exceptions", () => {

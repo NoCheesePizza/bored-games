@@ -3,7 +3,6 @@ import { faFont, faListCheck } from "@fortawesome/free-solid-svg-icons";
 import { lazy, Suspense, useState } from "react";
 import { Board } from "./Board.js";
 import type { Action, Config, View } from "./rules.js";
-import { Standings } from "./Standings.js";
 
 const QuestionBank = lazy(() => import("./QuestionBank.js"));
 
@@ -26,11 +25,10 @@ function Settings(props: SettingsProps<Config>) {
   );
 }
 
-function Status({ view, me, active, player }: BoardProps<View, Action, Config>) {
-  const { phase, round, rounds, question, sheet } = view;
-  if (phase === "write") return <>{`Round ${round + 1} of ${rounds}`}</>;
+function Status({ view, me, active, player, totals }: BoardProps<View, Action, Config>) {
+  const { phase, question, sheet } = view;
+  if (phase === "write") return <>Round {(totals?.games ?? 0) + 1}</>;
   if (phase === "collect") return <>Time is up!</>;
-  if (phase === "scores") return <>{`Round ${round + 1} is over`}</>;
   if (me && active.includes(me)) return <>Vote on the answers</>;
   if (active.length === 0) return <>{`Question ${question + 1} of ${sheet.questions.length}`}</>;
   return <>Waiting for {active.length > 2 ? `${active.length} players` : active.map((id) => player(id).name).join(" and ")}</>;
@@ -42,8 +40,7 @@ export const scattergoriesUI = defineGameUI<View, Action, Config>({
   Board,
   Status,
   Settings,
-  Summary: Standings,
-  PlayerStatus: ({ view, id }) => <strong>{view.totals[id] ?? 0}</strong>,
+  PlayerStatus: ({ view, id }) => <strong>{view.points[id] ?? 0}</strong>,
   settings: [
     {
       key: "kind",
@@ -53,8 +50,7 @@ export const scattergoriesUI = defineGameUI<View, Action, Config>({
         { value: "words", label: "Compound words" },
       ],
     },
-    { key: "rounds", label: "Rounds", options: numbers(1, 10, 1, String) },
-    { key: "questions", label: "Questions each round", options: numbers(1, 24, 1, String) },
+    { key: "questions", label: "Questions", options: numbers(1, 24, 1, String) },
     {
       key: "seconds",
       label: "Time to write",
@@ -97,8 +93,8 @@ export const scattergoriesUI = defineGameUI<View, Action, Config>({
         Answers in red do not follow the rule for the letter, and will not count.
       </p>
       <p>
-        <strong>Categories:</strong> answers must start with the letter. Every third round, they must contain it but not
-        start with it.
+        <strong>Categories:</strong> answers must start with the letter. In the first round and every third one after it,
+        they must contain it but not start with it.
       </p>
       <p>
         <strong>Compound words:</strong> put one word before or after the given word. The word you add must contain the
@@ -106,7 +102,8 @@ export const scattergoriesUI = defineGameUI<View, Action, Config>({
       </p>
       <p>
         <strong>Then vote</strong> on each other's answers, from -2 to +2. An answer is worth a point if its votes add
-        up to more than 0. Most points after the last round wins.
+        up to more than 0. Points add up from round to round, until the
+        leader resets them.
       </p>
     </>
   ),

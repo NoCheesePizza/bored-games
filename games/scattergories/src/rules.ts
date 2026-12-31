@@ -10,12 +10,13 @@ const LETTERS: Record<Task, string> = {
   inside: "ACDEGHILMNOPRSTU",
   added: "ABCDEFGHILMNOPRSTUW",
 };
+/** A letter does not come back until this many others have been used. */
+const LETTER_GAP = 6;
 /** How long to wait for everyone's last few letters once time is up. */
 const COLLECT_MS = 2500;
 
 const config = z.object({
   kind: z.enum(["categories", "words"]),
-  rounds: z.number().int().min(1).max(10),
   questions: z.number().int().min(1).max(24),
   seconds: z.number().int().min(10).max(600),
   letter: z.string().regex(/^(any|[A-Z])$/),
@@ -29,22 +30,20 @@ const config = z.object({
 });
 export type Config = z.infer<typeof config>;
 
-// Everyone can act the whole time, so late messages say what they were for and are ignored.
+// Everyone can act the whole time, so late votes say what they were for and are ignored.
 const action = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("write"),
-    round: z.number(),
     answers: z.array(z.string().max(200)).max(24),
     done: z.boolean(),
   }),
   z.object({
     type: z.literal("vote"),
-    round: z.number(),
     question: z.number(),
     entry: z.number().int().min(0),
     vote: z.number().int().min(-2).max(2),
   }),
-  z.object({ type: z.literal("next"), round: z.number(), question: z.number() }),
+  z.object({ type: z.literal("next"), question: z.number() }),
 ]);
 export type Action = z.infer<typeof action>;
 
@@ -57,23 +56,23 @@ interface Entry {
 interface State {
   players: PlayerId[];
   showNames: boolean;
-  sheets: Sheet[];
-  round: number;
-  phase: "write" | "collect" | "vote" | "scores" | "over";
+  sheet: Sheet;
+  phase: "write" | "collect" | "vote" | "over";
   /** The question being voted on. */
   question: number;
   answers: Record<PlayerId, string[]>;
   done: PlayerId[];
-  /** This round's answers to each question. */
+  /** Everyone's answers to each question. */
   entries: Entry[][];
-  /** Points in each round. */
-  points: Record<PlayerId, number>[];
+  points: Record<PlayerId, number>;
 }
 
 const sum = (numbers: number[]) => numbers.reduce((a, b) => a + b, 0);
 const scoreOf = (entry: Entry) => sum(Object.values(entry.votes));
-const totalOf = (state: State, id: PlayerId) => sum(state.points.map((round) => round[id] ?? 0));
 const hasVoted = (entries: Entry[], id: PlayerId) => entries.every((e) => e.player === id || id in e.votes);
+
+/** Marks a remembered letter, to tell it from a question. */
+const LETTER = "letter:";
 
 /** Short, because browsers keep one for every question their player has had. */
 function idOf(question: string): string {
@@ -87,9 +86,9 @@ export const scattergories = defineGame({
   name: "Scattergories",
   minPlayers: 2,
   maxPlayers: 16,
+  saveVersion: 2,
   defaultConfig: {
     kind: "categories",
-    rounds: 3,
     questions: 12,
     seconds: 120,
     letter: "any",
@@ -102,7 +101,7 @@ export const scattergories = defineGame({
   config,
   action,
 
-  setup: ({ players, config, random, remembered, setTimer }): State => {
+  setup: ({ players, config, random, remembered, gamesPlayed, setTimer }): State => {
     const pool = config.kind === "words" ? wordsInPlay(WORDS, config) : categoriesInPlay(CATEGORIES, config);
     if (pool.length === 0) throw new RuleError("Every question is switched off. Turn some on in the question bank.");
     // New ones first, then those from longest ago.
@@ -111,33 +110,25 @@ export const scattergories = defineGame({
       .shuffle(pool)
       .sort((a, b) => (lastSeen.get(idOf(a)) ?? -1) - (lastSeen.get(idOf(b)) ?? -1));
 
-    const perRound = Math.min(config.questions, pool.length);
-    const usedLetters: string[] = [];
-    const sheets = Array.from({ length: config.rounds }, (_, round): Sheet => {
-      const task: Task = config.kind === "words" ? "added" : round % 3 === 2 ? "inside" : "starts";
-      const letters = [...LETTERS[task]].filter((l) => !usedLetters.includes(l));
-      const letter = config.letter === "any" ? random.pick(letters) : config.letter;
-      usedLetters.push(letter);
-      // Starts over if there are not enough for the whole game.
-      const questions = Array.from({ length: perRound }, (_, i) => order[(round * perRound + i) % order.length]!);
-      return { task, letter, questions };
-    });
+    const task: Task = config.kind === "words" ? "added" : gamesPlayed % 3 === 0 ? "inside" : "starts";
+    const recent = remembered.filter((id) => id.startsWith(LETTER)).slice(-LETTER_GAP);
+    const letters = [...LETTERS[task]].filter((letter) => !recent.includes(LETTER + letter));
+    const letter = config.letter === "any" ? random.pick(letters) : config.letter;
 
     setTimer("write", config.seconds * 1000);
     return {
       players: [...players],
       showNames: config.showNames,
-      sheets,
-      round: 0,
+      sheet: { task, letter, questions: order.slice(0, config.questions) },
       phase: "write",
       question: 0,
       answers: {},
       done: [],
       entries: [],
-      points: sheets.map(() => ({})),
+      points: {},
     };
   },
-  remember: (state) => [...new Set(state.sheets.flatMap((sheet) => sheet.questions.map(idOf)))],
+  remember: ({ sheet }) => [...sheet.questions.map(idOf), LETTER + sheet.letter],
 
   activePlayers: (state) => state.players,
   /** Who everyone is waiting for. */
@@ -148,7 +139,6 @@ export const scattergories = defineGame({
   },
 
   act: (state, player, action, ctx) => {
-    if (action.round !== state.round) return;
     if (action.type === "write") {
       if (state.phase !== "write" && state.phase !== "collect") return;
       state.answers[player] = action.answers.map((text) => text.trim());
@@ -165,20 +155,12 @@ export const scattergories = defineGame({
       if (entry.player === player) throw new RuleError("You cannot vote for your own answer");
       entry.votes[player] = action.vote;
     } else if (state.phase === "vote") {
-      const points = state.points[state.round]!;
+      const { points } = state;
       for (const entry of state.entries[state.question]!) {
         if (scoreOf(entry) > 0) points[entry.player] = (points[entry.player] ?? 0) + 1;
       }
       if (state.question + 1 < state.entries.length) ++state.question;
-      else state.phase = state.round + 1 < state.sheets.length ? "scores" : "over";
-    } else if (state.phase === "scores") {
-      ++state.round;
-      state.phase = "write";
-      state.question = 0;
-      state.answers = {};
-      state.done = [];
-      state.entries = [];
-      ctx.setTimer("write", ctx.config.seconds * 1000);
+      else state.phase = "over";
     }
   },
 
@@ -201,12 +183,9 @@ export const scattergories = defineGame({
   },
 
   view: (state, viewer) => {
-    const { round, phase, question } = state;
-    const sheet = state.sheets[round]!;
+    const { phase, question, sheet } = state;
     return {
       phase,
-      round,
-      rounds: state.sheets.length,
       question,
       sheet,
       myAnswers: (viewer && state.answers[viewer]) || [],
@@ -222,14 +201,13 @@ export const scattergories = defineGame({
               myVote: viewer === null ? null : (entry.votes[viewer] ?? null),
             }))
           : [],
-      points: state.points.slice(0, round + 1),
-      totals: Object.fromEntries(state.players.map((id) => [id, totalOf(state, id)])),
+      points: Object.fromEntries(state.players.map((id) => [id, state.points[id] ?? 0])),
     };
   },
 
   result: (state) => {
     if (state.phase !== "over") return null;
-    const scores = Object.fromEntries(state.players.map((id) => [id, totalOf(state, id)]));
+    const scores = Object.fromEntries(state.players.map((id) => [id, state.points[id] ?? 0]));
     const best = Math.max(...Object.values(scores));
     return { winners: best > 0 ? state.players.filter((id) => scores[id] === best) : [], scores };
   },
@@ -245,7 +223,7 @@ function stopWritingIfDone(state: State, ctx: Context): void {
 }
 
 function startVoting(state: State, ctx: Context): void {
-  const sheet = state.sheets[state.round]!;
+  const { sheet } = state;
   state.phase = "vote";
   state.question = 0;
   state.entries = sheet.questions.map((_, index) =>

@@ -18,6 +18,7 @@ Check here before building something for a game. How to add to it is in [AGENTS.
 | `AnswerList` | A sheet of numbered questions to type answers to, which says why an answer does not count. |
 | `useDraft` | Sending what a player is typing every so often, so it survives a crash or running out of time. |
 | `Segmented` | Picking one of a few short options, such as a vote. |
+| `TotalsTable` | Everyone's points over every game since the last reset, from `totals` in `BoardProps`. |
 | `useColor` | Turning `player.color` into a colour a canvas or 3D scene understands. |
 | `FitBoard` | Keeping a board of a fixed shape as large as possible. |
 | `Grid` | A board of square cells that can be tapped, such as tic-tac-toe or chess. |
@@ -57,6 +58,9 @@ connection messages. A game plugs into it with `defineGameUI`:
 | `fullscreen` | Hides the player list to give the board more room |
 
 The main menu looks the same for every game apart from its `icon` and `theme`, and needs nothing from the game.
+
+Points add up from game to game in the lobby and the Scores window, until the leader presses Reset. A game only
+needs to return `scores` from its `result`. Without scores, each win is one point.
 
 There are two kinds of settings. A game's rules are its `settings`, chosen by the leader in the lobby. Personal
 choices, such as sound and simple graphics, are in `src/prefs.ts` and apply to every game on that device. Read

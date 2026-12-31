@@ -183,6 +183,8 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
   setGame = (gameId: string) => this.#request({ type: "setGame", gameId });
   setConfig = (config: Config) => this.#request({ type: "setConfig", config });
   start = () => this.#request({ type: "start" });
+  /** Sets everyone's totals for the current game back to nothing. */
+  resetTotals = () => this.#request({ type: "resetTotals" });
   backToLobby = () => this.#request({ type: "backToLobby" });
   kick = (playerId: PlayerId) => this.#request({ type: "kick", playerId });
   makeLeader = (playerId: PlayerId) => this.#request({ type: "makeLeader", playerId });

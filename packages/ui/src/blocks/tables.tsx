@@ -1,3 +1,4 @@
+import type { Totals } from "@bored/client";
 import type { PlayerInfo } from "./players.js";
 
 export interface ScoreTableProps {
@@ -39,6 +40,38 @@ export function ScoreTable({ players, rows, total }: ScoreTableProps) {
           ))}
         </tr>
       </tfoot>
+    </table>
+  );
+}
+
+/** Points added up over every game since the last reset, best first. */
+export function TotalsTable({ totals, player }: { totals: Totals; player: (id: string) => PlayerInfo }) {
+  return (
+    <table className="bg-scores">
+      <thead>
+        <tr>
+          <th scope="col">Player</th>
+          <th scope="col">Last game</th>
+          <th scope="col">Won</th>
+          <th scope="col">Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        {[...totals.players]
+          .sort((a, b) => b.points - a.points || b.won - a.won)
+          .map(({ id, name, last, won, points }) => (
+            <tr key={id}>
+              <th scope="row" style={{ color: player(id).color }}>
+                {name}
+              </th>
+              <td>{last === null ? "-" : `+${last}`}</td>
+              <td>{won}</td>
+              <td>
+                <strong>{points}</strong>
+              </td>
+            </tr>
+          ))}
+      </tbody>
     </table>
   );
 }

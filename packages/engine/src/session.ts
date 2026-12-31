@@ -21,6 +21,8 @@ export interface SessionOptions<Config> {
   random?: Random;
   /** What these players had in earlier games, for `setup`. */
   remembered?: readonly string[];
+  /** Games finished since the totals were last reset, for `setup`. */
+  gamesPlayed?: number;
   /** Called after a timer changes the game. Other changes happen inside calls you make. */
   onChange?: () => void;
   /** Called if the rules crash inside a timer. The session has stopped by then. */
@@ -110,6 +112,7 @@ export class GameSession<State extends object = any, Action = any, View = any, C
     const state = definition.setup({
       ...this.#context(players, timers),
       remembered: options.remembered ?? [],
+      gamesPlayed: options.gamesPlayed ?? 0,
     });
     this.#current = this.#evaluate(state, players, timers, null);
     this.#schedule();

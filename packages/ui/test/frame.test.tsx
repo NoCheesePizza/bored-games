@@ -132,8 +132,19 @@ it("goes from an empty page to a finished game and back", async () => {
   await ann.press("Step");
   await ann.see("You won!");
   await bob.see("Ann won");
+  await ann.press("Play again");
+  await ann.press("Step");
+  await bob.press("Step");
+  await ann.press("Step");
+  await bob.press("Scores");
+  await bob.see("Total after 2 games");
+  expect(bob.view.queryByRole("button", { name: "Reset" })).toBeNull(); // only the leader can
+  await bob.press("Close");
   await ann.press("Back to lobby");
   await bob.see("Waiting for Ann to start");
+  await bob.see("Total after 2 games");
+  await ann.press("Reset");
+  await waitFor(() => expect(bob.view.queryByText(/Total after/)).toBeNull());
 }, 15_000);
 
 it("has a menu for each game, which remembers results", async () => {

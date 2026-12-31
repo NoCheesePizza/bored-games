@@ -74,7 +74,8 @@ Copy `games/tictactoe` for a flat game, `games/scattergories` for one with typin
 
 ### Rules to get right
 
-- Return `winners` from `result`, and `scores` if the game has them. The leaderboard uses both.
+- Return `winners` from `result`, and `scores` if the game has them. The leaderboard and the running totals use both. Do not
+  build several rounds into a game just to add up points: players press Play again, and the room adds them up.
 - `view(state, null)` is what spectators and a shared TV see. Never put secrets in it.
 - Return everyone who may act from `activePlayers`, including people who may react out of turn.
 - If players stay active from one round to the next, return the round from `step`. Otherwise a move

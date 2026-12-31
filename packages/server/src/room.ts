@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { GameSession, type GameDefinition, type PlayerId, type SessionSave } from "@bored/engine";
-import type { GameInfo, GameRecord, Remembered, RoomMember, RoomSave, RoomSnapshot, RoomStatus, SaveUpdate } from "@bored/protocol";
+import type { GameInfo, GameRecord, Remembered, RoomMember, RoomSave, RoomSnapshot, RoomStatus, SaveUpdate, Totals } from "@bored/protocol";
 import { RequestError } from "./errors.js";
 
 export interface RoomHooks {
@@ -28,6 +28,8 @@ export class Room {
   #autoUnpause = false;
 
   #record: GameRecord | null = null;
+  /** By game id. */
+  #totals: Record<string, Totals> = {};
   readonly #shared = new Map<string, GameRecord>();
   /** By game id. What anyone here has had before, longest ago first. */
   readonly #remembered = new Map<string, string[]>();
@@ -93,6 +95,7 @@ export class Room {
     this.#config = config;
     this.#notice = save.notice;
     this.#stopped = save.stopped;
+    this.#totals = save.totals ?? {};
     this.#leaderId = save.leaderId;
 
     const here = new Map(this.#members);
@@ -177,10 +180,35 @@ export class Room {
       })),
     };
     this.shareRecords([this.#record]);
+    this.#addToTotals(this.#record);
     return this.#record;
   }
 
+  #addToTotals({ id, gameId, players }: GameRecord): void {
+    const before = this.#totals[gameId];
+    // A finished game that was restored is already in there.
+    if (before?.lastId === id) return;
+    const lines = new Map((before?.players ?? []).map((line) => [line.id, { ...line, last: null as number | null }]));
+    for (const { id, name, won, score } of players) {
+      const line = lines.get(id) ?? { id, name, won: 0, points: 0, last: null };
+      const last = score ?? Number(won);
+      lines.set(id, { id, name, won: line.won + Number(won), points: line.points + last, last });
+    }
+    this.#totals[gameId] = { games: (before?.games ?? 0) + 1, lastId: id, players: [...lines.values()] };
+  }
+
+  resetTotals(id: PlayerId): void {
+    this.#requireLeader(id);
+    this.#requireNotPlaying();
+    // The finished game still on screen must not be added again.
+    this.#totals[this.#definition.id] = { games: 0, lastId: this.#record?.id ?? "", players: [] };
+    this.#restoredFrom = null;
+    this.hooks.onChange();
+  }
+
   snapshot(viewer: PlayerId): RoomSnapshot {
+    const record = this.#currentRecord();
+    const totals = this.#totals[this.#definition.id];
     return {
       code: this.code,
       gameInfo: gameInfo(this.#definition),
@@ -191,7 +219,8 @@ export class Room {
       game: this.#session?.snapshot(viewer) ?? null,
       notice: this.#notice,
       canContinue: this.#stopped !== null,
-      record: this.#currentRecord(),
+      record,
+      totals: totals?.games ? totals : null,
     };
   }
 
@@ -321,6 +350,7 @@ export class Room {
       players,
       config: this.#config,
       remembered: this.#remembered.get(this.#definition.id) ?? [],
+      gamesPlayed: this.#totals[this.#definition.id]?.games ?? 0,
       ...this.#sessionHooks,
     });
     this.#endSession(null);
@@ -377,6 +407,7 @@ export class Room {
 
   /** Everything worth saving, without the parts that change by themselves. */
   #content(): Omit<RoomSave, "format" | "uid" | "epoch" | "revision" | "savedAt"> {
+    this.#currentRecord(); // adds a game that has just finished to the totals
     return {
       code: this.code,
       gameId: this.#definition.id,
@@ -389,6 +420,7 @@ export class Room {
       notice: this.#notice,
       session: this.#session?.save() ?? null,
       stopped: this.#stopped,
+      totals: this.#totals,
     };
   }
 

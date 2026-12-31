@@ -17,6 +17,7 @@ import {
 } from "./context.js";
 import { LeaderboardDialog } from "./Leaderboard.js";
 import { PersonalSettingsDialog } from "./PersonalSettings.js";
+import { TotalsPanel } from "./TotalsPanel.js";
 import { Invite, LeaveButton, MemberList, SpectateToggle } from "./Room.js";
 
 const listNames = (names: string[]) => new Intl.ListFormat("en", { type: "conjunction" }).format(names);
@@ -47,6 +48,7 @@ export function Play({ room, ui }: { room: RoomSnapshot; ui: GameUI }) {
     active: game.active,
     act: (action) => attempt(() => client.act(action)),
     result: game.result,
+    totals: room.totals,
   };
 
   const won = !!board.me && !!game.result?.winners.includes(board.me);
@@ -102,11 +104,9 @@ export function Play({ room, ui }: { room: RoomSnapshot; ui: GameUI }) {
               {game.result.reason && `${game.result.reason}. `}
               {isLeader ? "Play again?" : `Waiting for ${player(room.leaderId).name} to choose what is next.`}
             </span>
-            {ui.Summary && (
-              <Button icon={faRankingStar} onClick={() => setDialog("summary")}>
-                Scores
-              </Button>
-            )}
+            <Button icon={faRankingStar} onClick={() => setDialog("summary")}>
+              Scores
+            </Button>
             {isLeader && (
               <span className="bg-row">
                 <Button kind="primary" icon={faRotateRight} onClick={() => void attempt(() => client.start())}>
@@ -171,9 +171,11 @@ export function Play({ room, ui }: { room: RoomSnapshot; ui: GameUI }) {
           </div>
         </Dialog>
       )}
-      {dialog === "summary" && ui.Summary && game.result && (
-        <Dialog title="Final scores" onClose={() => setDialog(null)}>
-          <ui.Summary {...board} />
+      {dialog === "summary" && game.result && (
+        <Dialog title="Scores" onClose={() => setDialog(null)}>
+          {ui.Summary && <ui.Summary {...board} />}
+          <TotalsPanel room={room} />
+          {!ui.Summary && !room.totals && <p className="bg-muted">The total is back to 0.</p>}
         </Dialog>
       )}
       {dialog === "leaderboard" && <LeaderboardDialog gameId={ui.id} onClose={() => setDialog(null)} />}
