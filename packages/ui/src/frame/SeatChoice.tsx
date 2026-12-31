@@ -12,7 +12,8 @@ export function SeatChoice({ room }: { room: RoomSnapshot }) {
   const attempt = useAttempt();
   const game = room.game!;
   const seated = game.players.includes(playerId!);
-  const free = game.players.map(playerInfo(room, playerId)).filter((p) => !p.connected);
+  const gone = game.players.map(playerInfo(room, playerId)).filter((p) => !p.connected);
+  const free = gone.filter((p) => room.members.find((m) => m.id === p.id)?.seatOpen);
   const [wasSeated, setWasSeated] = useState(seated);
   const [choosing, setChoosing] = useState(!seated && free.length > 0);
   if (seated !== wasSeated) {
@@ -27,6 +28,7 @@ export function SeatChoice({ room }: { room: RoomSnapshot }) {
     <>
       <div className="bg-notice">
         You are watching until the next game.
+        {free.length === 0 && gone.length > 0 && " Someone just lost connection. You can take their seat if they are not back in a minute."}
         {free.length > 0 && (
           <Button small icon={faChair} onClick={() => setChoosing(true)}>
             Take a seat

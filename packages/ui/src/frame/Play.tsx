@@ -18,9 +18,9 @@ import {
 import { PersonalSettingsDialog } from "./PersonalSettings.js";
 import { SeatChoice } from "./SeatChoice.js";
 import { TotalsPanel } from "./TotalsPanel.js";
-import { Invite, LeaveButton, MemberList } from "./Room.js";
+import { Invite, LeaveButton, MemberList, SkipButton } from "./Room.js";
 
-const listNames = (names: string[]) => new Intl.ListFormat("en", { type: "conjunction" }).format(names);
+export const listNames = (names: string[]) => new Intl.ListFormat("en", { type: "conjunction" }).format(names);
 
 export function Play({ room, ui, onClose }: { room: RoomSnapshot; ui: GameUI; onClose: () => void }) {
   const client = useClient();
@@ -38,6 +38,9 @@ export function Play({ room, ui, onClose }: { room: RoomSnapshot; ui: GameUI; on
   /** Teammates next to each other. */
   const strip = [...players].sort((a, b) => (a.team ?? 0) - (b.team ?? 0));
   const missing = players.filter((p) => !p.connected);
+
+  /** Holding everyone up while they are gone. */
+  const absent = game.paused || game.result ? [] : missing.filter((p) => game.active.includes(p.id));
 
   const isHost = room.hostId === playerId;
   const board: BoardProps = {
@@ -107,6 +110,12 @@ export function Play({ room, ui, onClose }: { room: RoomSnapshot; ui: GameUI; on
             </Button>
           </div>
         )}
+        {isHost && room.gameInfo.canSkip && absent.map((p) => (
+          <div key={p.id} className="bg-notice">
+            {p.name} is disconnected, and it is their turn.
+            <SkipButton player={p} />
+          </div>
+        ))}
         {game.result && (
           <div className="bg-panel">
             <span>{game.result.reason ?? "The game is over."}</span>

@@ -85,6 +85,13 @@ function ConnectionStatus() {
       </div>
     );
   }
+  if (status === "updating") {
+    return (
+      <div className="bg-connection bg-notice" role="status">
+        The games are being updated. This page carries on by itself once that is done.
+      </div>
+    );
+  }
   if (status === "replaced") {
     return (
       <div className="bg-connection bg-notice" role="alert">

@@ -1,4 +1,5 @@
 import type { PlayerId } from "@bored/engine";
+import { OUTDATED } from "@bored/protocol";
 import type {
   ClientToServerEvents,
   ErrorCode,
@@ -24,9 +25,10 @@ export type { SaveStorage, SaveSummary } from "./saves.js";
 /**
  * - `connecting`: first connection. This can take a minute if the server was asleep.
  * - `reconnecting`: the connection dropped and is being restored automatically.
+ * - `updating`: this page and the server were built from different code. Keeps trying until they match.
  * - `replaced`: the same player opened another tab. Call `takeOver()` to play here instead.
  */
-export type ConnectionStatus = "connecting" | "online" | "reconnecting" | "replaced" | "closed";
+export type ConnectionStatus = "connecting" | "online" | "reconnecting" | "updating" | "replaced" | "closed";
 
 export interface ClientState<View = unknown, Config = unknown> {
   status: ConnectionStatus;
@@ -63,6 +65,11 @@ export interface GameClientOptions {
   probeTimeoutMs?: number;
   /** Give up on a connection attempt that gets no answer after this long, and try again. */
   connectTimeoutMs?: number;
+  /** Identifies the code this was built from. Only connects to a server with the same version. */
+  version?: string;
+  /** Called whenever the server turns out to have another version, for example to reload the page. */
+  onOutdated?: () => void;
+  outdatedRetryMs?: number;
 }
 
 interface Pending {
@@ -86,6 +93,12 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
   readonly #probeTimeoutMs: number;
   readonly #storage: SaveStorage;
   readonly #idKey: string;
+  /** Says that this player is in a room, to know after reopening the page that it is gone. */
+  readonly #inRoomKey: string;
+  readonly #version: string | undefined;
+  readonly #onOutdated: (() => void) | undefined;
+  readonly #outdatedRetryMs: number;
+  #outdatedTimer: ReturnType<typeof setTimeout> | undefined;
   readonly #saves: SaveStore;
   readonly #memory: MemoryStore;
   /** The room that knows what this player remembers. A restored room has to be told again. */
@@ -110,10 +123,17 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
     storage,
     probeTimeoutMs = 2500,
     connectTimeoutMs = 5000,
+    version,
+    onOutdated,
+    outdatedRetryMs = 5000,
   }: GameClientOptions) {
     this.#probeTimeoutMs = probeTimeoutMs;
     this.#storage = safeStorage(storage);
     this.#idKey = `bored-games:player:${profile}`;
+    this.#inRoomKey = `bored-games:in-room:${profile}`;
+    this.#version = version;
+    this.#onOutdated = onOutdated;
+    this.#outdatedRetryMs = outdatedRetryMs;
     const savedId = this.#storage.getItem(this.#idKey);
     this.#id = savedId && ID_PATTERN.test(savedId) ? savedId : randomId(12);
     this.#storage.setItem(this.#idKey, this.#id);
@@ -122,7 +142,7 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
     this.#state = { ...this.#state, saves: this.#saves.list() };
 
     this.#socket = io(url, {
-      auth: (send) => send({ playerId: this.#id }),
+      auth: (send) => send({ playerId: this.#id, version: this.#version }),
       // Connecting straight to WebSocket is faster. Polling is for networks that block it.
       transports: ["websocket", "polling"],
       tryAllTransports: true,
@@ -133,7 +153,13 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
     });
 
     this.#socket.on("room", (update) => this.#onRoom(update));
-    this.#socket.on("games", (games) => this.#set({ games }));
+    this.#socket.on("games", (games, version) => {
+      if (this.#version !== undefined && version !== this.#version) this.#waitForUpdate();
+      else this.#set({ games });
+    });
+    this.#socket.on("connect_error", (error) => {
+      if (error.message === OUTDATED) this.#waitForUpdate();
+    });
     this.#socket.on("rooms", (rooms) => this.#set({ rooms }));
     this.#socket.on("save", (update) => this.#onSave(update));
     this.#socket.on("remembered", (remembered) => this.#memory.add(remembered));
@@ -143,7 +169,8 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
       this.#socket.disconnect();
     });
     this.#socket.on("disconnect", (reason) => {
-      if (this.#state.status === "replaced" || this.#state.status === "closed") return;
+      const { status } = this.#state;
+      if (status === "replaced" || status === "closed" || status === "updating") return;
       this.#noteStopped();
       this.#set({ status: "reconnecting" });
       // The library only reconnects by itself when the server did not close the connection.
@@ -178,6 +205,9 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
   /** Sets everyone's totals for the current game back to nothing. */
   resetTotals = () => this.#request({ type: "resetTotals" });
   backToLobby = () => this.#request({ type: "backToLobby" });
+  /** Move on without waiting for a player whose turn it is, if `gameInfo.canSkip` is true. */
+  skipTurn = (playerId: PlayerId) => this.#request({ type: "skipTurn", playerId });
+  /** Remove someone. The game carries on without them if `gameInfo.canLeave` is true and enough players are left. */
   kick = (playerId: PlayerId) => this.#request({ type: "kick", playerId });
   makeHost = (playerId: PlayerId) => this.#request({ type: "makeHost", playerId });
 
@@ -259,6 +289,7 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
   };
 
   close = (): void => {
+    clearTimeout(this.#outdatedTimer);
     this.#set({ status: "closed" });
     this.#rejectAll(new GameError("closed", "The connection was closed"));
     if (typeof window !== "undefined") window.removeEventListener("online", this.checkConnection);
@@ -270,8 +301,20 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
     if (document.visibilityState === "visible") this.checkConnection();
   };
 
+  /** Either the server or this page is about to be updated, so try again until they are the same. */
+  #waitForUpdate(): void {
+    this.#set({ status: "updating" });
+    this.#socket.disconnect();
+    this.#onOutdated?.();
+    clearTimeout(this.#outdatedTimer);
+    this.#outdatedTimer = setTimeout(() => this.#socket.connect(), this.#outdatedRetryMs);
+  }
+
   #onRoom(update: RoomUpdate): void {
     const previous = this.#state;
+    const wasInRoom = previous.room !== null || this.#storage.getItem(this.#inRoomKey) !== null;
+    if (update.room) this.#storage.setItem(this.#inRoomKey, "yes");
+    else this.#storage.removeItem(this.#inRoomKey);
     this.#clockOffset = update.serverNow - Date.now();
     if (!update.room && (update.reason === "left" || update.reason === "kicked")) this.#dropIfUnplayed(this.#roomUid);
     if (!update.room) this.#roomUid = this.#sharedWith = null;
@@ -279,7 +322,7 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
       status: "online",
       playerId: update.you,
       room: update.room as RoomSnapshot<View, Config> | null,
-      leftBecause: update.room ? null : previous.room ? (update.reason ?? "none") : previous.leftBecause,
+      leftBecause: update.room ? null : wasInRoom ? (update.reason ?? "none") : previous.leftBecause,
       saves: this.#saves.list(),
     });
     // The server always sends the room first after connecting, so anything unanswered was lost.

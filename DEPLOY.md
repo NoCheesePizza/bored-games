@@ -31,7 +31,9 @@ need to load their save in a new room.
 
 - **Updating the server interrupts games.** Everyone gets a final save, which the host of a new room can load. Changes
   that only affect the website or tests do not restart the server.
-- **The server and website update separately.** If a change affects both, refresh once both are done.
+- **The server and website update separately.** If a change affects both, open pages say that the games are being
+  updated until both are done, then carry on by themselves. If Render does not deploy on its own, press
+  **Manual Deploy > Deploy latest commit**, because nobody can play until then.
 - **The free server sleeps** after 15 minutes without traffic, and takes about a minute to wake up.
   An open page counts as traffic. Free hours are shared by all free services in a Render workspace.
 - **A failed check or website deploy also stops Render from updating.** Look at the Actions tab.

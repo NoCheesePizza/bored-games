@@ -84,7 +84,8 @@ Change `state` directly. If `act` throws, the move is undone completely.
 | Questions that should not repeat | Return their ids from `remember`, and avoid `ctx.remembered` in `setup` |
 | Rounds where players stay active | Return the round number from `step`, so late moves are rejected |
 | Teams | Return true from `teams(config)`, and look up each player's team with `ctx.team(id)` in `setup` |
-| Players leaving part way | Write `onLeave`, otherwise the game ends |
+| Players leaving or being removed part way | Write `onLeave`, otherwise the game ends. It also ends with fewer than `minPlayers` left. |
+| Turns the host can skip | Write `onSkip`. Finish or drop what the player was doing, then move on. |
 
 Store player ids as whole values or keys, never inside a longer string that you take apart again. That is
 how someone new can take over a disconnected player's place without any code in the game.
@@ -152,15 +153,22 @@ as long as nobody has moved yet.
 
 | Who is gone | What happens |
 |---|---|
-| One player | Their seat is kept, and the game carries on. Opening the page again puts them straight back in. |
+| One player | Their seat is kept, and the game carries on. Opening the page again puts them straight back in. If it is their turn, the host can skip it (`skipTurn(playerId)`). |
 | The host | The same. After a minute, someone who is connected becomes the host, and stays the host. |
-| Everyone | The room waits 10 minutes (`emptyRoomMs`), and anyone who opens the page is put straight back in. After that, load the save. |
+| Everyone playing | The game pauses until the first of them is back. |
+| Everyone in the room | The room waits 10 minutes (`emptyRoomMs`), and anyone who opens the page is put straight back in. After that, load the save. |
 | The server | Everyone is sent to the main menu. The host of a new room loads the save, which brings everyone back. |
 
-Someone who joins during a game can take over a disconnected player's seat, with their cards, points and
-totals, or watch until the next game. The new player keeps the seat for good. When the original player comes
+Once a player has been gone for a minute (`seatHoldMs`, shown as `member.seatOpen`), someone who joins during the
+game can take over their seat, with their cards, points and totals. Otherwise they watch until the next game. The new player keeps the seat for good. When the original player comes
 back they are a newcomer too, and can take another disconnected player's seat or watch. This is also how
 someone comes back on another device.
+
+The host can remove anyone with `kick(playerId)`. The game carries on without them if it has `onLeave` and enough
+players are left. Otherwise it ends, and can be continued if they come back.
+
+If the website and server were built from different code (`version.ts`), the page says that the games are being
+updated, and reloads or connects by itself once they match.
 
 ## Totals
 

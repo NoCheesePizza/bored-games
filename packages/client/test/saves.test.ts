@@ -133,7 +133,7 @@ it("gives a disconnected player's seat to a newcomer for good", async () => {
   expect(c.getState().room!.game!.players).toHaveLength(2); // only watching
   await expect(c.takeSeat(bob)).rejects.toThrow("is back");
   proxy.block();
-  await until(c, (s) => s.room?.members.some((m) => m.id === bob && !m.connected));
+  await until(c, (s) => s.room?.members.some((m) => m.id === bob && m.seatOpen));
   await expect(a.takeSeat(bob)).rejects.toThrow("already have a seat");
   await c.takeSeat(bob);
   expect(c.getState().room!.game!.view.secret).toBe(secret);
@@ -149,7 +149,7 @@ it("gives a disconnected player's seat to a newcomer for good", async () => {
   const ann = a.getState().playerId!;
   await expect(b.takeSeat(ann)).rejects.toThrow("is back");
   a.close();
-  await until(b, (s) => s.room?.members.some((m) => m.id === ann && !m.connected));
+  await until(b, (s) => s.room?.members.some((m) => m.id === ann && m.seatOpen));
   await b.takeSeat(ann);
   expect(b.getState().room!.hostId).toBe(bob); // Ann was the host
   await c.act(1);
@@ -176,6 +176,7 @@ it("lets a newcomer into a loaded game that is waiting for someone", async () =>
   const c = connect("c");
   await c.joinRoom(a.getState().room!.code, "Cat");
   expect(c.getState().room!.game!.paused).toBe(true);
+  await until(c, (s) => s.room?.members.some((m) => m.id === bob && m.seatOpen));
   await c.takeSeat(bob);
   expect(c.getState().room!.game!.paused).toBe(false);
 }, 15_000);

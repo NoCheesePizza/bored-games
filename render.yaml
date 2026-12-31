@@ -18,6 +18,7 @@ services:
         - packages/engine/**
         - packages/protocol/**
         - packages/server/**
+        - version.ts
         - package.json
         - package-lock.json
       ignoredPaths:

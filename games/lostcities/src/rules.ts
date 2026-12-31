@@ -325,6 +325,37 @@ export const lostcities = defineGame({
     }
   },
 
+  onSkip: (state, player) => {
+    const seat = state.seats[player]!;
+    if (state.phase.name === "start") {
+      // Their card is already down, so the path needs someone on it. Keep the researcher for them to choose.
+      const waiting = state.explorers.filter((e) => e.owner === player && !e.color);
+      const explorer = waiting.find((e) => !e.researcher) ?? waiting[0]!;
+      explorer.color = state.phase.color;
+      step(state, explorer);
+      if (state.ended) return;
+    }
+    if (state.phase.name !== "play") {
+      seat.hand.push(state.deck.pop()!);
+      if (state.deck.length === 0) state.ended = "deck";
+    }
+    ++state.turn;
+    state.phase = { name: "play" };
+  },
+
+  /** Their hand goes back into the deck, and everything they had on the table is removed. */
+  onLeave: (state, player, { random }) => {
+    const turn = state.turn % state.order.length;
+    const index = state.order.indexOf(player);
+    if (index === turn) state.phase = { name: "play" };
+    state.order.splice(index, 1);
+    state.turn = (index < turn ? turn - 1 : turn) % state.order.length;
+    state.deck = random.shuffle([...state.deck, ...state.seats[player]!.hand]);
+    delete state.seats[player];
+    state.explorers = state.explorers.filter((e) => e.owner !== player);
+    state.crossings = state.crossings.filter((id) => id !== player);
+  },
+
   view: (state, viewer) => ({
     order: state.order,
     turn: state.turn,

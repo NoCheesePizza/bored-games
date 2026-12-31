@@ -3,7 +3,7 @@ import { defineGame, RuleError, type PlayerId } from "@bored/engine";
 import { createGameServer, type GameServer, type GameServerOptions } from "@bored/server";
 import { onTestFinished, vi } from "vitest";
 import { z } from "zod";
-import { GameClient, type ClientState } from "../src/index.js";
+import { GameClient, type ClientState, type GameClientOptions } from "../src/index.js";
 
 /** Players take turns adding to a total. Each has a secret, and a timer can skip slow players. */
 export const adding = defineGame({
@@ -39,6 +39,7 @@ export const adding = defineGame({
     if (s.skipped === 50) throw new Error("bug in the timer");
     ctx.setTimer("turn", ctx.config.turnMs);
   },
+  onSkip: (s) => void ++s.turn,
   view: (s, viewer) => ({
     total: s.total,
     skipped: s.skipped,
@@ -114,6 +115,7 @@ export async function setup(options: Partial<GameServerOptions> = {}) {
       pingIntervalMs: 100,
       pingTimeoutMs: 200,
       saveIntervalMs: 20,
+      seatHoldMs: 50,
       logError: (message) => errors.push(message),
       ...options,
       ...overrides,
@@ -136,7 +138,7 @@ export async function setup(options: Partial<GameServerOptions> = {}) {
     proxy,
     errors,
     /** The same name is the same player, as if using the same browser. */
-    connect(name: string, { viaProxy = false } = {}): Client {
+    connect(name: string, { viaProxy = false, ...more }: { viaProxy?: boolean } & Partial<GameClientOptions> = {}): Client {
       const saved = storages.get(name) ?? new Map<string, string>();
       storages.set(name, saved);
       const client: Client = new GameClient({
@@ -148,6 +150,7 @@ export async function setup(options: Partial<GameServerOptions> = {}) {
         },
         probeTimeoutMs: 100,
         connectTimeoutMs: 500,
+        ...more,
       });
       clients.push(client);
       return client;

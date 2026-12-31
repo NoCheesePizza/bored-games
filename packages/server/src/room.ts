@@ -9,18 +9,23 @@ export interface RoomHooks {
   logError(message: string, error: unknown): void;
 }
 
-export function gameInfo({ id, name, minPlayers, maxPlayers }: GameDefinition): GameInfo {
-  return { id, name, minPlayers, maxPlayers };
+export function gameInfo({ id, name, minPlayers, maxPlayers, onSkip, onLeave }: GameDefinition): GameInfo {
+  return { id, name, minPlayers, maxPlayers, canSkip: !!onSkip, canLeave: !!onLeave };
 }
+
+type Member = Omit<RoomMember, "seatOpen">;
 
 /** People, seats and the host role around one game at a time. Knows nothing about sockets. */
 export class Room {
   /** In seat order. */
-  readonly #members = new Map<PlayerId, RoomMember>();
+  readonly #members = new Map<PlayerId, Member>();
   /** Everyone's team, including people who left, so they get it back if they return. */
   readonly #teams = new Map<PlayerId, number>();
   /** Names of people who lost their place to someone else, for when they come back as a newcomer. */
   readonly #replaced = new Map<PlayerId, string>();
+  /** Running for everyone who is disconnected, until someone else may take their place. */
+  readonly #seatTimers = new Map<PlayerId, ReturnType<typeof setTimeout>>();
+  readonly #openSeats = new Set<PlayerId>();
   #definition: GameDefinition;
   #config: unknown;
   #session: GameSession | null = null;
@@ -28,8 +33,8 @@ export class Room {
   #hostTimer: ReturnType<typeof setTimeout> | undefined;
   #notice: string | null = null;
   #stopped: RoomSave["stopped"] = null;
-  /** Resume by itself once every player is back. Off when someone paused on purpose. */
-  #autoUnpause = false;
+  /** Who has to be back for a paused game to resume by itself. Nobody can do that if someone paused on purpose. */
+  #resumeWhen: "all" | "any" | null = null;
 
   /** By game id. */
   #totals: Record<string, Totals> = {};
@@ -47,6 +52,7 @@ export class Room {
     definition: GameDefinition,
     private readonly hooks: RoomHooks,
     private readonly hostTimeoutMs: number,
+    private readonly seatHoldMs: number,
   ) {
     this.#definition = definition;
     this.#config = structuredClone(definition.defaultConfig);
@@ -100,7 +106,7 @@ export class Room {
 
     this.#session?.dispose();
     this.#session = session;
-    this.#autoUnpause = true;
+    this.#resumeWhen = "all";
     this.#definition = definition;
     this.#config = config;
     this.#notice = save.notice;
@@ -109,14 +115,14 @@ export class Room {
 
     const here = new Map(this.#members);
     this.#members.clear();
-    for (const { id, name, spectating, team } of save.members) {
+    for (const { id, name, spectating, team, color } of save.members) {
       const { name: newName = name, connected = false } = here.get(id) ?? {};
-      this.#members.set(id, { id, name: newName, spectating, team, connected });
+      this.#members.set(id, { id, name: newName, spectating, team, connected, color: this.#colorFor(color) });
       this.#teams.set(id, team);
     }
     for (const [id, member] of here) {
       if (this.#members.has(id)) continue;
-      this.#members.set(id, member);
+      this.#members.set(id, { ...member, color: this.#colorFor(member.color) });
     }
 
     this.#uid = save.uid;
@@ -125,6 +131,7 @@ export class Room {
     this.#restoredFrom = goingBack ? null : { epoch: save.epoch, revision: save.revision };
     this.#lastSaved = JSON.stringify(this.#content());
 
+    for (const id of this.#members.keys()) this.#holdSeat(id);
     for (const player of session?.players ?? []) {
       session!.setConnected(player, this.#members.get(player)?.connected ?? false);
     }
@@ -217,7 +224,7 @@ export class Room {
       gameInfo: gameInfo(this.#definition),
       status: this.status,
       hostId: this.#hostId,
-      members: [...this.#members.values()].map((member) => ({ ...member })),
+      members: [...this.#members.values()].map((member) => ({ ...member, seatOpen: this.#openSeats.has(member.id) })),
       config: this.#config,
       teams: this.#hasTeams,
       game: this.#session?.snapshot(viewer) ?? null,
@@ -230,7 +237,7 @@ export class Room {
   add(id: PlayerId, name: string): void {
     // Someone from a restored game, coming back by typing the code.
     if (this.#members.has(id)) return this.setConnected(id, true);
-    this.#members.set(id, { id, name, connected: true, spectating: false, team: this.#teamFor(id) });
+    this.#members.set(id, { id, name, connected: true, spectating: false, team: this.#teamFor(id), color: this.#colorFor() });
     if (!this.#hostId) this.#hostId = id;
     this.#replaced.delete(id);
     this.hooks.onChange();
@@ -240,6 +247,7 @@ export class Room {
     const member = this.#members.get(id);
     if (!member) return;
     this.#members.delete(id);
+    this.#holdSeat(id);
     this.#restoredFrom = null;
     if (id === this.#hostId) this.#chooseHost();
     this.#removeFromGame(member);
@@ -252,6 +260,7 @@ export class Room {
     const member = this.#members.get(id);
     if (!member || member.connected === connected) return;
     member.connected = connected;
+    this.#holdSeat(id);
 
     const host = this.#members.get(this.#hostId);
     if (id === this.#hostId && !connected) {
@@ -266,6 +275,7 @@ export class Room {
 
     this.#guard("onPresence", () => this.#session?.setConnected(id, connected));
     this.#unpauseIfReady();
+    this.#pauseIfDeserted();
     this.hooks.onChange();
   }
 
@@ -275,6 +285,9 @@ export class Room {
     const seat = this.#members.get(target);
     if (!seat || id === target) throw new RequestError("bad_request", "That player is not in this room");
     if (seat.connected) throw new RequestError("not_allowed", `${seat.name} is back, so their seat is taken`);
+    if (!this.#openSeats.has(target)) {
+      throw new RequestError("not_allowed", `${seat.name} may still come back. Try again in a minute.`);
+    }
     const session = this.#session;
     if (this.status === "playing") {
       if (session!.players.includes(id)) throw new RequestError("not_allowed", "You already have a seat in this game");
@@ -299,12 +312,13 @@ export class Room {
     const members = [...this.#members.values()].filter((member) => member !== me);
     this.#members.clear();
     for (const member of members) {
-      const next = member === seat ? { ...me, spectating: false, team: seat.team } : member;
+      const next = member === seat ? { ...me, spectating: false, team: seat.team, color: seat.color } : member;
       this.#members.set(next.id, next);
     }
     this.#teams.set(id, seat.team);
     this.#teams.delete(target);
     this.#replaced.set(target, seat.name);
+    this.#holdSeat(target);
     if (this.#hostId === target) {
       clearTimeout(this.#hostTimer);
       this.#hostTimer = undefined;
@@ -346,11 +360,20 @@ export class Room {
     this.hooks.onChange();
   }
 
+  /** Move on without waiting for a player, usually because they are gone. */
+  skipTurn(id: PlayerId, target: PlayerId): void {
+    this.#requireHost(id);
+    if (!this.#session) throw new RequestError("not_allowed", "No game is being played");
+    this.#session.skip(target);
+    this.#restoredFrom = null;
+    this.hooks.onChange();
+  }
+
   /** Anyone can pause, and anyone can carry on without waiting for missing players. */
   setPaused(paused: boolean): void {
     const session = this.#session;
     if (!session || this.status !== "playing") throw new RequestError("not_allowed", "No game is being played");
-    this.#autoUnpause = false;
+    this.#resumeWhen = null;
     if (paused) session.pause();
     else this.#guard("onPresence", () => session.unpause());
     this.hooks.onChange();
@@ -370,11 +393,12 @@ export class Room {
     }
     this.#endSession(null);
     this.#session = session;
-    this.#autoUnpause = true;
+    this.#resumeWhen = "all";
     const names = new Map(stopped.names);
     for (const id of session.players) {
       const member = this.#members.get(id);
-      if (!member) this.#members.set(id, { id, name: names.get(id) ?? "?", connected: false, spectating: false, team: this.#teamFor(id) });
+      if (!member) this.#members.set(id, { id, name: names.get(id) ?? "?", connected: false, spectating: false, team: this.#teamFor(id), color: this.#colorFor() });
+      this.#holdSeat(id);
       session.setConnected(id, member?.connected ?? false);
     }
     this.#unpauseIfReady();
@@ -449,6 +473,7 @@ export class Room {
 
   dispose(): void {
     clearTimeout(this.#hostTimer);
+    for (const timer of this.#seatTimers.values()) clearTimeout(timer);
     this.#endSession(null);
   }
 
@@ -467,6 +492,15 @@ export class Room {
       this.#teams.set(id, team);
     }
     return team;
+  }
+
+  /** The wanted colour if nobody has it, or else the first free one. */
+  #colorFor(wanted = -1): number {
+    const used = new Set([...this.#members.values()].map((m) => m.color));
+    if (wanted >= 0 && !used.has(wanted)) return wanted;
+    let color = 0;
+    while (used.has(color)) ++color;
+    return color;
   }
 
   readonly #sessionHooks = {
@@ -494,7 +528,7 @@ export class Room {
       gameName: this.#definition.name,
       gameVersion: this.#definition.saveVersion ?? 1,
       config: this.#config,
-      members: [...this.#members.values()].map(({ id, name, spectating, team }) => ({ id, name, spectating, team })),
+      members: [...this.#members.values()].map(({ id, name, spectating, team, color }) => ({ id, name, spectating, team, color })),
       status: this.status,
       notice: this.#notice,
       session: this.#session?.save() ?? null,
@@ -512,10 +546,34 @@ export class Room {
 
   #unpauseIfReady(): void {
     const session = this.#session;
-    if (!session?.paused || !this.#autoUnpause) return;
-    if (!session.players.every((id) => this.#members.get(id)?.connected)) return;
-    this.#autoUnpause = false;
+    if (!session?.paused || !this.#resumeWhen) return;
+    const isHere = (id: PlayerId) => this.#members.get(id)?.connected;
+    if (!(this.#resumeWhen === "all" ? session.players.every(isHere) : session.players.some(isHere))) return;
+    this.#resumeWhen = null;
     this.#guard("onPresence", () => session.unpause());
+  }
+
+  /** Stops the clock while none of the players are here. The first one back starts it again. */
+  #pauseIfDeserted(): void {
+    const session = this.#session;
+    if (!session || session.paused || session.result) return;
+    if (session.players.some((id) => this.#members.get(id)?.connected)) return;
+    session.pause();
+    this.#resumeWhen = "any";
+  }
+
+  /** Keeps the place of someone who is disconnected for a while. For anyone else, forgets that it was open. */
+  #holdSeat(id: PlayerId): void {
+    clearTimeout(this.#seatTimers.get(id));
+    this.#seatTimers.delete(id);
+    this.#openSeats.delete(id);
+    if (this.#members.get(id)?.connected !== false) return;
+    const open = () => {
+      this.#seatTimers.delete(id);
+      this.#openSeats.add(id);
+      this.hooks.onChange();
+    };
+    this.#seatTimers.set(id, setTimeout(open, this.seatHoldMs));
   }
 
   #startHostTimer(): void {
@@ -541,13 +599,14 @@ export class Room {
     this.#hostId = (members.find((m) => m.connected) ?? current ?? members[0])?.id ?? "";
   }
 
-  #removeFromGame(member: RoomMember): void {
+  #removeFromGame(member: Member): void {
     this.#guard("onLeave", () => {
       if (this.#session?.leave(member.id) === false) {
         this.#stopSession(`The game ended because ${member.name} left`, member);
       }
     });
     this.#unpauseIfReady();
+    this.#pauseIfDeserted();
   }
 
   /** For changes nobody asked for as a move. If the rules fail here the game cannot carry on. */
@@ -565,7 +624,7 @@ export class Room {
   }
 
   /** End a game that was not over yet, keeping it so it can be continued. */
-  #stopSession(notice: string | null, leaving?: RoomMember): void {
+  #stopSession(notice: string | null, leaving?: Member): void {
     const session = this.status === "playing" ? this.#session!.save() : null;
     this.#endSession(notice);
     if (!session) return;
@@ -582,6 +641,6 @@ export class Room {
     this.#notice = notice;
     this.#stopped = null;
     this.#restoredFrom = null;
-    this.#autoUnpause = false;
+    this.#resumeWhen = null;
   }
 }

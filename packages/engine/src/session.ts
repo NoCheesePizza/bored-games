@@ -225,12 +225,21 @@ export class GameSession<State extends object = any, Action = any, View = any, C
     }
   }
 
+  /** Skips the turn of a player who can act right now. */
+  skip(player: PlayerId): void {
+    const { onSkip } = this.#definition;
+    if (!onSkip) throw new RuleError("Turns cannot be skipped in this game");
+    if (this.paused) throw new RuleError("The game is paused");
+    if (!this.#current.active.includes(player)) throw new RuleError("It is not their turn anymore");
+    this.#change((state, ctx) => onSkip(state, player, ctx));
+  }
+
   /** Returns false if the game cannot continue without this player. */
   leave(player: PlayerId): boolean {
     const { players, result } = this.#current;
     if (result || !players.includes(player)) return true;
     const remaining = players.filter((id) => id !== player);
-    if (!this.#definition.onLeave || remaining.length === 0) return false;
+    if (!this.#definition.onLeave || remaining.length < this.#definition.minPlayers) return false;
     this.#change((state, ctx) => this.#definition.onLeave!(state, player, ctx), remaining);
     this.#connected.delete(player);
     this.#wanted.delete(player);

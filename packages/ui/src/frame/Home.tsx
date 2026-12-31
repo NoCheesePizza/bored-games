@@ -1,6 +1,6 @@
 import type { RoomListing } from "@bored/client";
 import { faGear, faPlus, faRightToBracket, faTrash } from "@fortawesome/free-solid-svg-icons";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, Field, useToast } from "../blocks/basics.js";
 import { Icon } from "../blocks/icon.js";
 import { getPrefs, setPref } from "../prefs.js";
@@ -22,10 +22,17 @@ export function Home({ games }: { games: GameUI[] }) {
   const toast = useToast();
   const { status, rooms, leftBecause, games: running } = useClientState();
   // Links to a room have its code in them, so only that room is shown.
-  const [wanted, setWanted] = useState(() => (leftBecause ? "" : location.hash.slice(1).toUpperCase()));
+  const [linked] = useState(() => (leftBecause ? "" : location.hash.slice(1).toUpperCase()));
+  const [wanted, setWanted] = useState(linked);
   const [busy, setBusy] = useState(false);
   const [settings, setSettings] = useState(false);
   const name = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    // The address still had the room this player was in, and it is gone.
+    if (!linked || !leftBecause || !rooms || rooms.some((room) => room.code === linked)) return;
+    setWanted((now) => (now === linked ? "" : now));
+  }, [linked, leftBecause, rooms]);
 
   const available = (running ?? []).filter((info) => games.some((ui) => ui.id === info.id));
   const ready = status === "online" && !busy;

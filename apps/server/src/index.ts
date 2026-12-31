@@ -12,7 +12,7 @@ const running = enabled ? games.filter((game) => enabled.includes(game.id)) : ga
 /** Comma-separated sites allowed to connect. Leave it unset to allow any. */
 const origins = list(process.env.ORIGINS) ?? "*";
 
-const server = createGameServer({ games: running, origins });
+const server = createGameServer({ games: running, origins, version: process.env.SOURCE_VERSION });
 void server.listen(Number(process.env.PORT ?? 8080)).then((port) => {
   console.log(`Listening on ${port} with ${running.map((game) => game.name).join(", ") || "no games"}`);
 });

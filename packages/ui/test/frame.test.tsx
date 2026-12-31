@@ -33,6 +33,7 @@ const race = defineGame({
     ++s.steps;
     ++s.turn;
   },
+  onSkip: (state) => void ++state.turn,
   view: ({ steps }) => ({ steps }),
   result: (s) => (s.steps >= s.goal ? { winners: [s.players[(s.turn - 1) % s.players.length]!] } : null),
 });
@@ -70,7 +71,7 @@ const problems = async (container: HTMLElement) =>
   );
 
 const makeServer = () =>
-  createGameServer({ games: [race, { ...race, id: "table", name: "Table" }], origins: "*", pingIntervalMs: 100, pingTimeoutMs: 300, saveIntervalMs: 10, logError: () => {} });
+  createGameServer({ games: [race, { ...race, id: "table", name: "Table" }], origins: "*", pingIntervalMs: 100, pingTimeoutMs: 300, saveIntervalMs: 10, seatHoldMs: 300, logError: () => {} });
 
 let server: ReturnType<typeof makeServer>;
 let port: number;
@@ -269,6 +270,7 @@ it("gives a seat back on another device", async () => {
   const phone = open("phone");
   await phone.type("Your name", "Bob");
   await phone.press(/^(?!Close).*Ann's room/);
+  await phone.press("Take a seat"); // once Bob has been gone for a while
   await phone.see("This game has already started");
   expect(await problems(phone.container)).toEqual([]);
   await phone.press("Watch");
@@ -277,6 +279,28 @@ it("gives a seat back on another device", async () => {
   await phone.press("Take over from Bob");
   await phone.press("Step");
   await phone.see("You won!");
+}, 15_000);
+
+it("lets the host skip someone who is gone, and warns before starting without them", async () => {
+  const { ann, bob } = await openRoom();
+  const cat = open("cat");
+  await cat.type("Your name", "Cat");
+  await cat.press(/^(?!Close).*Ann's room/);
+  await ann.press("Start game");
+  await ann.press("Step");
+  bob.client.close();
+  await ann.see("Bob is disconnected, and it is their turn");
+  expect(cat.view.queryByRole("button", { name: "Skip turn" })).toBeNull();
+  expect(await problems(ann.container)).toEqual([]);
+  await ann.press("Skip turn");
+  await cat.press("Step");
+  await cat.press("Back to room");
+  await ann.press("Back to room");
+  const ask = vi.fn(() => false);
+  vi.stubGlobal("confirm", ask);
+  await ann.press("Start game");
+  expect(ask).toHaveBeenCalledWith("Bob is disconnected and would miss this game. Start without them?");
+  expect(ann.client.getState().room!.status).toBe("finished");
 }, 15_000);
 
 it("keeps the menu when a board crashes", async () => {

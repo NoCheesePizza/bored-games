@@ -10,6 +10,7 @@ const LINES = [
 interface State {
   players: PlayerId[];
   cells: (PlayerId | null)[];
+  turn: number;
   last: number | null;
 }
 
@@ -21,6 +22,7 @@ export const tictactoe = defineGame({
   name: "Tic-tac-toe",
   minPlayers: 2,
   maxPlayers: 2,
+  saveVersion: 2,
   defaultConfig: {},
   config: z.object({}),
   action: z.object({ cell: z.number().int().min(0).max(8) }),
@@ -28,14 +30,17 @@ export const tictactoe = defineGame({
   setup: ({ players, random }): State => ({
     players: random.shuffle(players),
     cells: Array(9).fill(null),
+    turn: 0,
     last: null,
   }),
-  activePlayers: (state) => [state.players[state.cells.filter(Boolean).length % 2]!],
+  activePlayers: (state) => [state.players[state.turn % 2]!],
   act: (state, player, { cell }) => {
     if (state.cells[cell]) throw new RuleError("That square is taken");
     state.cells[cell] = player;
     state.last = cell;
+    ++state.turn;
   },
+  onSkip: (state) => void ++state.turn,
   view: ({ players, cells, last }) => ({ cells, last, first: players[0]!, line: winningLine(cells) }),
   result: ({ cells }) => {
     const line = winningLine(cells);

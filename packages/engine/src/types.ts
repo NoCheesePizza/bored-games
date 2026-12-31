@@ -102,7 +102,16 @@ export interface GameDefinition<State extends object = any, Action = any, View =
    */
   visibleActive?(state: State, viewer: PlayerId | null): PlayerId[];
 
-  /** A player left for good. `ctx.players` no longer has them. Without it, the game ends. */
+  /**
+   * The host skips the turn of an active player, usually because they are gone. Finish or drop whatever they were
+   * in the middle of, and move on. Without it, turns cannot be skipped.
+   */
+  onSkip?(state: State, player: PlayerId, ctx: GameContext<Config>): void;
+
+  /**
+   * A player left for good or was removed. `ctx.players` no longer has them. Without it, or with fewer than
+   * `minPlayers` left, the game ends.
+   */
   onLeave?(state: State, player: PlayerId, ctx: GameContext<Config>): void;
 
   /** A player lost connection or came back. Their seat is kept, so most games can ignore this. */

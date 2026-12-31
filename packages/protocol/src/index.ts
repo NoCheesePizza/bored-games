@@ -5,16 +5,24 @@ export interface GameInfo {
   name: string;
   minPlayers: number;
   maxPlayers: number;
+  /** Whether the host can skip someone's turn. */
+  canSkip: boolean;
+  /** Whether the game carries on when someone leaves, as long as `minPlayers` are left. */
+  canLeave: boolean;
 }
 
 export interface RoomMember {
   id: PlayerId;
   name: string;
   connected: boolean;
+  /** Disconnected for long enough that someone else may take their place. */
+  seatOpen: boolean;
   /** Chose to watch instead of play. */
   spectating: boolean;
   /** Only matters while `RoomSnapshot.teams` is true. */
   team: number;
+  /** Which player colour they have. Stays the same when others leave. */
+  color: number;
 }
 
 /** For each game id, ids of things its players have had, such as questions. Longest ago first. */
@@ -91,7 +99,7 @@ export interface RoomSave {
   gameName: string;
   gameVersion: number;
   config: unknown;
-  members: Omit<RoomMember, "connected">[];
+  members: Omit<RoomMember, "connected" | "seatOpen">[];
   status: RoomStatus;
   notice: string | null;
   session: SessionSave | null;
@@ -147,8 +155,12 @@ export type Request =
   | { type: "start" }
   | { type: "backToLobby" }
   | { type: "resetTotals" }
+  | { type: "skipTurn"; playerId: PlayerId }
   | { type: "kick"; playerId: PlayerId }
   | { type: "makeHost"; playerId: PlayerId };
+
+/** Refuses a connection from a website that was built from different code than the server. */
+export const OUTDATED = "outdated";
 
 export type ErrorCode =
   | "bad_request"
@@ -173,8 +185,8 @@ export interface ServerToClientEvents {
   save(update: SaveUpdate): void;
   /** Keep these for this player's next room. */
   remembered(remembered: Remembered): void;
-  /** The games this server is running, sent on every connection. */
-  games(games: GameInfo[]): void;
+  /** The games this server is running and its version, sent first on every connection. */
+  games(games: GameInfo[], version?: string): void;
   /** Every room, newest first. Sent to people who are not in one, whenever it changes. */
   rooms(rooms: RoomListing[]): void;
   /** The same player connected from somewhere else. */

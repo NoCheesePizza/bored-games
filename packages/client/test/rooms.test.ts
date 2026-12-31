@@ -97,7 +97,7 @@ it("refuses other websites", async () => {
   expect(await status("https://good.example")).toBe(200);
   expect(await status("https://evil.example")).toBe(403);
   const games = await fetch(`http://127.0.0.1:${port}/games`);
-  expect(await games.json()).toEqual([{ id: "adding", name: "Adding", minPlayers: 1, maxPlayers: 3 }]);
+  expect(await games.json()).toEqual([{ id: "adding", name: "Adding", minPlayers: 1, maxPlayers: 3, canSkip: true, canLeave: false }]);
 });
 
 it("lists rooms to people outside, and lets anyone close one without losing the game", async () => {

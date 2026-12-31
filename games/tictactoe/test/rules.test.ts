@@ -23,3 +23,14 @@ it("is drawn when the board fills up", () => {
 it("refuses a square that is taken", () => {
   expect(() => play([4, 4])).toThrow("taken");
 });
+
+it("lets a turn be skipped, keeping everyone's marks", () => {
+  const game = play([0, 3]);
+  const { first } = game.snapshot(null).view;
+  const second = first === "a" ? "b" : "a";
+  game.skip(first);
+  game.act(second, { cell: 4 });
+  game.act(first, { cell: 8 });
+  game.act(second, { cell: 5 });
+  expect(game.result!.winners).toEqual([second]);
+});

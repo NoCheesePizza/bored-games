@@ -124,18 +124,21 @@ export function useAttempt(): (request: () => Promise<unknown>) => Promise<boole
 
 export function playerInfo(room: RoomSnapshot, me: PlayerId | null) {
   return (id: PlayerId): PlayerInfo => {
-    const seat = room.members.findIndex((m) => m.id === id);
-    const member = room.members[seat];
+    const member = room.members.find((m) => m.id === id);
     return {
       id,
       name: member?.name ?? "Someone who left",
-      color: member ? playerColor(room.teams ? member.team : seat) : "var(--bg-muted)",
+      color: member ? playerColor(room.teams ? member.team : member.color) : "var(--bg-muted)",
       connected: member?.connected ?? false,
       isMe: id === me,
       team: room.teams && member ? member.team : null,
     };
   };
 }
+
+/** Whether the game goes on without one of its players. */
+export const survivesLeaving = ({ gameInfo, game }: RoomSnapshot) =>
+  gameInfo.canLeave && game!.players.length > gameInfo.minPlayers;
 
 /** Time left on one of the game's timers. Stands still while the game is paused. */
 export function Timer({ name }: { name: string }) {

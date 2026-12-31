@@ -2,6 +2,7 @@ import { randomInt } from "node:crypto";
 import { createServer, type Server as HttpServer } from "node:http";
 import type { AddressInfo, Socket as TcpSocket } from "node:net";
 import { RuleError, type GameDefinition, type PlayerId } from "@bored/engine";
+import { OUTDATED } from "@bored/protocol";
 import type {
   ClientToServerEvents,
   NoRoomReason,
@@ -25,6 +26,10 @@ export interface GameServerOptions {
   pingTimeoutMs?: number;
   /** How long a disconnected host keeps the role. */
   hostTimeoutMs?: number;
+  /** How long a disconnected player's seat is kept before someone else may take it. */
+  seatHoldMs?: number;
+  /** Identifies the code this was built from. Websites built from anything else have to wait or reload. */
+  version?: string;
   /** How long a room survives with nobody connected. */
   emptyRoomMs?: number;
   maxRooms?: number;
@@ -57,6 +62,7 @@ interface Player {
 /** Enough for the final saves to go out. */
 const SHUTDOWN_MS = 1000;
 const REMEMBERED_REPLIES = 100;
+const REMEMBERED_REASONS = 1000;
 const ROOMS_DELAY_MS = 50;
 /** No vowels, so codes never spell words, and no letters that are easily confused. */
 const CODE_LETTERS = "BCDFGHJKLMNPQRSTVWXZ";
@@ -69,6 +75,8 @@ export function createGameServer(options: GameServerOptions): GameServer {
     pingIntervalMs = 3000,
     pingTimeoutMs = 4000,
     hostTimeoutMs = 60_000,
+    seatHoldMs = 60_000,
+    version,
     emptyRoomMs = 10 * 60_000,
     maxRooms = 500,
     saveIntervalMs = 1000,
@@ -79,6 +87,8 @@ export function createGameServer(options: GameServerOptions): GameServer {
 
   const players = new Map<PlayerId, Player>();
   const rooms = new Map<string, Room>();
+  /** Why people lost their room while they were not connected, to tell them when they come back. */
+  const missed = new Map<PlayerId, NoRoomReason>();
   const emptyTimers = new Map<Room, ReturnType<typeof setTimeout>>();
   /** Rooms that sent a save recently. The next one waits for the timer. */
   const saveTimers = new Map<Room, ReturnType<typeof setTimeout>>();
@@ -134,6 +144,12 @@ export function createGameServer(options: GameServerOptions): GameServer {
     if (json === player.lastSent) return;
     player.lastSent = json;
     player.socket.emit("room", { you: player.id, serverNow: Date.now(), room, ...(reason && { reason }) });
+  }
+
+  function tellGone(player: Player, reason: NoRoomReason): void {
+    if (player.socket) return sendRoom(player, reason);
+    missed.set(player.id, reason);
+    if (missed.size > REMEMBERED_REASONS) missed.delete(missed.keys().next().value!);
   }
 
   /** Tells everyone outside a room which ones there are. Several changes at once are sent together. */
@@ -195,6 +211,7 @@ export function createGameServer(options: GameServerOptions): GameServer {
         logError,
       },
       hostTimeoutMs,
+      seatHoldMs,
     );
     rooms.set(code, room);
     return room;
@@ -205,13 +222,14 @@ export function createGameServer(options: GameServerOptions): GameServer {
     emptyTimers.delete(room);
     clearTimeout(saveTimers.get(room));
     saveTimers.delete(room);
+    sendSaves(room);
     rooms.delete(room.code);
     room.dispose();
     scheduleRooms();
     for (const player of [...players.values()]) {
       if (player.room !== room) continue;
       player.room = null;
-      sendRoom(player, "closed");
+      tellGone(player, "closed");
       forgetIfGone(player);
     }
   }
@@ -237,6 +255,7 @@ export function createGameServer(options: GameServerOptions): GameServer {
   function exitRoom(player: Player, reason: NoRoomReason): void {
     const room = player.room;
     if (!room) return;
+    sendSaves(room);
     player.room = null;
     room.remove(player.id);
     sendRoom(player, reason);
@@ -359,6 +378,8 @@ export function createGameServer(options: GameServerOptions): GameServer {
         return room.backToLobby(player.id);
       case "resetTotals":
         return room.resetTotals(player.id);
+      case "skipTurn":
+        return room.skipTurn(player.id, request.playerId);
       case "makeHost":
         return room.makeHost(player.id, request.playerId);
       case "kick": {
@@ -366,7 +387,7 @@ export function createGameServer(options: GameServerOptions): GameServer {
         const kicked = players.get(request.playerId);
         if (kicked?.room === room) {
           kicked.room = null;
-          sendRoom(kicked, "kicked");
+          tellGone(kicked, "kicked");
           forgetIfGone(kicked);
           scheduleRooms();
         }
@@ -403,6 +424,8 @@ export function createGameServer(options: GameServerOptions): GameServer {
     // restart, and take over their old seat from another device.
     const id = playerIdSchema.safeParse(socket.handshake.auth.playerId);
     if (!id.success) return next(new Error("invalid player id"));
+    const theirs: unknown = socket.handshake.auth.version;
+    if (version !== undefined && theirs !== undefined && theirs !== version) return next(new Error(OUTDATED));
     socket.data.playerId = id.data;
     next();
   });
@@ -422,7 +445,7 @@ export function createGameServer(options: GameServerOptions): GameServer {
       old.disconnect(true);
     }
 
-    socket.emit("games", [...games.values()].map(gameInfo));
+    socket.emit("games", [...games.values()].map(gameInfo), version);
 
     socket.on("request", (requestId, request, reply) => {
       if (self.socket !== socket || typeof reply !== "function") return;
@@ -458,7 +481,8 @@ export function createGameServer(options: GameServerOptions): GameServer {
       self.room.setConnected(id, true);
       checkEmpty(self.room);
     }
-    sendRoom(self, self.room ? undefined : "none");
+    sendRoom(self, self.room ? undefined : (missed.get(id) ?? "none"));
+    missed.delete(id);
     if (self.room) scheduleSaves(self.room);
     else scheduleRooms();
   });

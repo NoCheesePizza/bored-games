@@ -299,3 +299,63 @@ it.each([2, 3, 4])("can be played to the end by %i random players", (count) => {
     }
   }
 });
+
+describe("someone is gone", () => {
+  it("skips a turn that has not started", () => {
+    const g = game();
+    const before = see(g).view.hand;
+    g.skip("a");
+    expect(see(g).view.hand).toEqual(before);
+    expect(see(g).active).toEqual(["b"]);
+    expect(() => g.skip("a")).toThrow("not their turn");
+  });
+
+  it("finishes a turn that was under way", () => {
+    const g = game((s) => (s.seats.a!.hand = [card("red", 3), card("blue", 1)]));
+    g.act("a", { type: "play", card: "red-3a" });
+    g.skip("a");
+    expect(where(g, "a-1")).toBe(1); // the researcher is kept
+    expect(see(g).view.hand).toHaveLength(2); // drew a card
+    expect(see(g).active).toEqual(["b"]);
+    const last = game((s) => {
+      s.seats.a!.hand = [card("red", 3)];
+      s.deck = [card("blue", 5)];
+    });
+    last.act("a", { type: "discard", card: "red-3a" });
+    last.skip("a");
+    expect(last.result!.reason).toBe("The deck ran out");
+  });
+
+  it("skips past a waiting move", () => {
+    const g = game((s) => {
+      s.seats.a!.hand = [card("red", 3)];
+      put(s, "a", 0, "red", 1);
+      put(s, "a", 1, "blue", 1);
+      s.tiles = [tile("red", 2, ARROW)];
+    });
+    g.act("a", { type: "play", card: "red-3a" });
+    expect(see(g).view.phase.name).toBe("arrow");
+    g.skip("a");
+    expect(where(g, "a-1")).toBe(1);
+    expect(see(g).active).toEqual(["b"]);
+  });
+
+  it.each([
+    ["a", "b", "b"], // the one whose turn it is
+    ["b", "a", "c"],
+    ["c", "a", "b"],
+  ])("carries on when %s leaves", (leaver, active, next) => {
+    const g = game((s) => put(s, "c", 0, "red", 7) && s.crossings.push("c", "a"), { players: ["a", "b", "c"] });
+    const { deck } = see(g).view;
+    expect(g.leave(leaver)).toBe(true);
+    const { view, active: now } = see(g, null);
+    expect(now).toEqual([active]);
+    expect(view.order).not.toContain(leaver);
+    expect(view.deck).toBe(deck + 8);
+    expect(view.explorers.some((e) => e.owner === leaver)).toBe(false);
+    expect(view.crossings).toEqual(["c", "a"].filter((id) => id !== leaver));
+    g.skip(active);
+    expect(see(g).active).toEqual([leaver === "a" ? "c" : next]);
+    expect(g.leave(active)).toBe(false); // needs two players
+  });
+});
