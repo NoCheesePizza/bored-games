@@ -1,6 +1,6 @@
 import {
   CardThing, cluster, Disc, DropZone, Hand, Label, Pawn, Piece, Pile, Slab, Table, Thing, useWide,
-  CARD_HEIGHT, CARD_WIDTH, plainBack, Spotlight, type LitArea, type Item, type Vec3,
+  CARD_HEIGHT, CARD_THICKNESS, CARD_WIDTH, plainBack, Spotlight, type LitArea, type Item, type Vec3,
 } from "@bored/table";
 import { faBan, faHatCowboy, faPersonHiking } from "@fortawesome/free-solid-svg-icons";
 import { Button, Prompt, useColor, useSoundWhen, type BoardProps, type PlayerInfo } from "@bored/ui";
@@ -18,6 +18,7 @@ const STONE_TOP = 0.13;
 const COLUMN_SCALE = 0.96;
 /** Discard piles are smaller than the cards on your paths. */
 const DISCARD_SCALE = 0.74;
+const EXPLORER_HEIGHT = 0.7;
 
 export default function Board(props: Props) {
   const { view, canAct, act, me, players } = props;
@@ -102,23 +103,25 @@ function Everything(props: Props & { others: PlayerInfo[] }) {
     if (!canAct || phase.name === "play") return null;
     if (phase.name === "draw") {
       return [
-        { position: layout.deck, size: [CARD_WIDTH + 0.2, CARD_HEIGHT + 0.7] },
+        // Down to the number of cards left, written underneath.
+        { position: [layout.deck[0], layout.deck[1], layout.deck[2] + 0.15], size: [CARD_WIDTH + 0.2, CARD_HEIGHT + 0.4], tall: view.deck * CARD_THICKNESS },
         ...COLORS.filter((c) => view.discards[c].top).map((c): LitArea => ({
           position: layout.discard(c),
           size: [CARD_WIDTH * DISCARD_SCALE + 0.1, CARD_HEIGHT * DISCARD_SCALE + 0.1],
+          tall: view.discards[c].count * CARD_THICKNESS * DISCARD_SCALE,
         })),
       ];
     }
     const mine = view.explorers.filter((e) => e.owner === me);
     if (phase.name === "start") {
       return [
-        ...mine.flatMap((e, i): LitArea[] => (e.color ? [] : [{ position: layout.reserve(i), size: [0.7, 0.7] }])),
-        { position: layout.stone(phase.color, 1), size: [1, 1] },
+        ...mine.flatMap((e, i): LitArea[] => (e.color ? [] : [{ position: layout.reserve(i), size: [0.7, 0.7], tall: EXPLORER_HEIGHT }])),
+        { position: layout.stone(phase.color, 1), size: [1, 1], tall: EXPLORER_HEIGHT },
       ];
     }
     return mine.flatMap((e): LitArea[] =>
       e.color && e.stone < LAST_STONE
-        ? [e.stone, e.stone + 1].map((stone) => ({ position: layout.stone(e.color!, stone), size: [1, 1] }))
+        ? [e.stone, e.stone + 1].map((stone) => ({ position: layout.stone(e.color!, stone), size: [1, 1], tall: EXPLORER_HEIGHT }))
         : [],
     );
   };

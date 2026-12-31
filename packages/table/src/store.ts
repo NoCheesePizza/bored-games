@@ -30,7 +30,7 @@ export interface Zone {
   /** Distance from the middle if the point is inside, otherwise null. */
   reach: (pointer: Pointer, ground: Vector3) => number | null;
   /** The part to light up while something it accepts is picked. */
-  area?: () => { position: Vec3; size: [number, number] };
+  area?: () => { position: Vec3; size: [number, number]; tall?: number };
   /** Where a dropped item waits until the game has answered. */
   restingPose: (item: Item) => Pose | null;
 }

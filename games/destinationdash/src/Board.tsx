@@ -333,22 +333,24 @@ function Everything({ view, me, canAct, act, lookAt }: Props & { lookAt: LookAt 
   const { play, tank, scrapyard } = layout;
   const cardArea = (scale: number): [number, number] => [CARD_WIDTH * scale + 0.2, CARD_HEIGHT * scale + 0.2];
 
+  const scrapHeight = view.scrapyard.length * CARD_THICKNESS * scrapyard.scale;
+
   const lit = (): LitArea[] | null => {
     if (!canAct) return null;
     switch (phase.name) {
       case "crisis":
-        return [{ position: play.at, size: [play.width, CARD_HEIGHT * play.scale + 0.3] }];
+        return [named(play.at, play.width, CARD_HEIGHT * play.scale)];
       case "leak":
       case "board":
         return [
-          { position: middle(layout.die(0), layout.die(1)), size: [1.7, 1] },
-          { position: layout.plane, size: [2.3, 2.3] },
+          ...Array.from({ length: Math.max(1, phase.dice.length) }, (_, i): LitArea => ({ position: layout.die(i), size: [0.8, 0.8], tall: 0.5 })),
+          named(layout.plane, SEATS_SIZE, SEATS_SIZE, 0.4),
         ];
       case "drain":
-        return [{ position: tank.at, size: [tank.width, 2.2] }];
+        return [named(tank.at, tank.width, CARD_HEIGHT)];
       case "trim":
       case "discard":
-        return [{ position: scrapyard.at, size: cardArea(scrapyard.scale) }];
+        return [named(scrapyard.at, CARD_WIDTH * scrapyard.scale, CARD_HEIGHT * scrapyard.scale, scrapHeight)];
       case "fortune":
         return rerouting ? view.itinerary.flatMap((s, i): LitArea[] => {
               const [x, y, z] = layout.itinerary(i);
@@ -533,7 +535,7 @@ function Everything({ view, me, canAct, act, lookAt }: Props & { lookAt: LookAt 
       />
       <DropZone
         id="scrapyard"
-        position={scrapyard.at}
+        position={[scrapyard.at[0], scrapHeight, scrapyard.at[2]]}
         size={cardArea(scrapyard.scale)}
         label="Discard"
         accepts={(item) => discarding && isCard(item)}
@@ -548,7 +550,12 @@ function Everything({ view, me, canAct, act, lookAt }: Props & { lookAt: LookAt 
 /** Words on the table, in letters that suit the cards. */
 const Words = (props: ComponentProps<typeof Label>) => <Label font="ui-rounded, 'Segoe UI', system-ui, sans-serif" {...props} />;
 
-const middle = (a: Vec3, b: Vec3): Vec3 => [(a[0] + b[0]) / 2, 0, (a[2] + b[2]) / 2];
+/** Lights a place together with its name underneath. */
+const named = ([x, y, z]: Vec3, width: number, height: number, tall = 0): LitArea => ({
+  position: [x, y, z + 0.13],
+  size: [width + 0.1, height + 0.36],
+  tall,
+});
 const newest = (ids: readonly string[]): { id: string; face: Face } | null => {
   const id = ids.at(-1);
   return id ? { id, face: faceOf(id) } : null;

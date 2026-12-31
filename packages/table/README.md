@@ -13,7 +13,7 @@ is in [AGENTS.md](../../AGENTS.md). `games/lostcities` is a complete example.
 | `Pile` | A deck or discard pile that gets thinner. The top card can be dragged off or tapped, or only played with if it is a `toy`. |
 | `CardThing` | One card on the table. |
 | `DropZone` | A place that accepts things. `accepts` returns true, false, or the reason why not, which the player sees. Give it a `label` such as "Discard". |
-| `Spotlight` | Darkens everything except what the player can use now. While something is picked, it lights the places that accept it. |
+| `Spotlight` | Darkens everything except what the player can use now. While something is picked, it lights the places that accept it. Say how `tall` the things in an area are, or their tops stay dark. |
 | `Piece` | A solid piece that can be thrown and knocked over. It returns to its place by itself. |
 | `Thing` | Anything else that should glide when its position changes. `sound` plays when it sets off. |
 | `Pawn` | The body of a standing piece. Goes inside a `Piece`. |
