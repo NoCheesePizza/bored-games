@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@bored/client": "*",
+    "@bored/game-destinationdash": "*",
     "@bored/game-lostcities": "*",
     "@bored/game-scattergories": "*",
     "@bored/game-tictactoe": "*",

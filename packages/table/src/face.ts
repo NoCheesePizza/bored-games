@@ -1,14 +1,35 @@
 import { useMemo } from "react";
 import { CanvasTexture, SRGBColorSpace, type Texture } from "three";
 
-/** Draws something flat, such as the front of a card. The canvas is `width` by `height`. */
-export type Draw = (canvas: CanvasRenderingContext2D, width: number, height: number) => void;
+/**
+ * Draws something flat, such as the front of a card. The canvas is `width` by `height`. Call `changed`
+ * after drawing more later on.
+ */
+export type Draw = (canvas: CanvasRenderingContext2D, width: number, height: number, changed?: () => void) => void;
 
 /** What is printed on something. Two faces with the same key look the same. */
 export interface Face {
   key: string;
   draw: Draw;
+  /** Width of the canvas in pixels, for fine print. */
+  pixels?: number;
 }
+
+/** A face that is an image file, such as a scanned card. */
+export const picture = (url: string, pixels = 600): Face => ({
+  key: url,
+  pixels,
+  draw: (canvas, width, height, changed) => {
+    canvas.fillStyle = "#fff";
+    canvas.fillRect(0, 0, width, height);
+    const image = new Image();
+    image.onload = () => {
+      canvas.drawImage(image, 0, 0, width, height);
+      changed?.();
+    };
+    image.src = url;
+  },
+});
 
 const PIXELS = 384;
 const cache = new Map<string, Texture>();
@@ -20,10 +41,10 @@ export function useFace(face: Face, shape = 1): Texture {
     const known = cache.get(key);
     if (known) return known;
     const canvas = document.createElement("canvas");
-    canvas.width = Math.round(PIXELS * Math.min(1, shape) * (shape > 2 ? 2 : 1));
+    canvas.width = face.pixels ?? Math.round(PIXELS * Math.min(1, shape) * (shape > 2 ? 2 : 1));
     canvas.height = Math.round(canvas.width / shape);
-    face.draw(canvas.getContext("2d")!, canvas.width, canvas.height);
     const texture = new CanvasTexture(canvas);
+    face.draw(canvas.getContext("2d")!, canvas.width, canvas.height, () => void (texture.needsUpdate = true));
     texture.colorSpace = SRGBColorSpace;
     texture.anisotropy = 8;
     cache.set(key, texture);

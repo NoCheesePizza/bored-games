@@ -14,6 +14,9 @@ Check here before building something for a game. How to add to it is in [AGENTS.
 | `PlayerBadge` | A player's name and colour, with room for extras such as a score. |
 | `Timer` | Time left on a named timer. The frame already shows every timer in the bar. |
 | `Prompt` | Telling a player what to do now, with buttons for their choices. |
+| `Tray` | The same, in a strip of a fixed height under a table. For games where something is always being asked. |
+| `PictureGrid` | Pictures to look through or choose from, such as a pile of cards. |
+| `Picture` | One picture as large as fits. |
 | `ScoreTable` | Where everyone's points came from. Use it in a game's `Summary`. |
 | `AnswerList` | A sheet of numbered questions to type answers to, which says why an answer does not count. |
 | `useDraft` | Sending what a player is typing every so often, so it survives a crash or running out of time. |
@@ -31,7 +34,7 @@ Not built yet, so the first game to need one should add it: hex cells.
 
 `playSound(name)` plays a shared sound, and `useSoundWhen(name, value)` plays one when a number goes up or
 a condition becomes true. The names are in `src/sound.ts`: `click`, `pick`, `card`, `place`, `knock`, `coin`,
-`chime`, `turn`, `join`, `refuse`, `win` and `end`. Sounds are described as notes, so add new ones there
+`chime`, `crash`, `turn`, `join`, `refuse`, `win` and `end`. Sounds are described as notes, so add new ones there
 instead of audio files. Players can turn sound off in the bar or in their settings.
 
 These already play by themselves: buttons, grid cells, refused moves, someone joining, your turn, the end of

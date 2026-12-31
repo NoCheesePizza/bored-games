@@ -1,0 +1,639 @@
+import {
+  CARD_HEIGHT, CARD_THICKNESS, CardThing, Cutout, Die, DropZone, FACE_DOWN, Hand, Label, Pawn, Piece, Pile, Slab,
+  Spotlight, Table, usePicked, useWide, type Face, type Item, type LitArea, type Vec3,
+} from "@bored/table";
+import { Button, Dialog, Picture, PictureGrid, Tray, useSoundWhen, type BoardProps } from "@bored/ui";
+import {
+  faArrowRight, faArrowRotateRight, faBan, faBolt, faCheck, faDice, faEye, faFlagCheckered, faGasPump,
+  faMagnifyingGlass, faPlane, faPlaneDeparture, faPlay, faTrash, faXmark,
+} from "@fortawesome/free-solid-svg-icons";
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { canister, describe, DESTINATIONS, isFortune, type DestinationId } from "./cards.js";
+import { CARD_WIDTH, makeLayout, spread, type Layout } from "./layout.js";
+import { BACKS, faceOf, pictureOf } from "./pictures.js";
+import {
+  flightProblem, fuelNeeded, MOST_BY_CHOICE, SEATS,
+  type Action, type Config, type View,
+} from "./rules.js";
+
+type Props = BoardProps<View, Action, Config>;
+
+/** Cards the player is looking at closely. */
+interface Look {
+  title: string;
+  ids: readonly string[];
+}
+type LookAt = (title: string, ids: readonly string[]) => void;
+
+const FELT = "#5f7268";
+const MAT = "#87948b";
+const CREAM = "#f4f1e4";
+const PEOPLE = "#6b93d6";
+const TOKEN = "#3a3f42";
+const GOOD = "#c9f2b0";
+/** Long enough to see what was rolled. */
+const SHOW_ROLL_MS = 1700;
+
+export default function Board(props: Props) {
+  const { view } = props;
+  const [look, setLook] = useState<Look | null>(null);
+  const lookAt: LookAt = (title, ids) => ids.length > 0 && setLook({ title, ids });
+  const [choosing, setChoosing] = useState(true);
+  const { phase } = view;
+  const question = phase.name === "fortune" ? phase.card : null;
+  useEffect(() => setChoosing(true), [question]);
+
+  useSoundWhen("crash", -view.planes);
+  useSoundWhen("chime", view.log.length);
+  useSoundWhen("refuse", view.crises.length);
+
+  // Nothing to decide after a roll, unless it can be rolled again.
+  const { canAct, act } = props;
+  const rolled = canAct && phase.name === "board" && phase.dice.length > 0 && !canReroll(view, 0);
+  useEffect(() => {
+    if (!rolled) return;
+    const timer = setTimeout(() => void act({ type: "keep" }), SHOW_ROLL_MS);
+    return () => clearTimeout(timer);
+  }, [rolled]);
+
+  return (
+    <div style={{ position: "relative", width: "100%", height: "100%" }}>
+      <Table
+        home={(wide) => makeLayout(wide).home}
+        color={FELT}
+        cardWidth={CARD_WIDTH}
+        tray={<Controls {...props} lookAt={lookAt} onChoose={() => setChoosing(true)} />}
+      >
+        <Everything {...props} lookAt={lookAt} />
+      </Table>
+      {view.news.length > 0 && (
+        <div
+          className="bg-notice"
+          role="status"
+          style={{ position: "absolute", top: 48, left: "50%", translate: "-50% 0", width: "max-content", maxWidth: "88%", pointerEvents: "none" }}
+        >
+          {view.news.join(" ")}
+        </div>
+      )}
+      {canAct && choosing && view.choices.length > 0 && <Choice {...props} onClose={() => setChoosing(false)} />}
+      {look && (
+        <Dialog title={look.title} onClose={() => setLook(null)}>
+          {look.ids.length === 1 ? (
+            <Closeup {...props} id={look.ids[0]!} onDone={() => setLook(null)} />
+          ) : (
+            <PictureGrid pictures={look.ids.map((id) => ({ id, src: pictureOf(id), name: describe(id).name }))} />
+          )}
+        </Dialog>
+      )}
+    </div>
+  );
+}
+
+const canReroll = (view: View, die: number) =>
+  view.hangar[0] === "wings-of-fortune" && "dice" in view.phase && view.phase.dice[die]?.rerolled === false;
+
+const flights = (view: View) => view.itinerary.flatMap((slot) => (slot && !flightProblem(view, slot.id) ? [slot.id] : []));
+
+/** Whether a card in the hand can go in the Fuel Tank. */
+const isFuel = (view: View, id: string) => !!canister(id) || (view.hangar[0] === "neon-stargazer" && isFortune(id));
+
+function Closeup({ id, view, canAct, act, onDone }: Props & { id: string; onDone: () => void }) {
+  const { text } = describe(id);
+  const slot = view.itinerary.find((s) => s?.id === id);
+  const problem = slot && flightProblem(view, id);
+  return (
+    <>
+      <Picture src={pictureOf(id)} name={text} />
+      <p>{text}</p>
+      {slot && canAct && view.phase.name === "action" && (
+        <>
+          {problem && <p className="bg-muted">{problem}.</p>}
+          <Button
+            kind="primary"
+            icon={faPlaneDeparture}
+            disabled={!!problem}
+            onClick={() => {
+              onDone();
+              void act({ type: "fly", destination: id });
+            }}
+          >
+            Fly here
+          </Button>
+        </>
+      )}
+    </>
+  );
+}
+
+/** Choosing from a pile for Garbage Collector, Crystal Ball or 20/20 Vision. */
+function Choice({ view, act, onClose }: Props & { onClose: () => void }) {
+  const [order, setOrder] = useState<string[]>([]);
+  const { phase, choices } = view;
+  const sorting = phase.name === "fortune" && phase.card === "2020-vision";
+  const pictures = choices.map((id) => ({
+    id,
+    src: pictureOf(id),
+    name: describe(id).name,
+    ...(order.includes(id) && { badge: order.indexOf(id) + 1 }),
+  }));
+  const title = sorting ? "Next cards, soonest first" : phase.name === "fortune" && phase.card === "crystal-ball" ? "Pick a card from the Boneyard" : "Pick a canister from the Scrapyard";
+  return (
+    <Dialog title={title} onClose={onClose}>
+      {sorting && <p>Tap the cards in the order you want to draw them.</p>}
+      <PictureGrid
+        pictures={pictures}
+        onPick={(id) => {
+          if (!sorting) return void act({ type: "choose", card: id });
+          setOrder(order.includes(id) ? order.filter((other) => other !== id) : [...order, id]);
+        }}
+      />
+      {sorting && (
+        <div className="bg-row">
+          <Button kind="primary" icon={faCheck} disabled={order.length < choices.length} onClick={() => void act({ type: "order", cards: order })}>
+            Use this order
+          </Button>
+          <Button icon={faArrowRight} onClick={() => void act({ type: "order", cards: choices })}>
+            Leave them
+          </Button>
+        </div>
+      )}
+    </Dialog>
+  );
+}
+
+/** What is happening and what the player can do, in the strip under the table. */
+function Controls({ view, canAct, act, result, lookAt, onChoose }: Props & { lookAt: LookAt; onChoose: () => void }) {
+  const { item, putBack } = usePicked();
+  const { phase } = view;
+  if (!canAct) return <Tray title={result ? (result.winners.length > 0 ? "You made it!" : "Game over") : "Destination Dash"} text={result?.reason ?? "Watching"} />;
+
+  const id = item?.kind === "card" ? (item.data as string) : null;
+  if (id && view.hand.includes(id) && phase.name !== "fortune" && phase.name !== "board") {
+    const { name, text } = describe(id);
+    const use = (action: Action) => () => {
+      putBack();
+      void act(action);
+    };
+    return (
+      <Tray title={name} text={text}>
+        {phase.name === "action" && isFortune(id) && id !== "crisis-averted" && (
+          <Button kind="primary" icon={faPlay} onClick={use({ type: "play", card: id })}>
+            Play
+          </Button>
+        )}
+        {phase.name === "action" && isFuel(view, id) && (
+          <Button kind={canister(id) ? "primary" : "normal"} icon={faGasPump} onClick={use({ type: "fuel", card: id })}>
+            {canister(id) ? "Add fuel" : "Use as 4 fuel"}
+          </Button>
+        )}
+        {phase.name === "crisis" && id === "crisis-averted" && (
+          <Button kind="primary" icon={faBan} onClick={use({ type: "avert" })}>
+            Ignore the crisis
+          </Button>
+        )}
+        {(phase.name === "discard" || phase.name === "trim") && (
+          <Button kind="primary" icon={faTrash} onClick={use({ type: "discard", card: id })}>
+            Discard
+          </Button>
+        )}
+        <Button icon={faMagnifyingGlass} iconOnly onClick={() => lookAt(name, [id])}>
+          Look closer
+        </Button>
+        <Button icon={faXmark} iconOnly onClick={putBack}>
+          Put back
+        </Button>
+      </Tray>
+    );
+  }
+
+  const counts = (most: number, choose: (count: number) => void) =>
+    Array.from({ length: most + 1 }, (_, count) => (
+      <Button key={count} small kind={count === 0 ? "normal" : "primary"} onClick={() => choose(count)}>
+        {count}
+      </Button>
+    ));
+  const board = (count: number) => void act({ type: "passengers", count });
+
+  switch (phase.name) {
+    case "crisis": {
+      const { name, text } = describe(view.crises[0]!);
+      return (
+        <Tray title={`Crisis: ${name}`} text={text}>
+          <Button kind="danger" icon={faBolt} onClick={() => void act({ type: "face" })}>
+            Face it
+          </Button>
+          {view.hand.includes("crisis-averted") && (
+            <Button kind="primary" icon={faBan} onClick={() => void act({ type: "avert" })}>
+              Crisis Averted
+            </Button>
+          )}
+        </Tray>
+      );
+    }
+    case "leak": {
+      const total = phase.dice.reduce((sum, die) => sum + die.value, 0);
+      return (
+        <Tray title={`Leaking ${total} fuel`} text={`You have ${view.fuel} in the Fuel Tank.`}>
+          <Button kind="primary" icon={faArrowRight} onClick={() => void act({ type: "keep" })}>
+            Continue
+          </Button>
+          {phase.dice.map(
+            (die, i) =>
+              canReroll(view, i) && (
+                <Button key={i} icon={faArrowRotateRight} onClick={() => void act({ type: "reroll", die: i })}>
+                  {`Reroll ${die.value}`}
+                </Button>
+              ),
+          )}
+        </Tray>
+      );
+    }
+    case "drain":
+      return <Tray title={`Remove ${phase.left} more fuel`} text="Tap cards in the Fuel Tank to discard them. You may lose more than you need to." />;
+    case "trim":
+      return <Tray title={`Discard ${view.hand.length - 5} more`} text="Avarice only lets you keep 5 cards. Drag them to the Scrapyard." />;
+    case "action": {
+      const ready = flights(view);
+      const left = view.actionsLeft === null ? "Unlimited actions" : `${view.actionsLeft} ${view.actionsLeft === 1 ? "action" : "actions"} left`;
+      return (
+        <Tray title={left} text={ready.length > 0 ? "You can fly!" : "Add fuel or play a fortune. Tap any card to read it."}>
+          {ready.map((id) => (
+            <Button key={id} kind="primary" icon={faPlaneDeparture} onClick={() => void act({ type: "fly", destination: id })}>
+              {ready.length === 1 ? `Fly to ${DESTINATIONS[id].name}` : DESTINATIONS[id].name}
+            </Button>
+          ))}
+          <Button icon={faFlagCheckered} onClick={() => void act({ type: "finish" })}>
+            {view.actions === 0 ? "Do nothing" : "Finish turn"}
+          </Button>
+        </Tray>
+      );
+    }
+    case "fortune":
+      if (phase.card === "good-riddance") {
+        return <Tray title="How many passengers leave?">{counts(Math.min(MOST_BY_CHOICE, view.passengers), board)}</Tray>;
+      }
+      if (phase.card === "reroute") {
+        return <Tray title="Reroute" text="Tap the destination to send to the bottom of the Map." />;
+      }
+      return (
+        <Tray title={describe(phase.card).name} text={describe(phase.card).text}>
+          <Button kind="primary" icon={faEye} onClick={onChoose}>
+            Show the cards
+          </Button>
+        </Tray>
+      );
+    case "discard":
+      return <Tray title="Discard a card" text="You did nothing this turn. Drag a card to the Scrapyard." />;
+    case "board":
+      if (view.effects.includes("hack-the-system")) {
+        return <Tray title="How many passengers board?">{counts(MOST_BY_CHOICE, board)}</Tray>;
+      }
+      if (phase.dice.length === 0) {
+        return (
+          <Tray title="Boarding" text="Roll to see how many passengers get on.">
+            <Button kind="primary" icon={faDice} onClick={() => void act({ type: "roll" })}>
+              Roll
+            </Button>
+          </Tray>
+        );
+      }
+      return (
+        <Tray title={`${phase.dice[0]!.value} ${phase.dice[0]!.value === 1 ? "passenger boards" : "passengers board"}`}>
+          {canReroll(view, 0) && (
+            <>
+              <Button kind="primary" icon={faCheck} onClick={() => void act({ type: "keep" })}>
+                Keep it
+              </Button>
+              <Button icon={faArrowRotateRight} onClick={() => void act({ type: "reroll", die: 0 })}>
+                Roll again
+              </Button>
+            </>
+          )}
+        </Tray>
+      );
+    default:
+      return <Tray title="Game over" />;
+  }
+}
+
+function Everything({ view, me, canAct, act, lookAt }: Props & { lookAt: LookAt }) {
+  const layout = makeLayout(useWide());
+  const { phase } = view;
+  const can = (name: View["phase"]["name"]) => canAct && phase.name === name;
+  const isCard = (item: Item) => item.kind === "card" && view.hand.includes(item.data);
+  const discarding = can("discard") || can("trim");
+  const rerouting = phase.name === "fortune" && canAct && phase.card === "reroute";
+  const canFly = can("action") && flights(view).length > 0;
+  const crisis = view.crises[0];
+  const { play, tank, scrapyard } = layout;
+  const cardArea = (scale: number): [number, number] => [CARD_WIDTH * scale + 0.2, CARD_HEIGHT * scale + 0.2];
+
+  const lit = (): LitArea[] | null => {
+    if (!canAct) return null;
+    switch (phase.name) {
+      case "crisis":
+        return [{ position: play.at, size: [play.width, CARD_HEIGHT * play.scale + 0.3] }];
+      case "leak":
+      case "board":
+        return [
+          { position: middle(layout.die(0), layout.die(1)), size: [1.7, 1] },
+          { position: layout.plane, size: [2.3, 2.3] },
+        ];
+      case "drain":
+        return [{ position: tank.at, size: [tank.width, 2.2] }];
+      case "trim":
+      case "discard":
+        return [{ position: scrapyard.at, size: cardArea(scrapyard.scale) }];
+      case "fortune":
+        return rerouting ? view.itinerary.flatMap((s, i): LitArea[] => {
+              const [x, y, z] = layout.itinerary(i);
+              // Down to what it needs, written underneath.
+              return s ? [{ position: [x, y, z + 0.25], size: [CARD_WIDTH + 0.2, CARD_HEIGHT + 0.75] }] : [];
+            }) : null;
+      default:
+        return null;
+    }
+  };
+
+  const dice = "dice" in phase ? phase.dice : [];
+  // Dice stay as they fell until the next roll.
+  const lastRoll = useRef<number[]>([]);
+  dice.forEach((die, i) => (lastRoll.current[i] = die.value));
+  return (
+    <>
+      <Scenery layout={layout} view={view} />
+      <Spotlight areas={lit()} hand={discarding || can("crisis")} />
+
+      {view.itinerary.map((slot, i) => {
+        if (!slot) return null;
+        const at = layout.itinerary(i);
+        return (
+          <Destination
+            key={slot.id}
+            {...slot}
+            at={at}
+            view={view}
+            onTap={() => (rerouting ? void act({ type: "choose", card: slot.id }) : lookAt(DESTINATIONS[slot.id].name, [slot.id]))}
+          >
+            <DropZone
+              id={`fly ${slot.id}`}
+              position={at}
+              size={[CARD_WIDTH + 0.15, CARD_HEIGHT + 0.5]}
+              glow={{ position: at, size: [CARD_WIDTH, CARD_HEIGHT] }}
+              label="Fly here"
+              accepts={(item) => can("action") && item.kind === "plane" && (flightProblem(view, slot.id) ?? true)}
+              onDrop={() => act({ type: "fly", destination: slot.id })}
+            />
+          </Destination>
+        );
+      })}
+
+      <Pile
+        count={view.map.count}
+        position={layout.map.at}
+        scale={layout.map.scale}
+        topId="map"
+        back={BACKS.map}
+        top={view.map.top && { id: view.map.top, face: faceOf(view.map.top) }}
+        {...looking(view.map.top ? [view.map.top] : [], "Next destination", lookAt)}
+      />
+      <Pile
+        count={view.log.length}
+        position={layout.log.at}
+        scale={layout.log.scale}
+        back={BACKS.map}
+        top={newest(view.log)}
+        {...looking(view.log, "Travel Log", lookAt)}
+      />
+      <Pile
+        count={view.boneyard.count}
+        position={layout.boneyard.at}
+        scale={layout.boneyard.scale}
+        topId="boneyard"
+        back={BACKS.boneyard}
+        top={view.boneyard.faceUp[0] ? { id: view.boneyard.faceUp[0], face: faceOf(view.boneyard.faceUp[0]) } : null}
+        {...looking(view.boneyard.faceUp, "Next cards, soonest first", lookAt)}
+      />
+      <Pile
+        count={view.scrapyard.length}
+        position={scrapyard.at}
+        scale={scrapyard.scale}
+        back={BACKS.boneyard}
+        top={newest(view.scrapyard)}
+        {...looking(view.scrapyard.toReversed(), "Scrapyard, newest first", lookAt)}
+      />
+      {view.hangar.map((id) => (
+        <CardThing
+          key={id}
+          id={id}
+          face={faceOf(id)}
+          back={BACKS.hangar}
+          position={layout.hangar.at}
+          scale={layout.hangar.scale}
+          {...looking([id], describe(id).name, lookAt)}
+        />
+      ))}
+
+      {view.tank.map(({ card, doubled }, i) => {
+        const [x, y, z] = tank.at;
+        const width = doubled ? CARD_HEIGHT : CARD_WIDTH;
+        return (
+          <CardThing
+            key={card}
+            id={card}
+            face={faceOf(card)}
+            back={BACKS.boneyard}
+            position={[x + spread(view.tank.length, i, view.tank.some((t) => t.doubled) ? CARD_HEIGHT : width, tank.width - 0.15), y + i * CARD_THICKNESS * 1.2 + 0.02, z]}
+            rotation={[0, doubled ? Math.PI / 2 : 0, 0]}
+            scale={tank.scale * 0.94}
+            kind="look"
+            grab
+            onTap={() => (can("drain") ? void act({ type: "drain", card }) : lookAt("Fuel Tank", view.tank.map((t) => t.card)))}
+          />
+        );
+      })}
+
+      {/* The crisis lies on top of whatever is in effect. */}
+      {[...view.effects, ...(crisis ? [crisis] : [])].map((id, i, all) => {
+        const [x, y, z] = play.at;
+        return (
+          <CardThing
+            key={id}
+            id={id}
+            face={faceOf(id)}
+            back={BACKS.boneyard}
+            from="boneyard"
+            position={[x + spread(all.length, i, CARD_WIDTH * play.scale, play.width - 0.1), y + i * CARD_THICKNESS * 1.2 + 0.02, z]}
+            scale={play.scale}
+            {...looking([id], describe(id).name, lookAt)}
+          />
+        );
+      })}
+
+      <Plane layout={layout} view={view} grab={can("action")} highlight={canFly} />
+      {Array.from({ length: Math.max(1, dice.length) }, (_, i) => (
+        <Die
+          key={i}
+          value={dice[i]?.value ?? lastRoll.current[i] ?? 6}
+          // The first roll of a turn, or a different one after rolling again.
+          roll={dice[i] ? `${view.turn} ${phase.name} ${view.crises.length} ${dice[i]!.rerolled}` : undefined}
+          position={layout.die(i)}
+          size={0.52}
+          highlight={can("board") && dice.length === 0 && !view.effects.includes("hack-the-system")}
+          onTap={() => {
+            if (can("board") && dice.length === 0) void act({ type: "roll" });
+          }}
+        />
+      ))}
+
+      <DropZone
+        id="tank"
+        position={tank.at}
+        size={[tank.width, 2.3]}
+        glow={{ position: tank.at, size: [tank.width, 1.95] }}
+        label="Add fuel"
+        accepts={(item) => can("action") && isCard(item) && isFuel(view, item.data)}
+        onDrop={(item) => act({ type: "fuel", card: item.data })}
+      />
+      <DropZone
+        id="play"
+        position={play.at}
+        size={[play.width, CARD_HEIGHT * play.scale + 0.4]}
+        glow={{ position: play.at, size: [play.width, CARD_HEIGHT * play.scale + 0.1] }}
+        label={crisis ? "Ignore it" : "Play"}
+        accepts={(item) => {
+          if (!isCard(item) || !isFortune(item.data)) return false;
+          if (item.data === "crisis-averted") return can("crisis") || (can("action") && "Only against a crisis");
+          return can("action");
+        }}
+        onDrop={(item) => act(item.data === "crisis-averted" ? { type: "avert" } : { type: "play", card: item.data })}
+      />
+      <DropZone
+        id="scrapyard"
+        position={scrapyard.at}
+        size={cardArea(scrapyard.scale)}
+        label="Discard"
+        accepts={(item) => discarding && isCard(item)}
+        onDrop={(item) => act({ type: "discard", card: item.data })}
+      />
+
+      {me && <Hand back={BACKS.boneyard} cards={view.hand.map((id) => ({ id, face: faceOf(id), data: id, from: "boneyard" }))} />}
+    </>
+  );
+}
+
+/** Words on the table, in letters that suit the cards. */
+const Words = (props: ComponentProps<typeof Label>) => <Label font="ui-rounded, 'Segoe UI', system-ui, sans-serif" {...props} />;
+
+const middle = (a: Vec3, b: Vec3): Vec3 => [(a[0] + b[0]) / 2, 0, (a[2] + b[2]) / 2];
+const newest = (ids: readonly string[]): { id: string; face: Face } | null => {
+  const id = ids.at(-1);
+  return id ? { id, face: faceOf(id) } : null;
+};
+/** Lets the player tap something to see it, or everything in it, up close. */
+const looking = (ids: readonly string[], title: string, lookAt: LookAt) =>
+  ids.length > 0 ? { kind: "look", grab: true, onTap: () => lookAt(ids.length === 1 ? describe(ids[0]!).name : title, ids) } : {};
+
+/** An open destination, with what it needs printed large underneath. */
+function Destination({ id, closed, at: [x, y, z], view, onTap, children }: {
+  id: DestinationId; closed: boolean; at: Vec3; view: View; onTap: () => void; children: ReactNode;
+}) {
+  const { passengers: [least, most] } = DESTINATIONS[id];
+  const fuel = fuelNeeded(id, view.hangar);
+  const enough = view.passengers >= least && view.passengers <= most;
+  return (
+    <>
+      <CardThing
+        id={id}
+        face={faceOf(id)}
+        back={BACKS.map}
+        from="map"
+        position={[x, y + (closed ? CARD_THICKNESS : 0), z]}
+        {...(closed && { rotation: FACE_DOWN })}
+        kind="look"
+        grab
+        onTap={onTap}
+      />
+      <Words text={`${fuel} fuel`} width={CARD_WIDTH} height={0.27} color={view.fuel >= fuel ? GOOD : CREAM} position={[x, 0.02, z + 1.03]} />
+      <Words text={`${least}-${most} people`} width={CARD_WIDTH} height={0.27} color={enough ? GOOD : CREAM} position={[x, 0.02, z + 1.28]} />
+      {children}
+    </>
+  );
+}
+
+const GRID = 4;
+const SEAT = 0.46;
+const seatAt = ([x, , z]: Vec3, index: number, y: number): Vec3 => [
+  x + ((index % GRID) - (GRID - 1) / 2) * SEAT,
+  y,
+  z + (Math.floor(index / GRID) - (GRID - 1) / 2) * SEAT,
+];
+const SEATS_SIZE = GRID * SEAT + 0.16;
+
+/** The seats, the passengers in them and the planes. */
+function Plane({ layout, view, grab, highlight }: { layout: Layout; view: View; grab: boolean; highlight: boolean }) {
+  const top = 0.07;
+  return (
+    <>
+      {Array.from({ length: SEATS }, (_, i) => (
+        <Piece
+          key={i}
+          id={`passenger ${i}`}
+          // The others wait beside the table.
+          position={i < view.passengers ? seatAt(layout.plane, i, top) : [layout.home.right + 1.2 + (i % 4) * 0.5, 0, Math.floor(i / 4) * 0.6 - 0.5]}
+        >
+          <group scale={0.46}>
+            <Pawn color={PEOPLE} />
+          </group>
+        </Piece>
+      ))}
+      {Array.from({ length: view.planes }, (_, i) => (
+        <Piece key={i} id={`plane ${i}`} kind="plane" position={layout.spare(i)} grab={i === 0 ? grab : true} highlight={i === 0 && highlight}>
+          <Cutout icon={faPlane} size={0.62} color={i === 0 ? CREAM : TOKEN} turn={0.4} />
+        </Piece>
+      ))}
+    </>
+  );
+}
+
+const seatsFace: Face = {
+  key: "destination dash seats",
+  draw: (c, w, h) => {
+    c.fillStyle = "#e9e4d2";
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = "#c3c9bd";
+    for (let i = 0; i < SEATS; ++i) {
+      const [x, , z] = seatAt([0, 0, 0], i, 0);
+      c.beginPath();
+      c.arc(w / 2 + (x / SEATS_SIZE) * w, h / 2 + (z / SEATS_SIZE) * h, (0.17 / SEATS_SIZE) * w, 0, Math.PI * 2);
+      c.fill();
+    }
+  },
+};
+
+/** Marked places and their names, which never move. */
+function Scenery({ layout, view }: { layout: Layout; view: View }) {
+  const { tank, play, plane } = layout;
+  const place = (name: string, { at: [x, , z], scale }: { at: Vec3; scale: number }, width = CARD_WIDTH * scale) => (
+    <group key={name}>
+      <Slab size={[width, CARD_HEIGHT * scale]} thickness={0.004} radius={0.1 * scale} color={MAT} position={[x, 0, z]} shadow={false} />
+      <Words text={name} width={Math.max(width, 0.86)} height={0.24} color={CREAM} position={[x, 0.02, z + (CARD_HEIGHT * scale) / 2 + 0.16]} />
+    </group>
+  );
+  return (
+    <>
+      {[0, 1, 2].map((i) => (
+        <Slab key={i} size={[CARD_WIDTH, CARD_HEIGHT]} thickness={0.004} radius={0.1} color={MAT} position={layout.itinerary(i)} shadow={false} />
+      ))}
+      {place(`Map ${view.map.count}`, layout.map)}
+      {place(`Log ${view.log.length} of 8`, layout.log)}
+      {place(`Boneyard ${view.boneyard.count}`, layout.boneyard)}
+      {place(`Scrapyard ${view.scrapyard.length}`, layout.scrapyard)}
+      {place("In effect", play, play.width)}
+      {view.hangar.length > 0 && place("Your plane", layout.hangar)}
+      {place(`Fuel Tank: ${view.fuel}`, tank, tank.width)}
+      <Slab size={[SEATS_SIZE, SEATS_SIZE]} thickness={0.06} radius={0.2} face={seatsFace} position={plane} />
+      <Words text={`${view.passengers} of ${SEATS} passengers`} width={1.9} height={0.24} color={CREAM} position={[plane[0], 0.02, plane[2] + SEATS_SIZE / 2 + 0.16]} />
+    </>
+  );
+}

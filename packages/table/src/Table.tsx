@@ -5,6 +5,7 @@ import { Canvas, useThree } from "@react-three/fiber";
 import { CuboidCollider, Physics, RigidBody } from "@react-three/rapier";
 import { createContext, useContext, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
 import { Box3, Vector3, type PerspectiveCamera } from "three";
+import { CARD_WIDTH, CardWidthContext } from "./parts.js";
 import { fitArea, type Area } from "./layout.js";
 import { TableContext, TableStore, useTable, useTableState } from "./store.js";
 
@@ -23,6 +24,10 @@ export interface TableProps {
   children: ReactNode;
   /** Ordinary HTML at the bottom, over the lower half of the hand. See `Prompt`. */
   overlay?: ReactNode;
+  /** HTML in a strip under the table, where it never covers anything. See `Tray`. */
+  tray?: ReactNode;
+  /** For cards of an unusual shape. They are always 1.76 tall. */
+  cardWidth?: number;
 }
 
 const WideContext = createContext(false);
@@ -30,7 +35,8 @@ const WideContext = createContext(false);
 export const useWide = () => useContext(WideContext);
 
 const styles = {
-  root: { position: "relative", width: "100%", height: "100%", overflow: "hidden", touchAction: "none", userSelect: "none", WebkitUserSelect: "none" },
+  root: { display: "flex", flexDirection: "column", width: "100%", height: "100%" },
+  table: { position: "relative", flex: 1, minHeight: 0, overflow: "hidden", touchAction: "none", userSelect: "none", WebkitUserSelect: "none" },
   places: { position: "absolute", top: 6, right: 6, display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: 6, maxWidth: "70%" },
   reason: { position: "absolute", top: "18%", left: "50%", translate: "-50% 0", pointerEvents: "none" },
   overlay: { position: "absolute", left: 0, right: 0, bottom: 10, display: "flex", justifyContent: "center", pointerEvents: "none" },
@@ -40,12 +46,13 @@ const styles = {
  * A table seen from above. Drag it to look around, pinch or scroll to zoom, and use two fingers or
  * the right mouse button to turn it.
  */
-export function Table({ home, places, tilt = 0.32, color = "#16302a", children, overlay }: TableProps) {
+export function Table({ home, places, tilt = 0.32, color = "#16302a", children, overlay, tray, cardWidth = CARD_WIDTH }: TableProps) {
   const store = useMemo(() => new TableStore(), []);
   const { simpleGraphics } = usePrefs();
   return (
-    <div style={styles.root}>
-      <TableContext value={store}>
+    <TableContext value={store}>
+      <div style={styles.root}>
+        <div style={styles.table}>
         <Canvas
           // Shadows cannot be switched on a canvas that is already drawn.
           key={String(simpleGraphics)}
@@ -57,7 +64,7 @@ export function Table({ home, places, tilt = 0.32, color = "#16302a", children, 
           onPointerMissed={() => store.letGo()}
         >
           <Scene home={home} tilt={tilt} color={color}>
-            {children}
+            <CardWidthContext value={cardWidth}>{children}</CardWidthContext>
           </Scene>
         </Canvas>
         <Controls store={store} places={places} />
@@ -66,8 +73,10 @@ export function Table({ home, places, tilt = 0.32, color = "#16302a", children, 
             <div style={{ pointerEvents: "auto" }}>{overlay}</div>
           </div>
         )}
-      </TableContext>
-    </div>
+        </div>
+        {tray}
+      </div>
+    </TableContext>
   );
 }
 

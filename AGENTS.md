@@ -58,7 +58,8 @@ change the frame.
 
 ## Adding a game
 
-Copy `games/tictactoe` for a flat game, `games/scattergories` for one with typing and voting, or `games/lostcities` for one on the 3D table.
+Copy `games/tictactoe` for a flat game, `games/scattergories` for one with typing and voting, `games/lostcities` for one on the 3D table,
+or `games/destinationdash` for a single-player one on the table with picture cards, dice and a text strip (`Tray`) underneath.
 
 1. **Agree on the rules** with the user first: player count, turn order, hidden information, timers,
    how it ends, and what happens if someone leaves.

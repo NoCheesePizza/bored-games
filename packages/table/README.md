@@ -18,9 +18,12 @@ is in [AGENTS.md](../../AGENTS.md). `games/lostcities` is a complete example.
 | `Thing` | Anything else that should glide when its position changes. `sound` plays when it sets off. |
 | `Pawn` | The body of a standing piece. Goes inside a `Piece`. |
 | `CardBody` | The body of a card, for use inside a `Thing`. |
+| `Die` | A six-sided die that tumbles to the number the rules chose. |
+| `Cutout` | A flat wooden token in the shape of any Font Awesome icon. Goes inside a `Piece` or `Thing`. |
 | `Slab` | A flat piece with rounded corners: a tile, board, plank or name plate. |
 | `Disc` | A coin, counter or stepping stone. Set `solid` if pieces stand on it. |
 | `Label` | Words lying on the table. |
+| `usePicked` | The card or piece the player has tapped, to describe it and offer buttons in the `tray`. |
 | `useWide` | Whether the space is wider than tall, to choose a layout. |
 
 `cluster` spreads out several pieces that share one spot.
@@ -30,12 +33,14 @@ is in [AGENTS.md](../../AGENTS.md). `games/lostcities` is a complete example.
 - **Units:** a card is 1.26 wide and 1.76 tall. `x` goes right, `y` goes up, and `z` comes towards the player.
 - **Ids:** give a thing the same `id` wherever it appears, and it flies from a hand to a pile by itself. Use
   `from` for something new, such as a card coming from the deck.
-- **Pictures:** a `Face` draws onto a canvas. Its `key` must be different for every different picture.
+- **Card shape:** give `Table` a `cardWidth` if yours are not poker cards.
+- **What to do now:** use `overlay` for something asked now and then, and `tray` if there is always something to say.
+- **Pictures:** `picture(url)` is a face made from an image file. Otherwise a `Face` draws onto a canvas. Its `key` must be different for every different picture.
 - **Playing is separate from the game:** throwing a piece around changes nothing. Only a `DropZone` or
   `onTap` sends an action. If the game refuses it, the thing goes back.
 - **Input:** dragging a thing moves it, dragging the table looks around, and pinching or scrolling zooms.
   Tapping a card picks it, then tapping a glowing place puts it there. Double-tapping looks closer.
 - **Colours:** use `useColor` from `@bored/ui` for `player.color`.
 
-Not built yet: dice, hex cells, tokens shared between hands. Moves need touch or a mouse for now, not a
+Not built yet: hex cells, tokens shared between hands. Moves need touch or a mouse for now, not a
 keyboard. Other players cannot see you playing with pieces.

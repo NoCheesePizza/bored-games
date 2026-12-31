@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Euler, Quaternion, Vector3, type PerspectiveCamera } from "three";
 import type { Face } from "./face.js";
 import { handIndex, handLayout, keepOrder, moveTo } from "./layout.js";
-import { CARD_HEIGHT, CARD_THICKNESS, CARD_WIDTH, CardBody, Slab } from "./parts.js";
+import { CARD_HEIGHT, CARD_THICKNESS, CardBody, Slab, useCardWidth } from "./parts.js";
 import { FACE_DOWN, type Pose, type Vec3 } from "./pose.js";
 import { useTable, useTableState, type Item, type Pointer, type Verdict } from "./store.js";
 import { Thing, type ThingProps } from "./Thing.js";
@@ -51,9 +51,10 @@ export function Hand({ cards, back, kind = "card", accepts, onDrop }: HandProps)
   const { active, dragging } = useTableState();
   const size = useThree((s) => s.size);
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
+  const cardWidth = useCardWidth();
   const [order, setOrder] = useState<string[]>([]);
   const ids = keepOrder(order, cards.map((c) => c.id));
-  const layout = handLayout(size.width, size.height, ids.length, CARD_WIDTH / CARD_HEIGHT);
+  const layout = handLayout(size.width, size.height, ids.length, cardWidth / CARD_HEIGHT);
 
   /** Screen pixels to a pose in front of the camera. */
   const inFront = useMemo(() => {
@@ -150,6 +151,7 @@ export interface PileProps {
 
 /** A stack of cards that gets thinner as it runs out. The top card can be dragged off. */
 export function Pile({ count, position: [x, y, z], scale = 1, top, topId = "pile", back, kind = "pile", data, grab = false, onTap, from }: PileProps) {
+  const cardWidth = useCardWidth();
   if (count === 0) return null;
   const under = count - 1;
   const height = under * CARD_THICKNESS * scale;
@@ -158,7 +160,7 @@ export function Pile({ count, position: [x, y, z], scale = 1, top, topId = "pile
     <>
       {under > 0 && (
         <Slab
-          size={[CARD_WIDTH * scale, CARD_HEIGHT * scale]}
+          size={[cardWidth * scale, CARD_HEIGHT * scale]}
           thickness={height}
           radius={0.1}
           color="#cfc09a"

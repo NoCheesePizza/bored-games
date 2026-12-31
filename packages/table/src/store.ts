@@ -144,6 +144,13 @@ export function useTable(): TableStore {
   return store;
 }
 
+/** What the player has picked by tapping it, if they are not dragging it. */
+export function usePicked(): { item: Item | null; putBack: () => void } {
+  const store = useTable();
+  const { active, dragging } = useTableState();
+  return { item: dragging ? null : active, putBack: () => store.letGo() };
+}
+
 export function useTableState(): TableState {
   const store = useTable();
   return useSyncExternalStore(store.subscribe, store.getState);

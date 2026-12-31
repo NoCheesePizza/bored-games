@@ -1,0 +1,18 @@
+{
+  "name": "@bored/game-destinationdash",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./rules": "./src/rules.ts",
+    "./ui": "./src/ui.tsx"
+  },
+  "dependencies": {
+    "@bored/engine": "*",
+    "@bored/table": "*",
+    "@bored/ui": "*",
+    "@fortawesome/free-solid-svg-icons": "^7.3.1",
+    "react": "^19.3.1",
+    "zod": "^4.6.7"
+  }
+}

@@ -40,6 +40,11 @@ const SOUNDS = {
   ],
   /** Something special happened. */
   chime: melody([659, 880, 1175], 0.08, 0.3, 0.15),
+  /** Something was destroyed. */
+  crash: [
+    { from: 900, to: 90, seconds: 0.7, volume: 0.6, shape: "noise" },
+    { from: 180, to: 40, seconds: 0.5, volume: 0.4, shape: "triangle" },
+  ],
   /** It is your turn. */
   turn: melody([523, 784], 0.13, 0.28, 0.2),
   /** Someone joined. */

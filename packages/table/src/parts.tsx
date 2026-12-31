@@ -1,5 +1,5 @@
 import { CylinderCollider, RigidBody } from "@react-three/rapier";
-import { useMemo } from "react";
+import { createContext, useContext, useMemo } from "react";
 import { ExtrudeGeometry, LatheGeometry, Shape, ShapeGeometry, Vector2, type BufferGeometry } from "three";
 import { printText, useFace, type Face } from "./face.js";
 import type { Vec3 } from "./pose.js";
@@ -8,6 +8,9 @@ import type { Vec3 } from "./pose.js";
 export const CARD_WIDTH = 1.26;
 export const CARD_HEIGHT = 1.76;
 export const CARD_THICKNESS = 0.024;
+export const CardWidthContext = createContext(CARD_WIDTH);
+/** How wide this table's cards are. */
+export const useCardWidth = () => useContext(CardWidthContext);
 
 const geometries = new Map<string, BufferGeometry>();
 function once(key: string, make: () => BufferGeometry): BufferGeometry {
@@ -107,7 +110,7 @@ export const plainBack: Face = {
 export function CardBody({ face = plainBack, back = plainBack, shadow = true }: {
   face?: Face | undefined; back?: Face | undefined; shadow?: boolean | undefined;
 }) {
-  return <Slab size={[CARD_WIDTH, CARD_HEIGHT]} thickness={CARD_THICKNESS} radius={0.1} color="#d8c9a4" face={face} back={back} shadow={shadow} />;
+  return <Slab size={[useCardWidth(), CARD_HEIGHT]} thickness={CARD_THICKNESS} radius={0.1} color="#d8c9a4" face={face} back={back} shadow={shadow} />;
 }
 
 export interface DiscProps {
@@ -141,17 +144,17 @@ export function Disc({ radius, height = 0.08, color, face, position = [0, 0, 0],
 }
 
 /** Words lying on the table. */
-export function Label({ text, width, height = width / 4, color = "#ece0bd", position, background }: {
-  text: string; width: number; height?: number; color?: string; position: Vec3; background?: string;
+export function Label({ text, width, height = width / 4, color = "#ece0bd", position, background, font }: {
+  text: string; width: number; height?: number; color?: string; position: Vec3; background?: string; font?: string;
 }) {
   const face: Face = {
-    key: `label ${text} ${color} ${background}`,
+    key: `label ${text} ${color} ${background} ${font}`,
     draw: (c, w, h) => {
       if (background) {
         c.fillStyle = background;
         c.fillRect(0, 0, w, h);
       }
-      printText(c, text, { x: w / 2, y: h / 2, size: h * 0.7, maxWidth: w * 0.92, color });
+      printText(c, text, { x: w / 2, y: h / 2, size: h * 0.7, maxWidth: w * 0.92, color, ...(font && { font }) });
     },
   };
   const map = useFace(face, width / height);
