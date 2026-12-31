@@ -1,5 +1,7 @@
 # Bored Games
 
+> This project is completely vibe coded. A human had the ideas, Claude wrote the code. 🎲
+
 One server for many turn-based games. The shared packages handle rooms, turns, timers, reconnecting
 and saving, so a game only needs its rules and a UI.
 
