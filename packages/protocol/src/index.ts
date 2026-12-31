@@ -15,16 +15,6 @@ export interface RoomMember {
   spectating: boolean;
 }
 
-/** The result of a finished game, for leaderboards. Kept in browsers and shared between friends. */
-export interface GameRecord {
-  /** The game's own id, so a result is never counted twice. */
-  id: string;
-  gameId: string;
-  /** Server time in milliseconds. */
-  finishedAt: number;
-  players: { id: PlayerId; name: string; won: boolean; score?: number }[];
-}
-
 /** For each game id, ids of things its players have had, such as questions. Longest ago first. */
 export type Remembered = Record<string, string[]>;
 
@@ -59,8 +49,6 @@ export interface RoomSnapshot<View = unknown, Config = unknown> {
   notice: string | null;
   /** The last game stopped early and can be picked up again with `continueGame`. */
   canContinue: boolean;
-  /** The result of the game on screen, once it has finished. */
-  record: GameRecord | null;
   /** Null until a game has finished. Includes the one on screen once that has finished. */
   totals: Totals | null;
 }
@@ -122,11 +110,8 @@ export type Request =
   | { type: "act"; action: unknown; stamp: string }
   | { type: "setPaused"; paused: boolean }
   | { type: "continueGame" }
-  /**
-   * Adds results to the room's list and asks for everything from position `after` on. Asking again
-   * from the same position gives the same answer, so nothing is lost with a connection.
-   */
-  | { type: "shareRecords"; records: GameRecord[]; after: number; remembered?: Remembered }
+  /** What this player has had in earlier games, sent once after entering a room. */
+  | { type: "shareRemembered"; remembered: Remembered }
   /** `stoppedAt` is the server time when the sender lost the connection, if known. */
   | { type: "restoreRoom"; save: RoomSave; stoppedAt: number; name: string }
   // Leader only
@@ -148,9 +133,7 @@ export type ErrorCode =
   | "server_full"
   | "internal";
 
-export type Response =
-  | { ok: true; records?: { list: GameRecord[]; next: number } }
-  | { ok: false; code: ErrorCode; message: string };
+export type Response = { ok: true } | { ok: false; code: ErrorCode; message: string };
 
 export interface ClientToServerEvents {
   /** `id` lets the server recognise a request that was sent again after a reconnect. */
@@ -161,8 +144,6 @@ export interface ClientToServerEvents {
 export interface ServerToClientEvents {
   room(update: RoomUpdate): void;
   save(update: SaveUpdate): void;
-  /** The room's list of results has grown to this length. */
-  records(count: number): void;
   /** Keep these for this player's next room. */
   remembered(remembered: Remembered): void;
   /** The games this server is running, sent on every connection. */

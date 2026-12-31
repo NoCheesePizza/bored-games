@@ -15,7 +15,6 @@ import {
   type BoardProps,
   type GameUI,
 } from "./context.js";
-import { LeaderboardDialog } from "./Leaderboard.js";
 import { PersonalSettingsDialog } from "./PersonalSettings.js";
 import { TotalsPanel } from "./TotalsPanel.js";
 import { Invite, LeaveButton, MemberList, SpectateToggle } from "./Room.js";
@@ -26,7 +25,7 @@ export function Play({ room, ui }: { room: RoomSnapshot; ui: GameUI }) {
   const client = useClient();
   const { playerId } = useClientState();
   const attempt = useAttempt();
-  const [dialog, setDialog] = useState<"menu" | "rules" | "summary" | "leaderboard" | "settings" | null>(null);
+  const [dialog, setDialog] = useState<"menu" | "rules" | "summary" | "settings" | null>(null);
   const [ended, setEnded] = useState(!!room.game!.result);
   const game = room.game!;
   if (!!game.result !== ended) {
@@ -140,9 +139,6 @@ export function Play({ room, ui }: { room: RoomSnapshot; ui: GameUI }) {
                 How to play
               </Button>
             )}
-            <Button icon={faRankingStar} onClick={() => setDialog("leaderboard")}>
-              Leaderboard
-            </Button>
             <Button icon={faGear} onClick={() => setDialog("settings")}>
               Settings
             </Button>
@@ -178,7 +174,6 @@ export function Play({ room, ui }: { room: RoomSnapshot; ui: GameUI }) {
           {!ui.Summary && !room.totals && <p className="bg-muted">The total is back to 0.</p>}
         </Dialog>
       )}
-      {dialog === "leaderboard" && <LeaderboardDialog gameId={ui.id} onClose={() => setDialog(null)} />}
       {dialog === "settings" && <PersonalSettingsDialog onClose={() => setDialog(null)} />}
       {dialog === "rules" && (
         <Dialog title="How to play" onClose={() => setDialog(null)}>

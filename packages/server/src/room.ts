@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { GameSession, type GameDefinition, type PlayerId, type SessionSave } from "@bored/engine";
-import type { GameInfo, GameRecord, Remembered, RoomMember, RoomSave, RoomSnapshot, RoomStatus, SaveUpdate, Totals } from "@bored/protocol";
+import type { GameInfo, Remembered, RoomMember, RoomSave, RoomSnapshot, RoomStatus, SaveUpdate, Totals } from "@bored/protocol";
 import { RequestError } from "./errors.js";
 
 export interface RoomHooks {
@@ -27,10 +27,8 @@ export class Room {
   /** Resume by itself once every player is back. Off when someone paused on purpose. */
   #autoUnpause = false;
 
-  #record: GameRecord | null = null;
   /** By game id. */
   #totals: Record<string, Totals> = {};
-  readonly #shared = new Map<string, GameRecord>();
   /** By game id. What anyone here has had before, longest ago first. */
   readonly #remembered = new Map<string, string[]>();
 
@@ -137,15 +135,6 @@ export class Room {
     return [...this.#members.values()].some((member) => member.connected);
   }
 
-  /** Everyone's past results, in the order they arrived. */
-  get sharedRecords(): GameRecord[] {
-    return [...this.#shared.values()];
-  }
-
-  shareRecords(records: GameRecord[]): void {
-    for (const record of records) if (!this.#shared.has(record.id)) this.#shared.set(record.id, record);
-  }
-
   /** Adds what someone who just arrived has had before. */
   addRemembered(remembered: Remembered): void {
     for (const [gameId, ids] of Object.entries(remembered)) {
@@ -161,53 +150,37 @@ export class Room {
     return ids ? { [id]: ids } : null;
   }
 
-  /** The result of the current game. Made once, so it keeps its time and names. */
-  #currentRecord(): GameRecord | null {
+  /** Adds the current game to the totals once it has finished. Safe to call any number of times. */
+  #countResult(): void {
     const session = this.#session;
     const result = session?.result;
-    if (!session || !result) return null;
+    if (!session || !result) return;
     const { id } = session.save();
-    if (this.#record?.id === id) return this.#record;
-    this.#record = {
-      id,
-      gameId: this.#definition.id,
-      finishedAt: Date.now(),
-      players: session.players.map((player) => ({
-        id: player,
-        name: this.#members.get(player)?.name ?? "Someone who left",
-        won: result.winners.includes(player),
-        ...(result.scores?.[player] !== undefined && { score: result.scores[player] }),
-      })),
-    };
-    this.shareRecords([this.#record]);
-    this.#addToTotals(this.#record);
-    return this.#record;
-  }
-
-  #addToTotals({ id, gameId, players }: GameRecord): void {
-    const before = this.#totals[gameId];
-    // A finished game that was restored is already in there.
+    const before = this.#totals[this.#definition.id];
     if (before?.lastId === id) return;
     const lines = new Map((before?.players ?? []).map((line) => [line.id, { ...line, last: null as number | null }]));
-    for (const { id, name, won, score } of players) {
-      const line = lines.get(id) ?? { id, name, won: 0, points: 0, last: null };
-      const last = score ?? Number(won);
-      lines.set(id, { id, name, won: line.won + Number(won), points: line.points + last, last });
+    for (const id of session.players) {
+      const won = Number(result.winners.includes(id));
+      const last = result.scores?.[id] ?? won;
+      const line = lines.get(id) ?? { won: 0, points: 0, name: "Someone who left" };
+      const name = this.#members.get(id)?.name ?? line.name;
+      lines.set(id, { id, name, won: line.won + won, points: line.points + last, last });
     }
-    this.#totals[gameId] = { games: (before?.games ?? 0) + 1, lastId: id, players: [...lines.values()] };
+    this.#totals[this.#definition.id] = { games: (before?.games ?? 0) + 1, lastId: id, players: [...lines.values()] };
   }
 
   resetTotals(id: PlayerId): void {
     this.#requireLeader(id);
     this.#requireNotPlaying();
     // The finished game still on screen must not be added again.
-    this.#totals[this.#definition.id] = { games: 0, lastId: this.#record?.id ?? "", players: [] };
+    const { id: gameId } = this.#definition;
+    this.#totals[gameId] = { games: 0, lastId: this.#totals[gameId]?.lastId ?? "", players: [] };
     this.#restoredFrom = null;
     this.hooks.onChange();
   }
 
   snapshot(viewer: PlayerId): RoomSnapshot {
-    const record = this.#currentRecord();
+    this.#countResult();
     const totals = this.#totals[this.#definition.id];
     return {
       code: this.code,
@@ -219,7 +192,6 @@ export class Room {
       game: this.#session?.snapshot(viewer) ?? null,
       notice: this.#notice,
       canContinue: this.#stopped !== null,
-      record,
       totals: totals?.games ? totals : null,
     };
   }
@@ -407,7 +379,7 @@ export class Room {
 
   /** Everything worth saving, without the parts that change by themselves. */
   #content(): Omit<RoomSave, "format" | "uid" | "epoch" | "revision" | "savedAt"> {
-    this.#currentRecord(); // adds a game that has just finished to the totals
+    this.#countResult();
     return {
       code: this.code,
       gameId: this.#definition.id,

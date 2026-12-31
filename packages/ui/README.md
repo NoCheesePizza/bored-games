@@ -39,7 +39,7 @@ a game, and cards and pieces on the 3D table. A game only adds sounds for its ow
 
 ## Frame
 
-`GameApp` is the whole website: the list of games, each game's main menu, leaderboard, saved games, room lobby, status bar, menu, pausing, game over and
+`GameApp` is the whole website: the list of games, each game's main menu, saved games, room lobby, status bar, menu, pausing, game over and
 connection messages. A game plugs into it with `defineGameUI`:
 
 | Part | Purpose |

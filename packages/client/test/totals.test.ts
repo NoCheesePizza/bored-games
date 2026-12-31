@@ -29,7 +29,6 @@ it("adds up results until the leader resets them", async () => {
   await a.start();
   await a.act(5);
   expect(a.getState().room!.totals!.games).toBe(1);
-  expect(a.getState().records).toHaveLength(3); // the leaderboard keeps everything
 });
 
 it("keeps totals through a server restart without adding a game twice", async () => {

@@ -149,15 +149,9 @@ as long as nobody has moved yet.
 A room adds up everyone's `scores` (or wins) from one game to the next, separately for each kind of game, until
 the leader calls `resetTotals()`. They are in `room.totals`, and are part of saves.
 
-## Leaderboard
+## Remembering questions
 
-Every finished game is recorded in the browsers of everyone in the room, using the `winners` and
-`scores` from its `result`. When friends meet in a room, their browsers swap all the results they know,
-so everyone ends up with the same list. Games that were ended early do not count, and each game counts once,
-even if it was restored. `getState().records` has the results, and the UI adds them up by player name, so
-someone who uses two devices should type the same name on both. The server keeps nothing for good.
-
-Browsers also keep the ids of questions their player has had, for games that use `remember`. Everyone in
+Browsers keep the ids of questions their player has had, for games that use `remember`. Everyone in
 a room adds theirs, so a new game starts with questions nobody there has seen, then the ones from longest ago.
 
 ## Good to know

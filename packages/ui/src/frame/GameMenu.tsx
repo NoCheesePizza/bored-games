@@ -5,7 +5,6 @@ import {
   faGear,
   faPlay,
   faPlus,
-  faRankingStar,
   faRightFromBracket,
 } from "@fortawesome/free-solid-svg-icons";
 import { useState } from "react";
@@ -14,7 +13,6 @@ import { Icon } from "../blocks/icon.js";
 import { themeStyle, useClient, useClientState, type GameUI } from "./context.js";
 import { JoinPanel, Saves, ServerNotice, useEnter } from "./Enter.js";
 import { playerCount } from "./Home.js";
-import { LeaderboardDialog } from "./Leaderboard.js";
 import { NameField, PersonalSettingsDialog } from "./PersonalSettings.js";
 
 export interface GameMenuProps {
@@ -28,7 +26,7 @@ export interface GameMenuProps {
 
 /** The main menu, which is the same for every game apart from its colours. */
 export function GameMenu({ ui, info, playing, onPlay, onBack }: GameMenuProps) {
-  const [dialog, setDialog] = useState<"leaderboard" | "rules" | "settings" | null>(null);
+  const [dialog, setDialog] = useState<"rules" | "settings" | null>(null);
   const close = () => setDialog(null);
   return (
     <div className="bg-menu" style={themeStyle(ui)}>
@@ -45,9 +43,6 @@ export function GameMenu({ ui, info, playing, onPlay, onBack }: GameMenuProps) {
             <Button kind="primary" icon={faPlay} wide onClick={onPlay}>
               Play
             </Button>
-            <Button icon={faRankingStar} wide onClick={() => setDialog("leaderboard")}>
-              Leaderboard
-            </Button>
             {ui.howToPlay && (
               <Button icon={faBookOpen} wide onClick={() => setDialog("rules")}>
                 How to play
@@ -62,7 +57,6 @@ export function GameMenu({ ui, info, playing, onPlay, onBack }: GameMenuProps) {
           </nav>
         </main>
       )}
-      {dialog === "leaderboard" && <LeaderboardDialog gameId={ui.id} onClose={close} />}
       {dialog === "settings" && <PersonalSettingsDialog onClose={close} />}
       {dialog === "rules" && (
         <Dialog title="How to play" onClose={close}>

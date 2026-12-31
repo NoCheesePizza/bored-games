@@ -147,7 +147,7 @@ it("goes from an empty page to a finished game and back", async () => {
   await waitFor(() => expect(bob.view.queryByText(/Total after/)).toBeNull());
 }, 15_000);
 
-it("has a menu for each game, which remembers results", async () => {
+it("has a menu for each game", async () => {
   const { ann, bob } = await openRoom();
   await ann.press("Start game");
   await ann.press("Step");
@@ -156,10 +156,6 @@ it("has a menu for each game, which remembers results", async () => {
   await ann.press("Menu");
   await ann.press("Leave room");
   await ann.see("2 to 3 players"); // back at the game's menu
-  await ann.press("Leaderboard");
-  const lines = (await ann.view.findAllByRole("row")).map((row) => row.textContent);
-  expect(lines).toEqual(["PlayerWonPlayed", "Bob11", "Ann01"]);
-  await ann.press("Close");
   await ann.press("Settings");
   await user.click(ann.view.getByLabelText("Sound"));
   expect(localStorage.getItem("bored-games:muted")).toBe("yes");
