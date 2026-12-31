@@ -6,6 +6,8 @@ export interface PictureInfo {
   src: string;
   /** What it shows, for screen readers. */
   name: string;
+  /** Printed underneath, when the words in the picture are too small to read. */
+  text?: string;
   /** Laid over the corner, such as the order it was picked in. */
   badge?: ReactNode;
 }
@@ -14,7 +16,7 @@ export interface PictureInfo {
 export function PictureGrid({ pictures, onPick }: { pictures: PictureInfo[]; onPick?: (id: string) => void }) {
   return (
     <ul className="bg-pictures">
-      {pictures.map(({ id, src, name, badge }) => {
+      {pictures.map(({ id, src, name, text, badge }) => {
         const image = <img src={src} alt={name} loading="lazy" />;
         return (
           <li key={id}>
@@ -31,6 +33,7 @@ export function PictureGrid({ pictures, onPick }: { pictures: PictureInfo[]; onP
             ) : (
               image
             )}
+            {text && <p>{text}</p>}
             {badge !== undefined && <span className="bg-badge">{badge}</span>}
           </li>
         );

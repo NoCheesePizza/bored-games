@@ -15,7 +15,7 @@ Check here before building something for a game. How to add to it is in [AGENTS.
 | `Timer` | Time left on a named timer. The frame already shows every timer in the bar. |
 | `Prompt` | Telling a player what to do now, with buttons for their choices. |
 | `Tray` | The same, in a strip of a fixed height under a table. For games where something is always being asked. |
-| `PictureGrid` | Pictures to look through or choose from, such as a pile of cards. |
+| `PictureGrid` | Pictures to look through or choose from, such as a pile of cards. Give them `text` if their small print matters. |
 | `Picture` | One picture as large as fits. |
 | `ScoreTable` | Where everyone's points came from. Use it in a game's `Summary`. |
 | `AnswerList` | A sheet of numbered questions to type answers to, which says why an answer does not count. |

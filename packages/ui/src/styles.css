@@ -100,12 +100,13 @@ body { margin: 0; background: var(--bg-table); }
 .bg-tray-text { display: grid; align-content: start; min-height: 0; overflow-y: auto; font-size: 0.85rem; line-height: 1.3; text-align: center; }
 .bg-tray .bg-row { flex-wrap: nowrap; justify-content: center; }
 @media (min-width: 640px) {
-  .bg-tray { flex-direction: row; justify-content: center; align-items: center; gap: 1.25rem; height: 4.75rem; }
-  .bg-tray-text { max-height: 100%; max-width: 34rem; font-size: 0.95rem; text-align: left; }
+  .bg-tray { flex-direction: row; justify-content: center; align-items: center; gap: 1.25rem; height: 5.25rem; }
+  .bg-tray-text { max-height: 100%; max-width: 46rem; font-size: 0.95rem; text-align: left; }
   .bg-tray .bg-row { flex-shrink: 0; }
 }
 .bg-pictures { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
 .bg-pictures li { position: relative; }
+.bg-pictures p { margin: 0.35rem 0.1rem 0; font-size: 0.85rem; line-height: 1.3; }
 .bg-pictures button { display: block; width: 100%; padding: 0; border: 0; border-radius: 8%; background: none; cursor: pointer; }
 .bg-pictures button:hover, .bg-pictures button:focus-visible { outline: 3px solid var(--bg-accent); }
 .bg-pictures img, .bg-picture { display: block; width: 100%; border-radius: 9% / 5.5%; }

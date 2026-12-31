@@ -82,7 +82,7 @@ export default function Board(props: Props) {
           {look.ids.length === 1 ? (
             <Closeup {...props} id={look.ids[0]!} onDone={() => setLook(null)} />
           ) : (
-            <PictureGrid pictures={look.ids.map((id) => ({ id, src: pictureOf(id), name: describe(id).name }))} />
+            <PictureGrid pictures={look.ids.map(pictureInfo)} />
           )}
         </Dialog>
       )}
@@ -94,6 +94,12 @@ const canReroll = (view: View, die: number) =>
   view.hangar[0] === "wings-of-fortune" && "dice" in view.phase && view.phase.dice[die]?.rerolled === false;
 
 const flights = (view: View) => view.itinerary.flatMap((slot) => (slot && !flightProblem(view, slot.id) ? [slot.id] : []));
+
+/** A card in a list, with its effect. Canisters say it all in the picture. */
+const pictureInfo = (id: string) => {
+  const { name, text } = describe(id);
+  return { id, src: pictureOf(id), name, ...(!canister(id) && { text }) };
+};
 
 /** Whether a card in the hand can go in the Fuel Tank. */
 const isFuel = (view: View, id: string) => !!canister(id) || (view.hangar[0] === "neon-stargazer" && isFortune(id));
@@ -132,9 +138,7 @@ function Choice({ view, act, onClose }: Props & { onClose: () => void }) {
   const { phase, choices } = view;
   const sorting = phase.name === "fortune" && phase.card === "2020-vision";
   const pictures = choices.map((id) => ({
-    id,
-    src: pictureOf(id),
-    name: describe(id).name,
+    ...pictureInfo(id),
     ...(order.includes(id) && { badge: order.indexOf(id) + 1 }),
   }));
   const title = sorting ? "Next cards, soonest first" : phase.name === "fortune" && phase.card === "crystal-ball" ? "Pick a card from the Boneyard" : "Pick a canister from the Scrapyard";
