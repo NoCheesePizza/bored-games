@@ -63,7 +63,7 @@ export function cardUnder(x: number, width: number, count: number, spacing: numb
 }
 
 /** How tall a card is on the screen while the mouse is over it, for its text to be readable. */
-export const readingHeight = (height: number) => Math.min(Math.max(height * 0.58, 300), 600, height * 0.92);
+export const readingHeight = (height: number) => Math.min(Math.max(height * 0.45, 260), 430, height * 0.92);
 
 /** Keeps something this wide on the screen, as near to `x` as possible. */
 export const keepInside = (x: number, size: number, low: number, high: number) =>
@@ -105,4 +105,12 @@ export function cluster(count: number, index: number, radius: number): [x: numbe
   if (count <= 1) return [0, 0];
   const angle = (index / count) * Math.PI * 2 + (count === 2 ? 0 : Math.PI / 2);
   return [Math.cos(angle) * radius, Math.sin(angle) * radius];
+}
+
+/** Room for the buttons under a card held up close. */
+const BUTTONS = 72;
+
+/** How tall a card held up close is, in pixels: easy to read, with the table still showing around it. */
+export function closeUpHeight(width: number, height: number, shape: number): number {
+  return Math.min((height - BUTTONS) * 0.6, (width * 0.68) / shape, 460);
 }

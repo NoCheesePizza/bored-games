@@ -5,6 +5,7 @@ import { useMemo, useRef, type ReactNode } from "react";
 import { CatmullRomCurve3, DoubleSide, LatheGeometry, MathUtils, Shape, TubeGeometry, Vector2, Vector3, type Group, type MeshStandardMaterial } from "three";
 import { BRASS, crestFace, PAINT } from "./look.js";
 import type { Color } from "./rules.js";
+import { Discovery } from "./weather.js";
 
 /** Everything three-dimensional that belongs to the expedition, built from simple shapes. */
 const WOOD = "#7a5230";
@@ -202,7 +203,8 @@ export function City({ color, position: [x, y, z], found }: { color: Color; posi
         </Still>
         {!simpleGraphics && <Lamp position={[0, 0.7, 0.85]} color={light} intensity={5} distance={4} on={found} />}
       </group>
-      {found && <Motes area={{ left: x - 0.8, right: x + 0.8, far: z - 0.8, near: z + 0.8 }} heights={[0.2, 2.4]} count={26} color={spark} rise={rise} size={0.06} />}
+      {found && <Motes area={{ left: x - 0.8, right: x + 0.8, far: z - 0.8, near: z + 0.8 }} heights={[0.2, 2.4]} count={34} color={spark} rise={rise} size={0.08} />}
+      <Discovery color={color} position={[x, y, z]} when={found} />
     </>
   );
 }

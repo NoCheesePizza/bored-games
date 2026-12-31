@@ -1,5 +1,5 @@
 import {
-  CardThing, cluster, Disc, DropZone, Hand, Label, Lamp, Motes, Piece, Pile, Sheet, Slab, Table, Thing, useWide,
+  CardThing, cluster, Disc, DropZone, Hand, Label, Lamp, Piece, Pile, Sheet, Slab, Table, Thing, useWide,
   CARD_HEIGHT, CARD_THICKNESS, CARD_WIDTH, plainBack, Spotlight, type CloseUpProps, type LitArea, type Item, type TableLight, type Vec3,
 } from "@bored/table";
 import { faBan, faHatCowboy, faPersonHiking, faPlay, faTrash } from "@fortawesome/free-solid-svg-icons";
@@ -9,6 +9,7 @@ import { makeLayout, type Layout } from "./layout.js";
 import { BRASS, cardFace, coinFace, INK, PAINT, PARCHMENT, slotFace, stoneFace, tileFace } from "./look.js";
 import { mapFace, planksFace } from "./map.js";
 import { City, EXPLORER, ExplorerBody, Flag, Lantern, RopeBridge } from "./models.js";
+import { CardMagic, Landing, Sparkle, Splash, Weather } from "./weather.js";
 import {
   COLORS, CROSSINGS_TO_END, LAST_STONE, refusal, STONES,
   type Action, type Card, type Color, type Config, type Explorer, type View,
@@ -176,12 +177,15 @@ function Everything(props: Props & { others: PlayerInfo[]; look: (card: Card) =>
   return (
     <>
       <Scenery layout={layout} playing={me !== null} found={new Set(view.explorers.flatMap((e) => (e.color && e.stone === LAST_STONE ? [e.color] : [])))} />
-      <Spotlight areas={lit()} hand={phase.name === "draw"} />
+      <Spotlight areas={lit()} hand={phase.name === "draw"} delay={1.6} />
 
       {view.tiles.map(({ id, color, stone, tile }) => (
         <Thing key={id} id={id} position={layout.tile(color, stone, 0.11)}>
           <Slab size={[0.56, 0.56]} thickness={0.05} color={PARCHMENT} face={tileFace(tile)} />
         </Thing>
+      ))}
+      {Array.from({ length: CROSSINGS_TO_END }, (_, i) => (
+        <Splash key={i} position={layout.peg(i)} when={i < view.crossings.length} />
       ))}
       {view.crossings.map((id, i) => (
         <Crossing key={i} position={layout.peg(i)} player={props.player(id)} />
@@ -259,7 +263,7 @@ function Scenery({ layout, playing, found }: { layout: Layout; playing: boolean;
       <Sheet size={layout.map.size} position={layout.map.position} face={map} />
       {/* A lamp swinging over the map, out of sight. It throws all the long shadows. */}
       <Lamp position={[layout.map.position[0] - 2, 4.6, layout.map.position[2] - 2]} color="#ffdcb0" intensity={34} distance={19} flicker={0.06} swing={0.7} shadow />
-      <Motes area={layout.home} count={46} color="#ffd98a" size={0.045} />
+      <Weather layout={layout} />
       {COLORS.map((color) => {
         const [dx, , dz] = layout.discard(color);
         return (
@@ -328,6 +332,7 @@ function Lane({ color, layout, view, me, canAct, act }: Props & { color: Color; 
           scale={COLUMN_SCALE}
         />
       ))}
+      <CardMagic position={layout.column(color, Math.max(0, column.length - 1), column.length)} color={color} when={column.length} />
       <DropZone
         id={`lane-${color}`}
         {...layout.lane(color)}
@@ -408,6 +413,10 @@ function Explorers({ view, me, canAct, act, player, layout, others }: Props & { 
           onDrop={(item) => act({ type: "move", explorer: item.id })}
         />
       ))}
+      {view.explorers.map((e) => {
+        const [x, y, z] = place(e);
+        return e.color && <Landing key={e.id} position={[x, y + 0.03, z]} color={e.color} when={`${e.color} ${e.stone}`} />;
+      })}
       {view.explorers.map((e) => (
         <Piece
           key={e.id}
@@ -431,8 +440,10 @@ function Explorers({ view, me, canAct, act, player, layout, others }: Props & { 
 
 /** Coins and artifacts, in the order they were won. */
 function Treasure({ seat, place }: { layout?: Layout; seat: View["seats"][string]; place: (index: number) => Vec3 }) {
+  const count = seat.artifacts.length + seat.points.length;
   return (
     <>
+      <Sparkle position={place(Math.max(0, count - 1))} when={count} />
       {seat.artifacts.map((id, i) => (
         <Thing key={id} id={id} sound="chime" position={place(i)}>
           <Slab size={[0.56, 0.56]} thickness={0.05} color={PARCHMENT} face={tileFace({ kind: "artifact" })} />

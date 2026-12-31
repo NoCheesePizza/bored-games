@@ -17,7 +17,8 @@ is in [AGENTS.md](../../AGENTS.md). `games/lostcities` is a complete example.
 | `Piece` | A solid piece that can be thrown and knocked over. It returns to its place by itself. |
 | `Thing` | Anything else that should glide when its position changes. `sound` plays when it sets off. |
 | `Lamp` | A light that flickers like a flame, and can swing. Only one lamp should have a `shadow`. |
-| `Motes` | Fireflies, dust, sparks or snow drifting over an area. |
+| `Motes` | Things always in the air over an area: fireflies, sparks, snow, bubbles, blowing sand or smoke. |
+| `Burst` | A puff, splash or shower of sparks each time its `when` changes. |
 | `Sheet` | A thin sheet of any outline, such as a torn map. |
 | `Still` | Wrap it around a model made of many shapes that never change, so that phones can draw it quickly. |
 | `Pawn` | The body of a standing piece. Goes inside a `Piece`. |

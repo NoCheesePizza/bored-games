@@ -1,5 +1,5 @@
 import { useFrame } from "@react-three/fiber";
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { Matrix4, ShaderMaterial, Vector2, Vector3, Vector4 } from "three";
 import type { Vec3 } from "./pose.js";
 import { useTable, useTableState } from "./store.js";
@@ -16,6 +16,8 @@ export interface SpotlightProps {
   areas: LitArea[] | null;
   /** Whether the player's hand stays lit. */
   hand?: boolean;
+  /** Waits this many seconds before it gets dark, so that what just happened can be seen. */
+  delay?: number;
 }
 
 const MOST = 32;
@@ -81,7 +83,7 @@ void main() {
  * Darkens the table except for what the player can use now. While a card or piece is picked, it lights
  * the places that accept it instead.
  */
-export function Spotlight({ areas, hand = false }: SpotlightProps) {
+export function Spotlight({ areas, hand = false, delay = 0 }: SpotlightProps) {
   const table = useTable();
   const { active, dragging, hovered, closeUp } = useTableState();
   const material = useMemo(
@@ -104,11 +106,14 @@ export function Spotlight({ areas, hand = false }: SpotlightProps) {
     [],
   );
 
+  const waited = useRef(0);
+
   useFrame(({ camera }, delta) => {
     const lit = active ? [...table.zones.values()].flatMap((z) => (z.area && z.accepts(active) === true ? [z.area()] : [])) : areas;
     const u = material.uniforms;
     // What you are dragging or reading has to stay visible everywhere.
-    const goal = lit && !dragging && !hovered && !closeUp ? DARKNESS : 0;
+    waited.current = areas ? waited.current + Math.min(delta, 0.05) : 0;
+    const goal = lit && (active || waited.current >= delay) && !dragging && !hovered && !closeUp ? DARKNESS : 0;
     u.dark!.value += (goal - u.dark!.value) * (1 - Math.exp(-9 * delta));
     if (lit) {
       u.count!.value = Math.min(lit.length, MOST);

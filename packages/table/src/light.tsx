@@ -1,8 +1,6 @@
-import { usePrefs } from "@bored/ui";
 import { useFrame } from "@react-three/fiber";
-import { createContext, useEffect, useMemo, useRef } from "react";
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, ShaderMaterial, type PointLight } from "three";
-import type { Area } from "./layout.js";
+import { createContext, useMemo, useRef } from "react";
+import type { PointLight } from "three";
 import type { Vec3 } from "./pose.js";
 
 /** The mood of a whole table. */
@@ -94,72 +92,4 @@ export function Lamp({ position, color = "#ffb65c", intensity, distance, on = tr
       shadow-radius={2.5}
     />
   );
-}
-
-const vertexShader = `
-attribute vec4 way;
-uniform float time;
-uniform float size;
-uniform float rise;
-uniform vec2 heights;
-varying float bright;
-void main() {
-  vec3 at = position;
-  float tall = heights.y - heights.x;
-  float climbed = fract((position.y - heights.x) / tall + time * rise * (0.6 + way.w * 0.8) / tall);
-  at.y = heights.x + climbed * tall;
-  at.x += sin(time * way.x + way.w * 40.0) * 0.45;
-  at.z += cos(time * way.y + way.w * 70.0) * 0.45;
-  at.y += sin(time * way.z) * 0.12;
-  bright = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(time * (0.7 + way.w) + way.w * 90.0), 2.0);
-  if (rise > 0.0) bright *= smoothstep(0.0, 0.12, climbed) * (1.0 - climbed);
-  vec4 seen = modelViewMatrix * vec4(at, 1.0);
-  gl_Position = projectionMatrix * seen;
-  gl_PointSize = size * (0.6 + way.w * 0.8) * projectionMatrix[1][1] * 900.0 / -seen.z;
-}`;
-const fragmentShader = `
-uniform vec3 color;
-varying float bright;
-void main() {
-  float near = 1.0 - min(1.0, length(gl_PointCoord - 0.5) * 2.0);
-  gl_FragColor = vec4(color * (near * near * 0.7 + pow(near, 8.0)) * bright, 1.0);
-}`;
-
-export interface MotesProps {
-  area: Area;
-  /** Lowest and highest. */
-  heights?: [low: number, high: number];
-  count: number;
-  color?: string;
-  size?: number;
-  /** How fast they climb, for sparks and snow. Negative falls. */
-  rise?: number;
-}
-
-/** Tiny lights drifting in the air: fireflies, dust, sparks or snow. Left out with simple graphics. */
-export function Motes({ area, heights = [0.3, 2.2], count, color = "#ffd98a", size = 0.05, rise = 0 }: MotesProps) {
-  const { simpleGraphics } = usePrefs();
-  const { left, right, far, near } = area;
-  const [low, high] = heights;
-  const geometry = useMemo(() => {
-    const between = (a: number, b: number) => a + Math.random() * (b - a);
-    const places = Array.from({ length: count }, () => [between(left, right), between(low, high), between(far, near)]).flat();
-    const ways = Array.from({ length: count }, () => [between(0.15, 0.5), between(0.15, 0.5), between(0.3, 1), Math.random()]).flat();
-    return new BufferGeometry()
-      .setAttribute("position", new BufferAttribute(new Float32Array(places), 3))
-      .setAttribute("way", new BufferAttribute(new Float32Array(ways), 4));
-  }, [left, right, far, near, low, high, count]);
-  const material = useMemo(
-    () =>
-      new ShaderMaterial({
-        vertexShader, fragmentShader, transparent: true, depthWrite: false, blending: AdditiveBlending,
-        uniforms: { time: { value: 0 }, size: { value: size }, rise: { value: rise }, heights: { value: [low, high] }, color: { value: new Color(color) } },
-      }),
-    [size, rise, low, high, color],
-  );
-  useEffect(() => () => geometry.dispose(), [geometry]);
-  useEffect(() => () => material.dispose(), [material]);
-  useFrame(({ clock }) => void (material.uniforms.time!.value = clock.elapsedTime));
-  if (simpleGraphics) return null;
-  return <points geometry={geometry} material={material} frustumCulled={false} />;
 }
