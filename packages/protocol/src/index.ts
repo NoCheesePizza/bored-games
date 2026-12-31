@@ -118,6 +118,8 @@ export interface ClientToServerEvents {
 export interface ServerToClientEvents {
   room(update: RoomUpdate): void;
   save(update: SaveUpdate): void;
+  /** The games this server is running, sent on every connection. */
+  games(games: GameInfo[]): void;
   /** The same player connected from somewhere else. */
   replaced(): void;
 }

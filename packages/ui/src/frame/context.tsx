@@ -1,0 +1,122 @@
+import type { GameClient, GameResult, PlayerId, RoomSnapshot } from "@bored/client";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type ComponentType,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
+import { useToast } from "../blocks/basics.js";
+import { playerColor, type PlayerInfo } from "../blocks/players.js";
+
+/** Everything a game's board is given. It never needs to talk to the connection itself. */
+export interface BoardProps<View = any, Action = any, Config = any> {
+  /** What the game's `view` returned for this player. */
+  view: View;
+  config: Config;
+  /** Null when watching. */
+  me: PlayerId | null;
+  /** In the game's seat order. */
+  players: PlayerInfo[];
+  /** Finds a player by id, including ones who have left. */
+  player: (id: PlayerId) => PlayerInfo;
+  /** Whether this player may make a move right now. */
+  canAct: boolean;
+  active: PlayerId[];
+  /** Make a move. If the rules refuse it, the player is told why and this resolves to false. */
+  act: (action: Action) => Promise<boolean>;
+  result: GameResult | null;
+}
+
+export interface SettingsProps<Config = any> {
+  config: Config;
+  /** Only the leader can change settings. Everyone else sees them disabled. */
+  disabled: boolean;
+  onChange: (config: Config) => void;
+}
+
+/** The browser half of a game. Only `id` and `Board` are required. */
+export interface GameUI<View = any, Action = any, Config = any> {
+  /** The same id as in the game's rules. */
+  id: string;
+  Board: ComponentType<BoardProps<View, Action, Config>>;
+  Settings?: ComponentType<SettingsProps<Config>>;
+  /** How to play, shown from the menu. */
+  howToPlay?: ReactNode;
+  /** Replaces the status text in the bar, such as "Round 2 of 5". */
+  Status?: ComponentType<BoardProps<View, Action, Config>>;
+  /** Override the shared look, for example `{ "--bg-accent": "#b3261e" }`. */
+  theme?: Record<`--${string}`, string>;
+  /** Give the board the whole screen below the bar. */
+  fullscreen?: boolean;
+}
+
+export function defineGameUI<View, Action, Config>(ui: GameUI<View, Action, Config>): GameUI<View, Action, Config> {
+  return ui;
+}
+
+const ClientContext = createContext<GameClient<any, any, any> | null>(null);
+export const ClientProvider = ClientContext.Provider;
+
+export function useClient(): GameClient<any, any, any> {
+  const client = useContext(ClientContext);
+  if (!client) throw new Error("This has to be inside <GameApp>");
+  return client;
+}
+
+export function useClientState() {
+  const client = useClient();
+  return useSyncExternalStore(client.subscribe, client.getState);
+}
+
+/** Runs a request and shows the reason if it fails. Resolves to whether it worked. */
+export function useAttempt(): (request: () => Promise<unknown>) => Promise<boolean> {
+  const toast = useToast();
+  return async (request) => {
+    try {
+      await request();
+      return true;
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Something went wrong");
+      return false;
+    }
+  };
+}
+
+export function playerInfo(room: RoomSnapshot, me: PlayerId | null) {
+  return (id: PlayerId): PlayerInfo => {
+    const seat = room.members.findIndex((m) => m.id === id);
+    const member = room.members[seat];
+    return {
+      id,
+      name: member?.name ?? "Someone who left",
+      color: member ? playerColor(seat) : "var(--bg-muted)",
+      connected: member?.connected ?? false,
+      isMe: id === me,
+    };
+  };
+}
+
+/** Time left on one of the game's timers. Stands still while the game is paused. */
+export function Timer({ name }: { name: string }) {
+  const client = useClient();
+  useClientState();
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const interval = setInterval(() => tick((n) => n + 1), 250);
+    return () => clearInterval(interval);
+  }, []);
+  const left = client.timeLeft(name);
+  if (left === null) return null;
+  const seconds = Math.ceil(left / 1000);
+  return (
+    <span className={`bg-timer ${seconds <= 10 ? "bg-timer-low" : ""}`} role="timer">
+      {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+    </span>
+  );
+}
+
+export const themeStyle = (ui: GameUI | undefined) => ui?.theme as CSSProperties | undefined;

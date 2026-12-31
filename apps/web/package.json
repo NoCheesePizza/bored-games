@@ -1,0 +1,17 @@
+{
+  "name": "@bored/app-web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@bored/client": "*",
+    "@bored/game-tictactoe": "*",
+    "@bored/ui": "*",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}

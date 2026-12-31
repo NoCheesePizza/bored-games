@@ -9,11 +9,29 @@ and saving, so a game only needs its rules and a UI.
 | `packages/server` | Rooms, players and connections (Socket.IO). |
 | `packages/client` | Keeps a browser connected. No UI, works with any framework. |
 | `packages/protocol` | Message types shared by the server and client. |
+| `packages/ui` | The screens around every game, and pieces to build boards from (React). |
+| `games/*` | One folder per game: its rules and its board. |
+| `apps/server`, `apps/web` | The one server and the one website, which load every game. |
 
 ```
 npm install
-npm run check   # type check and tests
+npm run dev     # server on :8080, website on :5173
+npm run check   # type check, tests and build
 ```
+
+Open the website twice, once with `?player=2`, to play against yourself. A phone on the same Wi-Fi
+can open the network address that `npm run dev` prints.
+
+**Adding a game?** Start with [AGENTS.md](AGENTS.md). `games/tictactoe` is a small complete example.
+
+## Settings
+
+| Where | Name | Meaning |
+|---|---|---|
+| Server | `ENABLED_GAMES` | Comma-separated game ids to run. Unset runs all of them. |
+| Server | `ORIGINS` | Comma-separated websites allowed to connect. Unset allows any. |
+| Server | `PORT` | Defaults to 8080. |
+| Website build | `VITE_SERVER_URL` | Address of the server, such as `https://example.onrender.com`. |
 
 ## Writing a game's rules
 
@@ -63,6 +81,9 @@ state, but not in views. Refer to things by id instead of pointing at the same o
 
 If an update changes the shape of a game's state, raise its `saveVersion` so old saves are refused.
 
+The rest of this page is about using the packages directly. Games in this repo do not need it,
+because `apps/server`, `apps/web` and the UI frame already do all of it.
+
 ## Running a server
 
 ```ts
@@ -77,7 +98,7 @@ process.on("SIGTERM", () => void server.close().then(() => process.exit()));
 
 `GET /health` and `GET /games` are also available.
 
-## Connecting from a browser
+## Connecting without the UI frame
 
 ```ts
 import { GameClient } from "@bored/client";
@@ -98,7 +119,7 @@ To be several players in one browser while testing, give each client a different
 ## Saves
 
 Rooms live in the server's memory, so every player's browser also keeps a copy of the whole room,
-updated after each change. Games get this for free. A UI needs these controls:
+updated after each change. Games get this for free, and `packages/ui` already has these controls:
 
 | Situation | Show | Call |
 |---|---|---|

@@ -2,6 +2,7 @@ import type { PlayerId } from "@bored/engine";
 import type {
   ClientToServerEvents,
   ErrorCode,
+  GameInfo,
   NoRoomReason,
   Request,
   Response,
@@ -32,6 +33,8 @@ export interface ClientState<View = unknown, Config = unknown> {
   room: RoomSnapshot<View, Config> | null;
   /** Why the player is no longer in the room they were in. `none` usually means the server restarted. */
   leftBecause: NoRoomReason | null;
+  /** Games the server is running, or null until it has answered. */
+  games: GameInfo[] | null;
   /** Games kept on this device, newest first. Offer `restore(uid)` for these when `room` is null. */
   saves: SaveSummary[];
 }
@@ -89,6 +92,7 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
     playerId: null,
     room: null,
     leftBecause: null,
+    games: null,
     saves: [],
   };
 
@@ -120,6 +124,7 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
     });
 
     this.#socket.on("room", (update) => this.#onRoom(update));
+    this.#socket.on("games", (games) => this.#set({ games }));
     this.#socket.on("save", (update) => this.#onSave(update));
     this.#socket.on("replaced", () => {
       this.#set({ status: "replaced" });

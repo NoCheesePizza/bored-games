@@ -1,0 +1,197 @@
+/* The shared look. Games restyle themselves by overriding the --bg-* variables. */
+:root {
+  color-scheme: light dark;
+  --bg-table: #dfe6e1;
+  --bg-surface: #ffffff;
+  --bg-sunken: #edf1ee;
+  --bg-ink: #17211c;
+  --bg-muted: #52615a;
+  --bg-line: #c2ccc6;
+  --bg-accent: #1d5fd1;
+  --bg-on-accent: #ffffff;
+  --bg-danger: #b3261e;
+  --bg-warn-surface: #ffe9a8;
+  --bg-warn-ink: #3d2e00;
+  --bg-player-1: #c0392b;
+  --bg-player-2: #1f5fbf;
+  --bg-player-3: #1e7d3c;
+  --bg-player-4: #8a5a00;
+  --bg-player-5: #7d3cb5;
+  --bg-player-6: #0b7a80;
+  --bg-player-7: #b0347a;
+  --bg-player-8: #4c5a63;
+  --bg-on-player: #ffffff;
+  --bg-radius: 0.75rem;
+  --bg-gap: 0.75rem;
+  --bg-edge: 0.2rem;
+  --bg-font: ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", Nunito, "Segoe UI", system-ui, sans-serif;
+  /* Readable across a room on a TV. */
+  font-size: clamp(16px, 0.45vw + 0.45vh + 8px, 30px);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg-table: #131a17;
+    --bg-surface: #202a25;
+    --bg-sunken: #19211d;
+    --bg-ink: #eaf1ed;
+    --bg-muted: #a3b3aa;
+    --bg-line: #3b4942;
+    --bg-accent: #8db4ff;
+    --bg-on-accent: #0a1f47;
+    --bg-danger: #ffb4ab;
+    --bg-warn-surface: #4a3a00;
+    --bg-warn-ink: #ffe9a8;
+    --bg-player-1: #ff8a7a;
+    --bg-player-2: #7db0ff;
+    --bg-player-3: #6fd08c;
+    --bg-player-4: #e8b64c;
+    --bg-player-5: #cf9bff;
+    --bg-player-6: #58cdd3;
+    --bg-player-7: #ff8fc8;
+    --bg-player-8: #b4c2ca;
+    --bg-on-player: #131a17;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--bg-table); }
+.bg-app { min-height: 100dvh; background: var(--bg-table); color: var(--bg-ink); font-family: var(--bg-font); line-height: 1.4; }
+.bg-app h1, .bg-app h2, .bg-app h3, .bg-app p { margin: 0; }
+.bg-app h1 { font-size: 2rem; line-height: 1.1; }
+.bg-app h2 { font-size: 1.15rem; }
+.bg-app button, .bg-app input, .bg-app select, .bg-app textarea { font: inherit; color: inherit; }
+.bg-app :focus-visible { outline: 3px solid var(--bg-accent); outline-offset: 2px; }
+.bg-muted { color: var(--bg-muted); }
+
+/* Buttons sit on a thicker bottom edge, like a wooden token, and press down into it. */
+.bg-button {
+  min-height: 2.75rem; padding: 0.5rem 1rem; border-radius: var(--bg-radius); cursor: pointer; font-weight: 700;
+  border: 1px solid var(--bg-line); border-bottom-width: var(--bg-edge); background: var(--bg-surface);
+  touch-action: manipulation;
+}
+.bg-button:active:not(:disabled) { translate: 0 0.1rem; border-bottom-width: 0.1rem; margin-bottom: 0.1rem; }
+.bg-button:disabled { opacity: 0.55; cursor: not-allowed; }
+.bg-app .bg-button-primary {
+  background: var(--bg-accent); color: var(--bg-on-accent);
+  border-color: color-mix(in srgb, var(--bg-accent), black 25%);
+}
+.bg-app .bg-button-danger { color: var(--bg-danger); }
+.bg-app .bg-button-quiet { background: transparent; border-color: transparent; }
+.bg-button-wide { width: 100%; }
+
+.bg-field { display: grid; gap: 0.25rem; font-weight: 700; }
+.bg-field input, .bg-field select, .bg-field textarea {
+  width: 100%; min-height: 2.75rem; padding: 0.5rem 0.75rem; font-weight: 400;
+  border: 1px solid var(--bg-line); border-radius: var(--bg-radius); background: var(--bg-sunken);
+}
+
+.bg-player { display: inline-flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.bg-player-dot {
+  flex: none; display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%;
+  background: var(--player); color: var(--bg-on-player); font-size: 0.85rem; font-weight: 800;
+}
+.bg-player-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bg-player-offline .bg-player-dot { background: transparent; color: inherit; border: 2px dashed var(--player); }
+.bg-player-active .bg-player-name { font-weight: 800; }
+
+.bg-timer { font-variant-numeric: tabular-nums; font-weight: 800; }
+.bg-timer-low { color: var(--bg-danger); text-decoration: underline; }
+
+.bg-dialog {
+  width: min(30rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: 1.25rem; overflow: auto;
+  border: 1px solid var(--bg-line); border-radius: calc(var(--bg-radius) * 1.5);
+  background: var(--bg-surface); color: var(--bg-ink);
+}
+.bg-dialog::backdrop { background: rgb(0 0 0 / 0.5); }
+.bg-dialog-body, .bg-stack { display: grid; gap: var(--bg-gap); align-content: start; }
+.bg-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.bg-spread { justify-content: space-between; }
+
+.bg-toasts {
+  position: fixed; inset: auto 1rem calc(1rem + env(safe-area-inset-bottom)) 1rem; z-index: 20;
+  display: grid; gap: 0.5rem; justify-items: center; pointer-events: none;
+}
+.bg-toast {
+  max-width: 30rem; padding: 0.6rem 1rem; border-radius: var(--bg-radius); font-weight: 700;
+  background: var(--bg-ink); color: var(--bg-table);
+}
+
+/* The largest box of the given shape that fits the space. */
+.bg-fit-area { width: 100%; height: 100%; display: grid; place-items: center; container-type: size; }
+.bg-fit { width: min(100cqw, 100cqh * var(--shape)); aspect-ratio: var(--shape); }
+
+.bg-grid { width: 100%; height: 100%; display: grid; gap: var(--grid-gap); }
+.bg-cell {
+  display: grid; place-items: center; min-width: 0; min-height: 0; padding: 0; overflow: hidden; container-type: size;
+  border: 1px solid var(--bg-line); border-radius: var(--bg-radius); background: var(--bg-surface);
+  touch-action: manipulation;
+}
+.bg-cell:enabled { cursor: pointer; }
+.bg-cell:enabled:hover { background: var(--bg-sunken); }
+.bg-cell-marked { box-shadow: inset 0 0 0 0.25rem var(--bg-accent); }
+
+/* Pages: home and room lobby */
+.bg-page {
+  width: min(60rem, 100%); margin-inline: auto; display: grid; gap: 1rem;
+  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+    max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+}
+.bg-panel {
+  display: grid; gap: var(--bg-gap); align-content: start; padding: 1rem; min-width: 0;
+  border: 1px solid var(--bg-line); border-radius: calc(var(--bg-radius) * 1.5); background: var(--bg-surface);
+}
+.bg-columns { display: grid; gap: 1rem; align-items: start; grid-template-columns: repeat(auto-fit, minmax(min(19rem, 100%), 1fr)); }
+.bg-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.bg-list > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.bg-notice { padding: 0.6rem 1rem; border-radius: var(--bg-radius); background: var(--bg-warn-surface); color: var(--bg-warn-ink); }
+.bg-code { font-size: 2.75rem; font-weight: 800; letter-spacing: 0.15em; line-height: 1; }
+.bg-choices { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); }
+.bg-choice { text-align: left; display: grid; gap: 0.1rem; }
+.bg-choice small { font-weight: 400; color: var(--bg-muted); }
+.bg-choice[aria-pressed="true"] { outline: 3px solid var(--bg-accent); outline-offset: -2px; }
+
+/* A game being played. Portrait stacks everything; landscape moves the players to the side. */
+.bg-play {
+  height: 100dvh; display: grid; overflow: hidden;
+  grid-template: "bar" auto "players" auto "alerts" auto "stage" minmax(0, 1fr) / minmax(0, 1fr);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.bg-bar {
+  grid-area: bar; display: flex; align-items: center; gap: 0.75rem; padding: 0.35rem 0.75rem;
+  background: var(--bg-surface); border-bottom: 1px solid var(--bg-line);
+}
+.bg-bar-status { flex: 1; min-width: 0; font-weight: 800; }
+.bg-strip { grid-area: players; display: flex; gap: 0.4rem; padding: 0.4rem 0.75rem; overflow-x: auto; }
+.bg-strip > * { flex: none; max-width: 12rem; padding: 0.2rem 0.6rem 0.2rem 0.2rem; border-radius: 2rem; border: 2px solid transparent; }
+.bg-strip .bg-player-active { border-color: var(--player); background: var(--bg-surface); }
+.bg-alerts { grid-area: alerts; display: grid; gap: 0.4rem; padding: 0 0.75rem; }
+.bg-alerts:empty { display: none; }
+.bg-alerts > * { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; margin-block: 0.2rem; }
+.bg-stage { grid-area: stage; min-width: 0; min-height: 0; overflow: auto; padding: 0.75rem; }
+
+@media (orientation: landscape) {
+  .bg-play {
+    grid-template: "bar bar" auto "players alerts" auto "players stage" minmax(0, 1fr) / clamp(8rem, 20vw, 16rem) minmax(0, 1fr);
+  }
+  .bg-strip { flex-direction: column; overflow: hidden auto; border-right: 1px solid var(--bg-line); }
+  .bg-strip > * { max-width: 100%; }
+}
+/* A phone on its side has very little height. */
+@media (orientation: landscape) and (max-height: 30rem) {
+  .bg-bar { padding-block: 0; border-bottom: none; }
+  .bg-stage { padding: 0.4rem; }
+}
+/* Games that want the whole screen keep only the bar. */
+.bg-play-minimal { grid-template: "bar" auto "alerts" auto "stage" minmax(0, 1fr) / minmax(0, 1fr); }
+.bg-play-minimal .bg-strip { display: none; }
+.bg-play-minimal .bg-stage { padding: 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .bg-button, .bg-cell { transition: background 0.12s, translate 0.06s; }
+}
+
+.bg-connection {
+  position: fixed; z-index: 30; top: max(0.5rem, env(safe-area-inset-top)); left: 50%; translate: -50% 0;
+  display: flex; align-items: center; gap: 0.75rem; width: max-content; max-width: calc(100vw - 1rem);
+  font-weight: 700; box-shadow: 0 0.2rem 1rem rgb(0 0 0 / 0.3);
+}

@@ -365,6 +365,8 @@ export function createGameServer(options: GameServerOptions): GameServer {
       old.disconnect(true);
     }
 
+    socket.emit("games", [...games.values()].map(gameInfo));
+
     socket.on("request", (requestId, request, reply) => {
       if (self.socket !== socket || typeof reply !== "function") return;
       if (!requestIdSchema.safeParse(requestId).success) {
