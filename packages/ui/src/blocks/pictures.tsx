@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { playSound } from "../sound.js";
+import { Dialog } from "./basics.js";
 
 export interface PictureInfo {
   id: string;
@@ -44,3 +45,16 @@ export function PictureGrid({ pictures, onPick }: { pictures: PictureInfo[]; onP
 
 /** One picture as large as fits, to read the small print. */
 export const Picture = ({ src, name }: { src: string; name: string }) => <img className="bg-picture" src={src} alt={name} />;
+
+/** A card up close, with what it does and buttons to use it. Open it when a card is tapped. */
+export function CardDialog({ title, src, text, onClose, children }: {
+  title: string; src: string; text?: string; onClose: () => void; children?: ReactNode;
+}) {
+  return (
+    <Dialog title={title} onClose={onClose}>
+      <Picture src={src} name={title} />
+      {text && <p>{text}</p>}
+      {children && <div className="bg-row">{children}</div>}
+    </Dialog>
+  );
+}

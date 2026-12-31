@@ -87,6 +87,7 @@ export function useDrag(handlers: DragHandlers) {
     const now = performance.now();
     const double = now - lastTap.current < DOUBLE_TAP_MS;
     lastTap.current = double ? 0 : now;
+    table.unpoint();
     if (onTap) return onTap();
     if (double && !table.inHand(pointer)) {
       const { x, z } = table.project(pointer);

@@ -45,6 +45,30 @@ export function fitArea(
   return { position: target.clone().addScaledVector(away, distance), target };
 }
 
+/** The smallest area around all of these, with some space at the edges. */
+export function around(areas: readonly Area[], margin: number): Area {
+  return {
+    left: Math.min(...areas.map((a) => a.left)) - margin,
+    right: Math.max(...areas.map((a) => a.right)) + margin,
+    far: Math.min(...areas.map((a) => a.far)) - margin,
+    near: Math.max(...areas.map((a) => a.near)) + margin,
+  };
+}
+
+/** Which card in a hand is under the mouse, with later cards on top of earlier ones. */
+export function cardUnder(x: number, width: number, count: number, spacing: number, cardWidth: number): number | null {
+  const first = width / 2 - ((count - 1) / 2) * spacing - cardWidth / 2;
+  if (count === 0 || x < first || x > first + (count - 1) * spacing + cardWidth) return null;
+  return Math.min(count - 1, Math.floor((x - first) / spacing));
+}
+
+/** How tall a card is on the screen while the mouse is over it, for its text to be readable. */
+export const readingHeight = (height: number) => Math.min(Math.max(height * 0.58, 300), 600, height * 0.92);
+
+/** Keeps something this wide on the screen, as near to `x` as possible. */
+export const keepInside = (x: number, size: number, low: number, high: number) =>
+  size >= high - low ? (low + high) / 2 : Math.min(Math.max(x, low + size / 2), high - size / 2);
+
 /** Keeps the player's own order. Cards that are gone drop out and new ones go on the right. */
 export function keepOrder(order: readonly string[], ids: readonly string[]): string[] {
   return [...order.filter((id) => ids.includes(id)), ...ids.filter((id) => !order.includes(id))];

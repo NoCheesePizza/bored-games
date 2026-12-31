@@ -8,10 +8,10 @@ is in [AGENTS.md](../../AGENTS.md). `games/lostcities` is a complete example.
 
 | Name | Use it for |
 |---|---|
-| `Table` | The table, light and camera. `home` is the area that must fit on screen, and `places` adds buttons that look at other areas. `overlay` is flat UI on top. |
-| `Hand` | The player's cards along the bottom of the screen. Players can sort them, and drag them to a drop zone. Give cards a `tag` if their value is hard to see once they overlap. |
+| `Table` | The table, light and camera. `home` is the area that must fit on screen, and `places` adds buttons that look at other areas. The table ends just past them, and players cannot zoom out further. If something lies outside, say how much table there is with `field`. `overlay` is flat UI on top. |
+| `Hand` | The player's cards along the bottom of the screen. Players can sort them, and drag them to a drop zone. The one under the mouse grows until it can be read. Open a `CardDialog` from `onTap`, with buttons to use the card. Give cards a `tag` if their value is hard to see once they overlap. |
 | `Pile` | A deck or discard pile that gets thinner. The top card can be dragged off or tapped, or only played with if it is a `toy`. |
-| `CardThing` | One card on the table. |
+| `CardThing` | One card on the table. Under the mouse it grows until it can be read, or only hops with `hover="hop"`, for cards that are just a number. |
 | `DropZone` | A place that accepts things. `accepts` returns true, false, or the reason why not, which the player sees. Give it a `label` such as "Discard". |
 | `Spotlight` | Darkens everything except what the player can use now. While something is picked, it lights the places that accept it. Say how `tall` the things in an area are, or their tops stay dark. |
 | `Piece` | A solid piece that can be thrown and knocked over. It returns to its place by itself. |
@@ -42,7 +42,10 @@ is in [AGENTS.md](../../AGENTS.md). `games/lostcities` is a complete example.
 - **Playing is separate from the game:** throwing a piece around changes nothing. Only a `DropZone` or
   `onTap` sends an action. If the game refuses it, the thing goes back.
 - **Input:** dragging a thing moves it, dragging the table looks around, and pinching or scrolling zooms.
-  Tapping a card picks it, then tapping a glowing place puts it there. Double-tapping looks closer.
+  Tapping a card in the hand calls `onTap`. Without that, tapping a thing picks it, and then tapping a glowing
+  place puts it there. Double-tapping looks closer.
+- **Mouse:** cards only react to a real mouse, never to a finger. So hovering is an extra: anything it shows must
+  also be there after a tap.
 - **Colours:** use `useColor` from `@bored/ui` for `player.color`.
 
 Not built yet: tokens shared between hands. Moves need touch or a mouse for now, not a

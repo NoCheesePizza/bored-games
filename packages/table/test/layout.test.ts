@@ -1,6 +1,6 @@
 import { PerspectiveCamera, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
-import { cluster, fitArea, handIndex, handLayout, keepOrder, moveTo, type Area } from "../src/layout.js";
+import { around, cardUnder, cluster, fitArea, handIndex, handLayout, keepInside, keepOrder, moveTo, type Area } from "../src/layout.js";
 
 describe("fitArea", () => {
   const tall: Area = { left: -5.5, right: 5.5, far: -11, near: 6 };
@@ -32,7 +32,24 @@ describe("fitArea", () => {
   });
 });
 
+describe("around", () => {
+  it("covers every area, with space at the edges", () => {
+    const a: Area = { left: 0, right: 2, far: -1, near: 1 };
+    expect(around([a, { left: 1, right: 5, far: -4, near: 0 }], 1)).toEqual({ left: -1, right: 6, far: -5, near: 2 });
+  });
+});
+
 describe("hand", () => {
+  it("finds the card under the mouse, with later cards on top", () => {
+    // Three cards 100 wide, 40 apart: they start at 110, 150 and 190.
+    const under = (x: number) => cardUnder(x, 400, 3, 40, 100);
+    expect([109, 111, 149, 151, 191, 289, 291].map(under)).toEqual([null, 0, 0, 1, 2, 2, null]);
+    expect(cardUnder(200, 400, 0, 40, 100)).toBeNull();
+  });
+  it("keeps an enlarged card on the screen", () => {
+    expect([10, 200, 395].map((x) => keepInside(x, 100, 0, 400))).toEqual([50, 200, 350]);
+    expect(keepInside(10, 500, 0, 400)).toBe(200);
+  });
   it("keeps the player's order, adding new cards on the right", () => {
     expect(keepOrder(["c", "a", "b"], ["a", "b", "c", "d"])).toEqual(["c", "a", "b", "d"]);
     expect(keepOrder(["c", "a", "b"], ["b", "c"])).toEqual(["c", "b"]);

@@ -1,11 +1,11 @@
 import {
   CARD_HEIGHT, CARD_THICKNESS, CardThing, Cutout, Die, DropZone, FACE_DOWN, Hand, Label, Pawn, Piece, Pile, Slab,
-  Spotlight, Table, usePicked, useWide, type Face, type Item, type LitArea, type Vec3,
+  Spotlight, Table, useWide, type Face, type Item, type LitArea, type Vec3,
 } from "@bored/table";
-import { Button, Dialog, Picture, PictureGrid, Tray, useSoundWhen, type BoardProps } from "@bored/ui";
+import { Button, CardDialog, Dialog, PictureGrid, Tray, useSoundWhen, type BoardProps } from "@bored/ui";
 import {
   faArrowRight, faArrowRotateRight, faBan, faBolt, faCheck, faDice, faEye, faFlagCheckered, faGasPump,
-  faMagnifyingGlass, faPlane, faPlaneDeparture, faPlay, faTrash, faXmark,
+  faPlane, faPlaneDeparture, faPlay, faTrash,
 } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { canister, describe, DESTINATIONS, isFortune, type DestinationId } from "./cards.js";
@@ -61,9 +61,14 @@ export default function Board(props: Props) {
     <div style={{ position: "relative", width: "100%", height: "100%" }}>
       <Table
         home={(wide) => makeLayout(wide).home}
+        // The passengers who have not boarded wait on the right.
+        field={(wide) => {
+          const { left, right, far, near } = makeLayout(wide).home;
+          return { left: left - 0.7, right: right + 3.2, far: far - 0.7, near: near + 0.7 };
+        }}
         color={FELT}
         cardWidth={CARD_WIDTH}
-        tray={<Controls {...props} lookAt={lookAt} onChoose={() => setChoosing(true)} />}
+        tray={<Controls {...props} onChoose={() => setChoosing(true)} />}
       >
         <Everything {...props} lookAt={lookAt} />
       </Table>
@@ -77,13 +82,10 @@ export default function Board(props: Props) {
         </div>
       )}
       {canAct && choosing && view.choices.length > 0 && <Choice {...props} onClose={() => setChoosing(false)} />}
-      {look && (
+      {look?.ids.length === 1 && <Closeup {...props} id={look.ids[0]!} onClose={() => setLook(null)} />}
+      {look && look.ids.length > 1 && (
         <Dialog title={look.title} onClose={() => setLook(null)}>
-          {look.ids.length === 1 ? (
-            <Closeup {...props} id={look.ids[0]!} onDone={() => setLook(null)} />
-          ) : (
-            <PictureGrid pictures={look.ids.map(pictureInfo)} />
-          )}
+          <PictureGrid pictures={look.ids.map(pictureInfo)} />
         </Dialog>
       )}
     </div>
@@ -104,31 +106,46 @@ const pictureInfo = (id: string) => {
 /** Whether a card in the hand can go in the Fuel Tank. */
 const isFuel = (view: View, id: string) => !!canister(id) || (view.hangar[0] === "neon-stargazer" && isFortune(id));
 
-function Closeup({ id, view, canAct, act, onDone }: Props & { id: string; onDone: () => void }) {
-  const { text } = describe(id);
-  const slot = view.itinerary.find((s) => s?.id === id);
-  const problem = slot && flightProblem(view, id);
+/** A card up close, with buttons to use it. */
+function Closeup({ id, view, canAct, act, onClose }: Props & { id: string; onClose: () => void }) {
+  const { name, text } = describe(id);
+  const { phase } = view;
+  const can = (...names: View["phase"]["name"][]) => canAct && names.includes(phase.name);
+  const slot = can("action") && view.itinerary.find((s) => s?.id === id);
+  const problem = slot && flightProblem(view, id as DestinationId);
+  const mine = view.hand.includes(id);
+  const use = (action: Action) => () => {
+    onClose();
+    void act(action);
+  };
   return (
-    <>
-      <Picture src={pictureOf(id)} name={text} />
-      <p>{text}</p>
-      {slot && canAct && view.phase.name === "action" && (
-        <>
-          {problem && <p className="bg-muted">{problem}.</p>}
-          <Button
-            kind="primary"
-            icon={faPlaneDeparture}
-            disabled={!!problem}
-            onClick={() => {
-              onDone();
-              void act({ type: "fly", destination: id });
-            }}
-          >
-            Fly here
-          </Button>
-        </>
+    <CardDialog title={name} src={pictureOf(id)} text={problem ? `${text} ${problem}.` : text} onClose={onClose}>
+      {slot && (
+        <Button kind="primary" icon={faPlaneDeparture} disabled={!!problem} onClick={use({ type: "fly", destination: slot.id })}>
+          Fly here
+        </Button>
       )}
-    </>
+      {mine && can("action") && isFortune(id) && id !== "crisis-averted" && (
+        <Button kind="primary" icon={faPlay} onClick={use({ type: "play", card: id })}>
+          Play
+        </Button>
+      )}
+      {mine && can("action") && isFuel(view, id) && (
+        <Button kind={canister(id) ? "primary" : "normal"} icon={faGasPump} onClick={use({ type: "fuel", card: id })}>
+          {canister(id) ? "Add fuel" : "Use as 4 fuel"}
+        </Button>
+      )}
+      {mine && can("crisis") && id === "crisis-averted" && (
+        <Button kind="primary" icon={faBan} onClick={use({ type: "avert" })}>
+          Ignore the crisis
+        </Button>
+      )}
+      {mine && can("discard", "trim") && (
+        <Button kind="primary" icon={faTrash} onClick={use({ type: "discard", card: id })}>
+          Discard
+        </Button>
+      )}
+    </CardDialog>
   );
 }
 
@@ -167,49 +184,9 @@ function Choice({ view, act, onClose }: Props & { onClose: () => void }) {
 }
 
 /** What is happening and what the player can do, in the strip under the table. */
-function Controls({ view, canAct, act, result, lookAt, onChoose }: Props & { lookAt: LookAt; onChoose: () => void }) {
-  const { item, putBack } = usePicked();
+function Controls({ view, canAct, act, result, onChoose }: Props & { onChoose: () => void }) {
   const { phase } = view;
   if (!canAct) return <Tray title={result ? (result.winners.length > 0 ? "You made it!" : "Game over") : "Destination Dash"} text={result?.reason ?? "Watching"} />;
-
-  const id = item?.kind === "card" ? (item.data as string) : null;
-  if (id && view.hand.includes(id) && phase.name !== "fortune" && phase.name !== "board") {
-    const { name, text } = describe(id);
-    const use = (action: Action) => () => {
-      putBack();
-      void act(action);
-    };
-    return (
-      <Tray title={name} text={text}>
-        {phase.name === "action" && isFortune(id) && id !== "crisis-averted" && (
-          <Button kind="primary" icon={faPlay} onClick={use({ type: "play", card: id })}>
-            Play
-          </Button>
-        )}
-        {phase.name === "action" && isFuel(view, id) && (
-          <Button kind={canister(id) ? "primary" : "normal"} icon={faGasPump} onClick={use({ type: "fuel", card: id })}>
-            {canister(id) ? "Add fuel" : "Use as 4 fuel"}
-          </Button>
-        )}
-        {phase.name === "crisis" && id === "crisis-averted" && (
-          <Button kind="primary" icon={faBan} onClick={use({ type: "avert" })}>
-            Ignore the crisis
-          </Button>
-        )}
-        {(phase.name === "discard" || phase.name === "trim") && (
-          <Button kind="primary" icon={faTrash} onClick={use({ type: "discard", card: id })}>
-            Discard
-          </Button>
-        )}
-        <Button icon={faMagnifyingGlass} iconOnly onClick={() => lookAt(name, [id])}>
-          Look closer
-        </Button>
-        <Button icon={faXmark} iconOnly onClick={putBack}>
-          Put back
-        </Button>
-      </Tray>
-    );
-  }
 
   const counts = (most: number, choose: (count: number) => void) =>
     Array.from({ length: most + 1 }, (_, count) => (
@@ -542,7 +519,7 @@ function Everything({ view, me, canAct, act, lookAt }: Props & { lookAt: LookAt 
         onDrop={(item) => act({ type: "discard", card: item.data })}
       />
 
-      {me && <Hand back={BACKS.boneyard} cards={view.hand.map((id) => ({ id, face: faceOf(id), data: id, from: "boneyard", ...(canister(id) && { tag: `${canister(id)}` }) }))} />}
+      {me && <Hand back={BACKS.boneyard} onTap={({ id }) => lookAt("", [id])} cards={view.hand.map((id) => ({ id, face: faceOf(id), data: id, from: "boneyard", ...(canister(id) && { tag: `${canister(id)}` }) }))} />}
     </>
   );
 }

@@ -1,19 +1,19 @@
 import { HEX_DIRECTIONS } from "@bored/engine";
 import {
   Block, CARD_HEIGHT, CARD_WIDTH, CardThing, Cutout, Die, Disc, DropZone, FACE_DOWN, faceImage, Hand, HexGlow, hexPlace, HexTile, Label,
-  Pawn, Piece, Pile, Table, Thing, usePicked, useWide, type Vec3,
+  Pawn, Piece, Pile, Slab, Table, Thing, usePicked, useWide, type Vec3,
 } from "@bored/table";
-import { Button, Dialog, Picture, PictureGrid, Tray, useSoundWhen, type BoardProps } from "@bored/ui";
+import { Button, CardDialog, Dialog, PictureGrid, Tray, useSoundWhen, type BoardProps, type PictureInfo } from "@bored/ui";
 import {
-  faArrowRight, faArrowRotateLeft, faCaretUp, faCheck, faCrown, faFlagCheckered, faHeart, faLocust, faMagnifyingGlass, faPersonWalking,
+  faArrowRight, faArrowRotateLeft, faCaretUp, faCheck, faCrown, faFlagCheckered, faHeart, faLocust, faPersonWalking,
   faShoePrints, faStore, faTriangleExclamation, faXmark,
 } from "@fortawesome/free-solid-svg-icons";
-import { useEffect, useState } from "react";
-import { calamityOf, cardOf, COLORS, type Color, type Step } from "./cards.js";
-import { CORNERS, makeLayout, RADIUS, TILE_HEIGHT } from "./layout.js";
-import { calamityBack, calamityFace, CARD_BACK, cardFace, ICONS, nameOf, POWER_ICON, TILE_DIE, tileFace, WOOD } from "./look.js";
+import { useEffect, useRef, useState } from "react";
+import { calamityOf, cardOf, COLORS, seasonOf, SUMMER, WINTER, type Color, type Step } from "./cards.js";
+import { makeLayout, RADIUS, SHELF_HEIGHT, TILE_HEIGHT, type Layout } from "./layout.js";
+import { calamityBack, calamityFace, CARD_BACK, cardFace, ICONS, nameOf, POWER_ICON, slotFace, TILE_DIE, tileFace, WOOD } from "./look.js";
 import {
-  besideLocusts, CELLS, eatenBy, flightDistance, flights, harmful, HEALTH, IDOL_COST, left, MIDDLE, neighbours, nextSteps, walks, worth, YEARS,
+  besideLocusts, CELLS, eatenBy, flightDistance, flights, harmful, HEALTH, IDOL_COST, left, MIDDLE, MOST_GOLD, neighbours, nextSteps, walks, worth, YEARS,
   type Action, type Config, type Flight, type View,
 } from "./rules.js";
 
@@ -29,8 +29,10 @@ interface Draft {
 interface Local {
   draft: Draft | null;
   setDraft: (draft: Draft | null) => void;
-  lookAt: (ids: readonly string[]) => void;
+  look: (at: Look) => void;
 }
+/** What is being looked at closely: one of the player's cards, or some pictures. */
+type Look = { card: string } | { title: string; pictures: PictureInfo[] };
 
 const GROUND = { spring: "#47603f", summer: "#8b6a35", autumn: "#7c4a2a", winter: "#5d7488" };
 const NAMES = { spring: "Spring", summer: "Summer", autumn: "Autumn", winter: "Winter" };
@@ -46,7 +48,7 @@ export default function Board(props: Props) {
   const { view, canAct, act } = props;
   const { phase } = view;
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [look, setLook] = useState<readonly string[] | null>(null);
+  const [look, setLook] = useState<Look | null>(null);
   const [choosing, setChoosing] = useState(true);
   useEffect(() => {
     setDraft(null);
@@ -63,9 +65,7 @@ export default function Board(props: Props) {
   useSoundWhen("crash", -view.health);
   useSoundWhen("chime", view.gold);
 
-  const local: Local = { draft, setDraft, lookAt: (ids) => ids.length > 0 && setLook(ids) };
-  const pictures = (ids: readonly string[]) =>
-    ids.map((id) => ({ id, src: pictureOf(view, id), name: nameOf(id), text: stepsText(cardOf(id).steps) }));
+  const local: Local = { draft, setDraft, look: setLook };
   return (
     <div style={{ position: "relative", width: "100%", height: "100%" }}>
       <Table home={(wide) => makeLayout(wide).home} tilt={0.45} color={GROUND[view.season]} tray={<Controls {...props} {...local} onChoose={() => setChoosing(true)} />}>
@@ -82,15 +82,23 @@ export default function Board(props: Props) {
       )}
       {canAct && phase.name === "recover" && choosing && (
         <Dialog title="Take back a card" onClose={() => setChoosing(false)}>
-          <PictureGrid pictures={pictures(view.used.filter((id) => id !== "rejuvenate"))} onPick={(card) => void act({ type: "recover", card })} />
+          <PictureGrid pictures={cardPictures(view, view.used.filter((id) => id !== "rejuvenate"))} onPick={(card) => void act({ type: "recover", card })} />
         </Dialog>
       )}
-      {look && (
-        <Dialog title={look.length === 1 ? nameOf(look[0]!) : "Used cards, newest first"} onClose={() => setLook(null)}>
-          {look.length === 1 ? <Closeup view={view} id={look[0]!} /> : <PictureGrid pictures={pictures(look)} />}
-        </Dialog>
-      )}
+      {look && "card" in look && <Closeup {...props} setDraft={setDraft} id={look.card} onClose={() => setLook(null)} />}
+      {look && "pictures" in look && <Pictures {...look} onClose={() => setLook(null)} />}
     </div>
+  );
+}
+
+/** One picture up close, or several to look through. */
+function Pictures({ title, pictures, onClose }: { title: string; pictures: PictureInfo[]; onClose: () => void }) {
+  const [only, another] = pictures;
+  if (only && !another) return <CardDialog title={only.name} src={only.src} {...(only.text && { text: only.text })} onClose={onClose} />;
+  return (
+    <Dialog title={title} onClose={onClose}>
+      <PictureGrid pictures={pictures} />
+    </Dialog>
   );
 }
 
@@ -104,6 +112,9 @@ const listed = (steps: readonly Step[]) => {
 };
 const stepsText = (steps: readonly Step[]) => `Walk on ${listed(steps)}.`;
 
+const cardPictures = (view: View, ids: readonly string[]): PictureInfo[] =>
+  ids.map((id) => ({ id, src: pictureOf(view, id), name: nameOf(id), text: stepsText(cardOf(id).steps) }));
+
 /** What a card does for this player right now. */
 function describe(view: View, id: string): string {
   const { color, power } = cardOf(id);
@@ -112,14 +123,51 @@ function describe(view: View, id: string): string {
   return [stepsText(cardOf(id).steps), end, what].filter(Boolean).join(" ");
 }
 
-function Closeup({ view, id }: { view: View; id: string }) {
+/** A card up close, with buttons to use it. */
+function Closeup({ view, canAct, act, id, setDraft, onClose }: Props & Pick<Local, "setDraft"> & { id: string; onClose: () => void }) {
+  const mine = canAct && view.phase.name === "move" && view.hand.includes(id);
+  const usable = canUse(view, id);
+  const walkable = usable && walks(view, id).length > 0;
+  const problem = !mine ? "" : !usable ? "Too slippery for wildcards. " : !walkable ? "No way to walk this from here. " : "";
+  const instead = mine && usable && cardOf(id).power?.instead && isUnlocked(view, id) && (id !== "rainbows" || view.calamities.length > 0);
   return (
-    <>
-      <Picture src={pictureOf(view, id)} name={nameOf(id)} />
-      <p>{describe(view, id)}</p>
-    </>
+    <CardDialog title={nameOf(id)} src={pictureOf(view, id)} text={problem + describe(view, id)} onClose={onClose}>
+      {mine && walkable && (
+        <Button
+          kind="primary"
+          icon={faPersonWalking}
+          onClick={() => {
+            onClose();
+            setDraft({ card: id, path: [], jump: false });
+          }}
+        >
+          Walk with this
+        </Button>
+      )}
+      {instead && (
+        <Button
+          icon={POWER_ICON}
+          onClick={() => {
+            onClose();
+            if (id === "laminar") setDraft({ card: id, path: [], jump: true });
+            else void act({ type: "power", card: id });
+          }}
+        >
+          Use power
+        </Button>
+      )}
+    </CardDialog>
   );
 }
+
+type Calamity = View["calamities"][number];
+const calamityFaceOf = ({ id, direction, tile }: Calamity) => calamityFace(id!, seasonOf(id!), direction, tile);
+const calamityPicture = (calamity: Calamity): PictureInfo => ({
+  id: calamity.key,
+  src: faceImage(calamityFaceOf(calamity), CARD_WIDTH / CARD_HEIGHT),
+  name: calamityOf(calamity.id!).name,
+  text: calamityOf(calamity.id!).text,
+});
 
 /** The calamity about to happen, if it is not going to be ignored. */
 const threat = (view: View) => (view.cover > 0 ? null : (view.calamities.at(-1) ?? null));
@@ -162,11 +210,11 @@ const warning = (eaten: number) => (eaten === 0 ? "" : eaten === 1 ? "1 plant wi
 function harvest(view: View, { card, path }: Draft): number {
   if (view.season !== "autumn") return 0;
   const gold = path.reduce((sum, cell) => sum + (view.tiles[cell]!.plant ? worth(view.tiles, cell) : 0), 0);
-  return card === "reap" && isUnlocked(view, card) ? gold * 2 : gold;
+  return Math.min(card === "reap" && isUnlocked(view, card) ? gold * 2 : gold, MOST_GOLD - view.gold);
 }
 
-function Controls({ view, canAct, act, result, draft, setDraft, lookAt, onChoose }: Props & Local & { onChoose: () => void }) {
-  const { item, putBack } = usePicked();
+function Controls({ view, canAct, act, result, draft, setDraft, onChoose }: Props & Local & { onChoose: () => void }) {
+  const { item } = usePicked();
   const { phase, season } = view;
   if (!canAct) return <Tray title={result ? (result.winners.length > 0 ? "Jubilee!" : "Game over") : "Jubilee"} text={result?.reason ?? "Watching"} />;
 
@@ -246,37 +294,6 @@ function Controls({ view, canAct, act, result, draft, setDraft, lookAt, onChoose
     );
   }
 
-  if (item?.kind === "card") {
-    const id = item.data as string;
-    const { power } = cardOf(id);
-    const usable = canUse(view, id);
-    const problem = !usable ? "Too slippery for wildcards. " : walks(view, id).length === 0 ? "No way to walk this from here. " : "";
-    const instead = usable && power?.instead && isUnlocked(view, id) && (id !== "rainbows" || view.calamities.length > 0);
-    return (
-      <Tray title={nameOf(id)} text={problem + describe(view, id)}>
-        {instead && (
-          <Button
-            kind="primary"
-            icon={POWER_ICON}
-            onClick={() => {
-              putBack();
-              if (id === "laminar") setDraft({ card: id, path: [], jump: true });
-              else void act({ type: "power", card: id });
-            }}
-          >
-            Use power
-          </Button>
-        )}
-        <Button icon={faMagnifyingGlass} iconOnly onClick={() => lookAt([id])}>
-          Look closer
-        </Button>
-        <Button icon={faXmark} iconOnly onClick={putBack}>
-          Put back
-        </Button>
-      </Tray>
-    );
-  }
-
   const next = view.calamities.at(-1);
   if (next?.id) {
     const { name } = calamityOf(next.id);
@@ -299,7 +316,7 @@ function Controls({ view, canAct, act, result, draft, setDraft, lookAt, onChoose
       title={NAMES[season]}
       text={
         season === "spring"
-          ? "Tap a card, then walk. You plant a seed if you end on a leaf tile."
+          ? "Drag a card onto a tile, or tap it. You plant a seed if you end on a leaf tile."
           : plants > 0
             ? "Walk through plants to harvest them."
             : "Nothing left to harvest."
@@ -316,7 +333,7 @@ const capital = (word: string) => word[0]!.toUpperCase() + word.slice(1);
 const placeOf = (cell: number, y = TILE_HEIGHT): Vec3 => hexPlace(CELLS[cell]!, RADIUS, y);
 const beside = ([x, y, z]: Vec3, dx: number, dz: number): Vec3 => [x + dx, y, z + dz];
 
-function Everything({ view, me, canAct, act, draft, setDraft, lookAt }: Props & Local) {
+function Everything({ view, me, canAct, act, draft, setDraft, look }: Props & Local) {
   const layout = makeLayout(useWide());
   const { phase, tiles, season } = view;
   const { item } = usePicked();
@@ -343,6 +360,7 @@ function Everything({ view, me, canAct, act, draft, setDraft, lookAt }: Props & 
 
   const owned = (id: string) => view.idols[cardOf(id).color];
   const newest = view.used.at(-1);
+  const flatter = (scale: number): [number, number] => [CARD_WIDTH * scale, CARD_HEIGHT * scale];
   const usedHeight = view.used.length * 0.024 * layout.used.scale;
 
   return (
@@ -383,10 +401,15 @@ function Everything({ view, me, canAct, act, draft, setDraft, lookAt }: Props & 
         </group>
       ))}
 
+      {/* Every leaf tile has a plant of its own, which waits beside the island. */}
       {tiles.map((tile, cell) =>
-        tile.plant ? (
-          <Piece key={`plant ${tile.id}`} id={`plant ${tile.id}`} position={beside(placeOf(cell), 0.38, -0.36)}>
-            <Sprout rich={worth(tiles, cell) > 1} />
+        tile.kind === "leaf" ? (
+          <Piece
+            key={`plant ${tile.id}`}
+            id={`plant ${tile.id}`}
+            position={tile.plant ? beside(placeOf(cell), 0.38, -0.36) : layout.plant(Number(tile.id.split("-")[1]))}
+          >
+            <Sprout rich={tile.plant && worth(tiles, cell) > 1} />
           </Piece>
         ) : null,
       )}
@@ -418,8 +441,10 @@ function Everything({ view, me, canAct, act, draft, setDraft, lookAt }: Props & 
         </group>
       </Piece>
 
+      <Slab {...layout.shelf} thickness={SHELF_HEIGHT} radius={0.14} color="#5b3a22" solid />
       {COLORS.map((color) => {
-        const [x, z] = CORNERS[color];
+        const [x, y, z] = layout.pair(color);
+        const [width, height] = layout.pairSize;
         const wanted = nextIdol(view, color);
         const affordable = shopping && view.gold >= IDOL_COST && !!wanted;
         const buy = () => act({ type: "buy", color, idol: wanted! });
@@ -429,25 +454,27 @@ function Everything({ view, me, canAct, act, draft, setDraft, lookAt }: Props & 
               <Piece
                 key={idol}
                 id={`idol ${color} ${idol}`}
-                position={[x + (i - 0.5) * 0.9, 0, z]}
+                position={[x + (i * 2 - 1) * layout.apart, y, z]}
                 {...(affordable && idol === wanted && { highlight: true, onTap: () => void buy() })}
               >
                 <Idol color={color} great={idol === "greater"} owned={view.idols[color][idol]} />
               </Piece>
             ))}
-            <Label text={wanted ? `${capital(wanted)} ${color}: ${IDOL_COST} gold` : `${capital(color)} complete`} width={2} height={0.27} position={[x, 0.02, z + 0.62]} color="#fff6dc" />
+            <Label text={wanted ? `${capital(wanted)} ${color}: ${IDOL_COST} gold` : `${capital(color)} complete`} width={width * 0.96} height={0.25} position={[x, y + 0.01, z + 0.62]} color="#fff6dc" />
             <DropZone
               id={`buy ${color}`}
-              position={[x, 0, z]}
-              size={[2.2, 1.9]}
-              glow={{ position: [x, 0, z], size: [2, 1] }}
+              position={[x, y, z + 0.1]}
+              size={[width, height]}
               accepts={(held) => held.kind === "coin" && (affordable || (shopping && !wanted ? "You have both idols" : false))}
               onDrop={buy}
             />
           </group>
         );
       })}
-      <Purse view={view} spending={shopping} />
+      <Purse view={view} layout={layout} spending={shopping} />
+
+      <Slab size={flatter(layout.used.scale)} thickness={0.004} radius={0.08} face={slotFace("Used cards")} position={layout.used.at} shadow={false} />
+      <Slab size={flatter(layout.past.scale)} thickness={0.004} radius={0.08} face={slotFace("Past calamities")} position={layout.past.at} shadow={false} />
 
       <Pile
         count={view.used.length}
@@ -457,14 +484,14 @@ function Everything({ view, me, canAct, act, draft, setDraft, lookAt }: Props & 
         top={newest ? { id: newest, face: cardFace(newest, owned(newest)) } : null}
         kind="look"
         grab
-        onTap={() => lookAt(view.used.toReversed())}
+        onTap={() => look({ title: "Used cards, newest first", pictures: cardPictures(view, view.used.toReversed()) })}
       />
       {draft && (
         <CardThing
           id={draft.card}
           kind="look"
           grab
-          onTap={() => lookAt([draft.card])}
+          onTap={() => look({ card: draft.card })}
           face={cardFace(draft.card, owned(draft.card))}
           back={CARD_BACK}
           position={[layout.used.at[0], usedHeight + 0.05, layout.used.at[2]]}
@@ -481,8 +508,10 @@ function Everything({ view, me, canAct, act, draft, setDraft, lookAt }: Props & 
               key={calamity.key}
               id={calamity.key}
               kind="look"
-              toy
-              {...(calamity.id && { face: calamityFace(calamity.id, stormy, calamity.direction, calamity.tile) })}
+              {...(calamity.id
+                ? { face: calamityFaceOf(calamity), grab: true, onTap: () => look({ title: "", pictures: [calamityPicture(calamity)] }) }
+                : { toy: true })}
+              from={deckId(stormy)}
               back={calamityBack(stormy)}
               position={calamity.id ? position : [position[0], position[1] + 0.03, position[2]]}
               {...(!calamity.id && { rotation: FACE_DOWN })}
@@ -493,18 +522,45 @@ function Everything({ view, me, canAct, act, draft, setDraft, lookAt }: Props & 
       {stormy &&
         view.lasting.map((id, i) => {
           const { at: position, scale } = layout.lasting(i);
-          return <CardThing key={id} id={`lasting ${id}`} toy face={calamityFace(id, stormy, null, null)} back={calamityBack(stormy)} position={position} scale={scale} />;
+          const calamity = { key: `lasting ${id}`, id, direction: null, tile: null };
+          return (
+            <CardThing
+              key={id}
+              id={calamity.key}
+              kind="look"
+              grab
+              onTap={() => look({ title: "", pictures: [calamityPicture(calamity)] })}
+              face={calamityFaceOf(calamity)}
+              back={calamityBack(stormy)}
+              position={position}
+              scale={scale}
+            />
+          );
         })}
-      {shown?.id && calamityOf(shown.id).roll && (
-        <Die
-          key={calamityOf(shown.id).roll}
-          id="die"
-          roll={shown.key}
-          position={layout.die}
-          size={0.6}
-          {...(shown.tile ? { value: COLORS.indexOf(shown.tile) + 1, faces: TILE_DIE } : { value: (shown.direction ?? 0) + 1 })}
+      {(["summer", "winter"] as const).map((name) => (
+        <Pile
+          key={name}
+          count={undrawn(view, name)}
+          position={layout.decks[name].at}
+          scale={layout.decks[name].scale}
+          topId={deckId(name)}
+          back={calamityBack(name)}
+          toy
+        />
+      ))}
+      {view.past.length > 0 && (
+        <Pile
+          count={view.past.length}
+          position={layout.past.at}
+          scale={layout.past.scale}
+          back={calamityBack(seasonOf(view.past.at(-1)!.id))}
+          top={{ id: view.past.at(-1)!.key, face: calamityFaceOf(view.past.at(-1)!) }}
+          kind="look"
+          grab
+          onTap={() => look({ title: "Past calamities, newest first", pictures: view.past.toReversed().map(calamityPicture) })}
         />
       )}
+      <Dice shown={shown} places={layout.dice} />
       {view.calamities.length === 0 && (
         <Label text={phase.name === "market" ? `End of year ${view.year}` : `${NAMES[season]}, year ${view.year}`} width={4.2} height={0.85} color="#fff6dc" position={beside(layout.season, 0, 0)} />
       )}
@@ -512,9 +568,31 @@ function Everything({ view, me, canAct, act, draft, setDraft, lookAt }: Props & 
       {me && (
         <Hand
           back={CARD_BACK}
+          onTap={({ id }) => look({ card: id })}
           cards={view.hand.filter((id) => id !== draft?.card).map((id) => ({ id, data: id, face: cardFace(id, owned(id)) }))}
         />
       )}
+    </>
+  );
+}
+
+const deckId = (season: "summer" | "winter") => `${season} deck`;
+/** Cards left in a deck. It is put back together when its season comes round again. */
+function undrawn(view: View, name: "summer" | "winter"): number {
+  const inUse = name === "winter" ? view.season === "winter" : view.season === "summer" || view.season === "autumn";
+  const all: readonly { copies: number }[] = name === "summer" ? SUMMER : WINTER;
+  return inUse ? view.undrawn : all.reduce((sum, { copies }) => sum + copies, 0);
+}
+
+/** One die for directions and one for tiles. They keep showing what was last rolled. */
+function Dice({ shown, places }: { shown: Calamity | undefined; places: Layout["dice"] }) {
+  const last = useRef({ direction: 0, tile: 0 });
+  if (typeof shown?.direction === "number") last.current.direction = shown.direction;
+  if (shown?.tile) last.current.tile = COLORS.indexOf(shown.tile);
+  return (
+    <>
+      <Die id="direction die" value={last.current.direction + 1} roll={typeof shown?.direction === "number" ? shown.key : undefined} position={places.direction} size={0.55} />
+      <Die id="tile die" value={last.current.tile + 1} faces={TILE_DIE} roll={shown?.tile ? shown.key : undefined} position={places.tile} size={0.55} />
     </>
   );
 }
@@ -589,34 +667,31 @@ function Idol({ color, great, owned }: { color: Color; great: boolean; owned: bo
   );
 }
 
-const STACK = 5;
-const COIN = 0.07;
-/** The player's health and gold. */
-function Purse({ view, spending }: { view: View; spending: boolean }) {
-  const [x, z] = CORNERS.purse;
-  const coins = Math.min(view.gold, STACK * 3);
-  const stackAt = (stack: number, y = 0): Vec3 => [x + (stack - 1) * 0.55, y, z + 0.25];
+const COIN = { radius: 0.155, height: 0.05 };
+/** The player's health and gold, and the coins still in the bank. */
+function Purse({ view, layout, spending }: { view: View; layout: Layout; spending: boolean }) {
+  const { purse, bank } = layout;
   return (
     <>
       {Array.from({ length: HEALTH }, (_, i) => (
         // A new piece when it is lost, since solid shapes cannot be resized.
-        <Piece key={`${i} ${i < view.health}`} id={`heart ${i}`} position={[x + (i - 1) * 0.55, 0, z - 0.35]}>
-          <Cutout icon={faHeart} size={0.46} thickness={i < view.health ? 0.16 : 0.06} color={i < view.health ? "#d6352c" : "#4a3a33"} />
+        <Piece key={`${i} ${i < view.health}`} id={`heart ${i}`} position={layout.heart(i)}>
+          <Cutout icon={faHeart} size={0.5} thickness={i < view.health ? 0.16 : 0.06} color={i < view.health ? "#d6352c" : "#4a3a33"} />
         </Piece>
       ))}
-      {/* Not loose pieces, or the stacks would keep toppling. */}
-      {Array.from({ length: coins }, (_, i) => {
-        const top = i === coins - 1 || i % STACK === STACK - 1;
+      {[purse, bank].map(({ mat }, i) => (
+        <Slab key={i} {...mat} thickness={0.015} radius={0.1} color={i === 0 ? "#5b3a22" : "#33291f"} shadow={false} />
+      ))}
+      <Label text={`Your gold: ${view.gold}`} width={1.8} height={0.25} position={purse.label} color="#fff6dc" />
+      <Label text="Bank" width={1.8} height={0.25} position={bank.label} color="#fff6dc" />
+      {Array.from({ length: MOST_GOLD }, (_, i) => {
+        const mine = i < view.gold;
         return (
-          <Thing key={i} id={`coin ${i}`} kind="coin" position={stackAt(Math.floor(i / STACK), (i % STACK) * COIN)} grab={top && spending} toy={top && !spending} sound="place">
-            <Disc radius={0.23} height={COIN} color={i % 2 === 0 ? GOLD : "#d9b048"} />
+          <Thing key={i} id={`coin ${i}`} kind="coin" position={(mine ? purse : bank).at(i)} grab={mine && spending} toy={!mine || !spending} sound="coin">
+            <Disc radius={COIN.radius} height={COIN.height} color={i % 2 === 0 ? GOLD : "#d9b048"} />
           </Thing>
         );
       })}
-      {Array.from({ length: Math.ceil(coins / STACK) }, (_, stack) => (
-        <Block key={stack} size={[0.42, 0.42]} height={Math.min(STACK, coins - stack * STACK) * COIN} position={stackAt(stack)} />
-      ))}
-      <Label text={`${view.gold} gold`} width={2} height={0.27} position={[x, 0.02, z + 0.68]} color="#fff6dc" />
     </>
   );
 }

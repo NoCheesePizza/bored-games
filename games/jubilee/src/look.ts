@@ -130,6 +130,21 @@ export const cardFace = (id: string, { lesser, greater }: Idols): Face => ({
   },
 });
 
+/** Marks an empty place for cards. */
+export const slotFace = (name: string): Face => ({
+  key: `jubilee slot ${name}`,
+  draw: (c, w, h) => {
+    c.fillStyle = "#2b2018";
+    c.fillRect(0, 0, w, h);
+    c.strokeStyle = "#b39a72";
+    c.lineWidth = w * 0.025;
+    c.setLineDash([w * 0.07, w * 0.05]);
+    c.strokeRect(w * 0.07, w * 0.07, w * 0.86, h - w * 0.14);
+    c.setLineDash([]);
+    printParagraph(c, name, { x: w / 2, y: h * 0.38, width: w * 0.76, height: h * 0.4, size: h * 0.11, color: "#e6d3ac", font: FONT, weight: 700 });
+  },
+});
+
 export const CARD_BACK: Face = {
   key: "jubilee back",
   draw: (c, w, h) => {

@@ -1,3 +1,4 @@
+import { playSound } from "@bored/ui";
 import type { CameraControls } from "@react-three/drei";
 import { createContext, useContext, useSyncExternalStore } from "react";
 import { Plane, Raycaster, Vector2, Vector3, type Camera } from "three";
@@ -38,6 +39,7 @@ export interface Zone {
 export interface HandArea {
   height: number;
   poseAt: (pointer: Pointer) => Pose;
+  cardAt: (pointer: Pointer) => string | null;
 }
 
 export interface TableState {
@@ -47,10 +49,14 @@ export interface TableState {
   over: string | null;
   /** Why the zone under the held item refuses it. */
   reason: string | null;
+  /** The card under the mouse. Always null on touch screens. */
+  hovered: string | null;
 }
 
 /** How long a thing that disappeared is remembered, so it can reappear elsewhere and fly there. */
 const REMEMBER_MS = 1500;
+/** Cards on the table wait a moment, so that they do not jump up when the mouse only passes over them. */
+const DWELL_MS = 140;
 /** Clears a full deck of cards. */
 const LIFT = 0.9;
 
@@ -65,10 +71,15 @@ export class TableStore {
   /** Puts the camera at the start again at once, because the free space changed. */
   refit: () => void = () => {};
   readonly zones = new Map<string, Zone>();
+  /** Cards on the table that react to the mouse. Each gives its height if the pointer is over its place. */
+  readonly hoverable = new Map<string, (pointer: Pointer) => number | null>();
+  /** Where the mouse is, if there is one. */
+  mouse: Pointer | null = null;
+  #waiting: { id: string; timer: ReturnType<typeof setTimeout> } | null = null;
   readonly #poses = new Map<string, Pose & { at: number }>();
   readonly #listeners = new Set<() => void>();
   readonly #raycaster = new Raycaster();
-  #state: TableState = { active: null, dragging: false, over: null, reason: null };
+  #state: TableState = { active: null, dragging: false, over: null, reason: null, hovered: null };
 
   subscribe = (listener: () => void) => {
     this.#listeners.add(listener);
@@ -99,6 +110,50 @@ export class TableStore {
     return { x: event.clientX - box.left, y: event.clientY - box.top };
   }
 
+  /** Works out which card is under the mouse. Null when the mouse has left. */
+  point(mouse: Pointer | null): void {
+    this.mouse = mouse;
+    if (this.#state.dragging) return;
+    const inHand = !!mouse && this.inHand(mouse);
+    const id = !mouse ? null : inHand ? this.hand!.cardAt(mouse) : this.#cardUnder(mouse);
+    if (id === (this.#waiting?.id ?? this.#state.hovered)) return;
+    this.#stopWaiting();
+    if (!id || inHand) return this.#lift(id);
+    this.#lift(null);
+    this.#waiting = { id, timer: setTimeout(() => ((this.#waiting = null), this.#lift(id)), DWELL_MS) };
+  }
+
+  /** Lets the card under the mouse go back, until the mouse moves again. */
+  unpoint(): void {
+    this.#stopWaiting();
+    this.#lift(null);
+  }
+
+  #stopWaiting(): void {
+    if (this.#waiting) clearTimeout(this.#waiting.timer);
+    this.#waiting = null;
+  }
+
+  #lift(id: string | null): void {
+    if (id && id !== this.#state.hovered) playSound("flick", 0.8 + Math.random() * 0.4);
+    this.set({ hovered: id });
+  }
+
+  #cardUnder(pointer: Pointer): string | null {
+    let best: { id: string; height: number } | null = null;
+    for (const [id, over] of this.hoverable) {
+      const height = over(pointer);
+      if (height !== null && (!best || height > best.height)) best = { id, height };
+    }
+    return best?.id ?? null;
+  }
+
+  /** Where a point on the table is on the screen. */
+  onScreen(position: Vector3): Pointer {
+    const { x, y } = position.clone().project(this.camera);
+    return { x: ((x + 1) / 2) * this.element.clientWidth, y: ((1 - y) / 2) * this.element.clientHeight };
+  }
+
   /** The point on the table under the pointer, `height` above its surface. */
   project({ x, y }: Pointer, height = 0): Vector3 {
     const { clientWidth, clientHeight } = this.element;
@@ -123,6 +178,7 @@ export class TableStore {
   }
 
   hover(item: Item, pointer: Pointer): void {
+    this.unpoint();
     const found = this.zoneAt(item, pointer);
     this.set({
       active: item,
@@ -150,6 +206,12 @@ export function usePicked(): { item: Item | null; putBack: () => void } {
   const store = useTable();
   const { active, dragging } = useTableState();
   return { item: dragging ? null : active, putBack: () => store.letGo() };
+}
+
+/** Whether the mouse is over this card. */
+export function useHovered(id: string): boolean {
+  const store = useTable();
+  return useSyncExternalStore(store.subscribe, () => store.getState().hovered === id);
 }
 
 export function useTableState(): TableState {

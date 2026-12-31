@@ -1,9 +1,10 @@
 import {
   CardThing, cluster, Disc, DropZone, Hand, Label, Pawn, Piece, Pile, Slab, Table, Thing, useWide,
-  CARD_HEIGHT, CARD_THICKNESS, CARD_WIDTH, plainBack, Spotlight, type LitArea, type Item, type Vec3,
+  CARD_HEIGHT, CARD_THICKNESS, CARD_WIDTH, faceImage, plainBack, Spotlight, type LitArea, type Item, type Vec3,
 } from "@bored/table";
-import { faBan, faHatCowboy, faPersonHiking } from "@fortawesome/free-solid-svg-icons";
-import { Button, Prompt, useColor, useSoundWhen, type BoardProps, type PlayerInfo } from "@bored/ui";
+import { faBan, faHatCowboy, faPersonHiking, faPlay, faTrash } from "@fortawesome/free-solid-svg-icons";
+import { Button, CardDialog, Prompt, useColor, useSoundWhen, type BoardProps, type PlayerInfo } from "@bored/ui";
+import { useState } from "react";
 import { makeLayout, type Layout } from "./layout.js";
 import { BRASS, cardFace, coinFace, crestFace, INK, PAINT, PARCHMENT, slotFace, stoneFace, tileFace } from "./look.js";
 import {
@@ -23,10 +24,12 @@ const EXPLORER_HEIGHT = 0.7;
 export default function Board(props: Props) {
   const { view, canAct, act, me, players } = props;
   const others = players.filter((p) => p.id !== me);
+  const [looking, setLooking] = useState<Card | null>(null);
   // Crossing a bridge brings the end closer, and an arrow is a bonus.
   useSoundWhen("chime", view.crossings.length);
   useSoundWhen("chime", canAct && (view.phase.name === "arrow" || view.phase.name === "city"));
   return (
+    <>
     <Table
       home={(wide) => makeLayout(wide).home}
       places={(wide) =>
@@ -34,8 +37,39 @@ export default function Board(props: Props) {
       }
       overlay={canAct && <Instructions {...props} />}
     >
-      <Everything {...props} others={others} />
+      <Everything {...props} others={others} look={setLooking} />
     </Table>
+    {looking && <Closeup {...props} card={looking} onClose={() => setLooking(null)} />}
+    </>
+  );
+}
+
+/** A card from the hand up close, with buttons to use it. */
+function Closeup({ view, me, canAct, act, card, onClose }: Props & { card: Card; onClose: () => void }) {
+  const mine = canAct && view.phase.name === "play" && !!me && view.hand.some((c) => c.id === card.id);
+  const problem = mine ? refusal(view.seats[me]!.columns[card.color], card, view.descending) : null;
+  const use = (type: "play" | "discard") => () => {
+    onClose();
+    void act({ type, card: card.id });
+  };
+  return (
+    <CardDialog
+      title={`${card.color[0]!.toUpperCase()}${card.color.slice(1)} ${card.value}`}
+      src={faceImage(cardFace(card), CARD_WIDTH / CARD_HEIGHT)}
+      {...(problem && { text: `You cannot play this now. ${problem}.` })}
+      onClose={onClose}
+    >
+      {mine && (
+        <>
+          <Button kind="primary" icon={faPlay} disabled={!!problem} onClick={use("play")}>
+            Play
+          </Button>
+          <Button icon={faTrash} onClick={use("discard")}>
+            Discard
+          </Button>
+        </>
+      )}
+    </CardDialog>
   );
 }
 
@@ -81,7 +115,7 @@ function Instructions({ view, me, act }: Props) {
   }
 }
 
-function Everything(props: Props & { others: PlayerInfo[] }) {
+function Everything(props: Props & { others: PlayerInfo[]; look: (card: Card) => void }) {
   const { view, me, canAct, act, others } = props;
   const layout = makeLayout(useWide());
   const { phase } = view;
@@ -178,6 +212,7 @@ function Everything(props: Props & { others: PlayerInfo[] }) {
             position={layout.discard(color)}
             scale={DISCARD_SCALE}
             top={top && { id: top.id, face: cardFace(top) }}
+            hover="hop"
             kind="draw"
             data={{ from: color }}
             grab={drawing}
@@ -193,6 +228,7 @@ function Everything(props: Props & { others: PlayerInfo[] }) {
 
       {me && (
         <Hand
+          onTap={(card) => props.look(card.data as Card)}
           cards={view.hand.map((card) => ({ id: card.id, face: cardFace(card), data: card, from: "deck" }))}
           accepts={(item) => drawing && isDraw(item)}
           onDrop={(item) => act({ type: "draw", from: item.data.from })}
@@ -273,6 +309,7 @@ function Lane({ color, layout, view, me, canAct, act }: Props & { color: Color; 
           id={card.id}
           face={cardFace(card)}
           position={layout.column(color, i, column.length)}
+          hover="hop"
           scale={COLUMN_SCALE}
         />
       ))}
@@ -417,6 +454,7 @@ function OtherPlayer({ player, view, centre: [x, , z] }: { player: PlayerInfo; v
             id={card.id}
             face={cardFace(card)}
             from={[x + 1.5, 0.4, z - 1.75]}
+            hover="hop"
             scale={0.72}
             position={[
               x - 2.3 + column * 1.0,

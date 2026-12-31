@@ -5,8 +5,8 @@ import { Canvas, useThree } from "@react-three/fiber";
 import { CuboidCollider, Physics, RigidBody } from "@react-three/rapier";
 import { createContext, useContext, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
 import { Box3, Vector3, type PerspectiveCamera } from "three";
-import { CARD_WIDTH, CardWidthContext } from "./parts.js";
-import { fitArea, type Area } from "./layout.js";
+import { CARD_WIDTH, CardWidthContext, Slab } from "./parts.js";
+import { around, fitArea, type Area } from "./layout.js";
 import { TableContext, TableStore, useTable, useTableState } from "./store.js";
 
 const { ACTION } = CameraControlsImpl;
@@ -17,6 +17,8 @@ export interface TableProps {
   home: (wide: boolean) => Area;
   /** Buttons that move the camera, such as one for each opponent. */
   places?: (wide: boolean) => { label: string; area: Area }[];
+  /** How much of the table there is, if some things lie outside `home` and `places`. Players cannot zoom out further. */
+  field?: (wide: boolean) => Area;
   /** How far the camera leans back at first, in radians. 0 looks straight down. */
   tilt?: number;
   color?: string;
@@ -46,7 +48,7 @@ const styles = {
  * A table seen from above. Drag it to look around, pinch or scroll to zoom, and use two fingers or
  * the right mouse button to turn it.
  */
-export function Table({ home, places, tilt = 0.32, color = "#16302a", children, overlay, tray, cardWidth = CARD_WIDTH }: TableProps) {
+export function Table({ home, places, field, tilt = 0.32, color = "#16302a", children, overlay, tray, cardWidth = CARD_WIDTH }: TableProps) {
   const store = useMemo(() => new TableStore(), []);
   const { simpleGraphics } = usePrefs();
   return (
@@ -63,7 +65,7 @@ export function Table({ home, places, tilt = 0.32, color = "#16302a", children, 
           // Tapping bare table puts back whatever was picked.
           onPointerMissed={() => store.letGo()}
         >
-          <Scene home={home} tilt={tilt} color={color}>
+          <Scene home={home} field={field ?? ((wide) => around([home(wide), ...(places?.(wide).map((p) => p.area) ?? [])], EDGE))} tilt={tilt} color={color}>
             <CardWidthContext value={cardWidth}>{children}</CardWidthContext>
           </Scene>
         </Canvas>
@@ -80,9 +82,11 @@ export function Table({ home, places, tilt = 0.32, color = "#16302a", children, 
   );
 }
 
+/** Bare table around everything. */
+const EDGE = 0.7;
 const isWide = ({ width, height }: { width: number; height: number }) => width > height * 1.1;
 
-function Scene({ home, tilt, color, children }: Pick<TableProps, "home" | "children"> & { tilt: number; color: string }) {
+function Scene({ home, field, tilt, color, children }: Pick<TableProps, "home" | "children"> & { field: (wide: boolean) => Area; tilt: number; color: string }) {
   const table = useTable();
   const size = useThree((s) => s.size);
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
@@ -92,10 +96,22 @@ function Scene({ home, tilt, color, children }: Pick<TableProps, "home" | "child
   table.camera = camera;
   table.element = element;
 
+  const ground = field(wide);
+  const [across, deep] = [ground.right - ground.left, ground.near - ground.far];
+  const middle: [number, number] = [(ground.left + ground.right) / 2, (ground.far + ground.near) / 2];
+
   const look = (area: Area, smooth: boolean, lean = tilt) => {
     const covered = (table.hand?.height ?? 0) / size.height;
-    const { position, target } = fitArea(area, { fov: FOV, aspect: size.width / size.height, tilt: lean, covered });
-    void controls.current?.setLookAt(...position.toArray(), ...target.toArray(), smooth);
+    const options = { fov: FOV, aspect: size.width / size.height, tilt: lean, covered };
+    const { position, target } = fitArea(area, options);
+    const c = controls.current;
+    if (c) {
+      const all = fitArea(ground, options);
+      c.maxDistance = Math.max(position.distanceTo(target), all.position.distanceTo(all.target));
+      const edges = new Box3().setFromPoints([target, all.target, new Vector3(ground.left, 0, ground.far), new Vector3(ground.right, 0, ground.near)]);
+      c.setBoundary(edges.expandByVector(new Vector3(0, 0.1, 0)));
+    }
+    void c?.setLookAt(...position.toArray(), ...target.toArray(), smooth);
   };
   const fitted = useRef({ width: 0, height: 0, hand: 0 });
   table.refit = () => {
@@ -113,11 +129,9 @@ function Scene({ home, tilt, color, children }: Pick<TableProps, "home" | "child
     if (!c) return;
     table.controls = c;
     c.minDistance = 5;
-    c.maxDistance = 60;
     c.maxPolarAngle = 1.25;
     c.dollyToCursor = true;
     c.smoothTime = 0.18;
-    c.setBoundary(new Box3(new Vector3(-16, -0.1, -18), new Vector3(18, 0.1, 12)));
     c.mouseButtons.left = ACTION.TRUCK;
     c.mouseButtons.right = ACTION.ROTATE;
     c.mouseButtons.wheel = ACTION.DOLLY;
@@ -126,6 +140,21 @@ function Scene({ home, tilt, color, children }: Pick<TableProps, "home" | "child
     c.touches.three = ACTION.TOUCH_ROTATE;
   }, []);
   useEffect(() => table.refit(), [size.width, size.height]);
+  useEffect(() => {
+    const canHover = matchMedia("(hover: hover)");
+    const move = (event: PointerEvent) => {
+      // While a button is down, the mouse is dragging something or moving the table.
+      if (event.pointerType === "mouse" && event.buttons === 0 && canHover.matches) table.point(table.pointer(event));
+    };
+    const leave = () => table.point(null);
+    element.addEventListener("pointermove", move);
+    element.addEventListener("pointerleave", leave);
+    return () => {
+      element.removeEventListener("pointermove", move);
+      element.removeEventListener("pointerleave", leave);
+      table.unpoint();
+    };
+  }, [table, element]);
 
   return (
     <WideContext value={wide}>
@@ -147,13 +176,11 @@ function Scene({ home, tilt, color, children }: Pick<TableProps, "home" | "child
         shadow-normalBias={0.03}
       />
       <Physics gravity={[0, -22, 0]}>
-        <RigidBody type="fixed" colliders={false}>
-          <CuboidCollider args={[22, 1, 22]} position={[0, -1, 0]} />
+        {/* Pieces thrown over the edge fall off, and then come back. */}
+        <RigidBody key={Object.values(ground).join()} type="fixed" colliders={false}>
+          <CuboidCollider args={[across / 2, 1, deep / 2]} position={[middle[0], -1, middle[1]]} />
         </RigidBody>
-        <mesh position={[0, -0.25, 0]} receiveShadow>
-          <boxGeometry args={[44, 0.49, 44]} />
-          <meshStandardMaterial color={color} roughness={1} />
-        </mesh>
+        <Slab size={[across, deep]} thickness={0.5} radius={0.6} color={color} position={[middle[0], -0.505, middle[1]]} />
         {children}
       </Physics>
     </WideContext>
@@ -173,7 +200,7 @@ function Controls({ store, places }: { store: TableStore; places: TableProps["pl
             {label}
           </Button>
         ))}
-        <Button small icon={faExpand} onClick={() => store.focus(null)}>
+        <Button small icon={faExpand} iconOnly onClick={() => store.focus(null)}>
           Reset view
         </Button>
       </div>

@@ -58,7 +58,7 @@ void main() {
  */
 export function Spotlight({ areas, hand = false }: SpotlightProps) {
   const table = useTable();
-  const { active, dragging } = useTableState();
+  const { active, dragging, hovered } = useTableState();
   const material = useMemo(
     () =>
       new ShaderMaterial({
@@ -83,8 +83,8 @@ export function Spotlight({ areas, hand = false }: SpotlightProps) {
   useFrame(({ camera, size }, delta) => {
     const lit = active ? [...table.zones.values()].flatMap((z) => (z.area && z.accepts(active) === true ? [z.area()] : [])) : areas;
     const u = material.uniforms;
-    // What you are dragging has to stay visible everywhere.
-    const goal = lit && !dragging ? DARKNESS : 0;
+    // What you are dragging or reading has to stay visible everywhere.
+    const goal = lit && !dragging && !hovered ? DARKNESS : 0;
     u.dark!.value += (goal - u.dark!.value) * (1 - Math.exp(-9 * delta));
     if (lit) {
       u.count!.value = Math.min(lit.length, MOST);

@@ -392,6 +392,29 @@ describe("powers", () => {
     expect(g.see().gold).toBe((2 + 1) * 2);
   });
 
+  it("never gives more than 18 gold", () => {
+    const g = game((s) => {
+      pave(s, "reap", "leaf");
+      s.season = "autumn";
+      s.gold = 17;
+      s.tiles[at(1, 0)]!.plant = s.tiles[at(0, 1)]!.plant = true;
+    });
+    g.act(walk("reap"));
+    expect(g.see().gold).toBe(18);
+    expect(g.see().news.join(" ")).toContain("harvested 1 gold. You cannot hold more than 18.");
+  });
+
+  it("remembers the calamities of this season", () => {
+    const g = game((s) => season(s, "summer", "appetite", "wings", "appetite"));
+    g.act({ type: "stay" });
+    g.act({ type: "stay" });
+    expect(g.see().past.map((c) => c.id)).toEqual(["appetite", "wings"]);
+    g.act({ type: "stay" });
+    expect(g.see()).toMatchObject({ season: "autumn", past: [{}, {}, {}] });
+    g.act({ type: "nextSeason" });
+    expect(g.see()).toMatchObject({ season: "winter", past: [], undrawn: 8 - 4 });
+  });
+
   it("Sunshine and Rainbows ignores this calamity and the next", () => {
     const g = game((s) => (own(s, "sun"), season(s, "winter", "hurricane", "silent", "hurricane", "tornado"), (s.calamityDeck = ["toxic"])));
     g.act({ type: "power", card: "rainbows" });

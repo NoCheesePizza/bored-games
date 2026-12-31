@@ -1,13 +1,24 @@
 import type { Area, Vec3 } from "@bored/table";
-import type { Color } from "./cards.js";
+import { COLORS, type Color } from "./cards.js";
 
 /** From the middle of a tile to its corners. */
 export const RADIUS = 1;
 export const TILE_HEIGHT = 0.3;
+export const SHELF_HEIGHT = 0.08;
 
 interface Place {
   at: Vec3;
   scale: number;
+}
+interface Flat {
+  position: Vec3;
+  size: [width: number, height: number];
+}
+/** Coins lying side by side, with room for all of them. */
+interface Coins {
+  at: (index: number) => Vec3;
+  mat: Flat;
+  label: Vec3;
 }
 
 export interface Layout {
@@ -19,36 +30,74 @@ export interface Layout {
   /** Calamities that last all season. */
   lasting: (index: number) => Place;
   used: Place;
-  die: Vec3;
+  past: Place;
+  decks: Record<"summer" | "winter", Place>;
+  dice: Record<"direction" | "tile", Vec3>;
   /** Where the season is written when there are no calamities. */
   season: Vec3;
+  /** The plank that all the idols stand on. */
+  shelf: Flat;
+  /** The middle of a pair of idols. */
+  pair: (color: Color) => Vec3;
+  /** How far the idols of a pair are to either side of its middle. */
+  apart: number;
+  pairSize: [width: number, height: number];
+  heart: (index: number) => Vec3;
+  /** The player's gold. */
+  purse: Coins;
+  bank: Coins;
+  /** Plants that are not on the island. */
+  plant: (index: number) => Vec3;
 }
+
+const COLUMNS = 5;
+const ROWS = 4;
+/** Coins around a middle, with a name above or below. */
+const coins = (x: number, z: number, pitch: number, labelAbove = false): Coins => ({
+  at: (index) => [x + ((index % COLUMNS) - (COLUMNS - 1) / 2) * pitch, 0.02, z + (Math.floor(index / COLUMNS) - (ROWS - 1) / 2) * pitch],
+  mat: { position: [x, 0, z], size: [COLUMNS * pitch + 0.04, ROWS * pitch + 0.04] },
+  label: [x, 0.02, z + (labelAbove ? -1 : 1) * ((ROWS / 2) * pitch + 0.16)],
+});
+const plants = (x: number, z: number) => (index: number): Vec3 => [x + ((index % 3) - 1) * 0.6, 0, z + (index < 3 ? -0.3 : 0.3)];
 
 const ROW = -5.55;
 const tall: Layout = {
-  home: { left: -4.45, right: 4.45, far: -7.9, near: 4.5 },
+  home: { left: -4.45, right: 4.45, far: -6.75, near: 6.05 },
   next: { at: [2.35, 0, ROW], scale: 1.1 },
-  later: (index, count) => ({ at: [1.05 - index * Math.min(0.92, 2.76 / Math.max(1, count - 1)), 0.03 * (4 - index), ROW + 0.1], scale: 0.85 }),
-  lasting: (index) => ({ at: [-2.75 + index * 0.25, index * 0.03, ROW + 0.1], scale: 0.7 }),
-  used: { at: [-3.85, 0, ROW + 0.1], scale: 0.85 },
-  die: [3.75, 0, ROW],
-  season: [0.4, 0, ROW + 0.1],
+  later: (index, count) => ({ at: [1.15 - index * Math.min(0.7, 1.9 / Math.max(1, count - 1)), 0.03 * (6 - index), ROW + 0.1], scale: 0.8 }),
+  lasting: (index) => ({ at: [-1.75 + index * 0.2, 0.01 + index * 0.03, ROW + 0.1], scale: 0.6 }),
+  used: { at: [-3.85, 0, ROW + 0.1], scale: 0.8 },
+  past: { at: [-2.72, 0, ROW + 0.1], scale: 0.72 },
+  decks: { summer: { at: [-4, 0, -3.4], scale: 0.6 }, winter: { at: [-3.15, 0, -3.4], scale: 0.6 } },
+  dice: { direction: [3.2, 0, 5.3], tile: [3.95, 0, 5.3] },
+  season: [0.4, 0.02, ROW + 0.1],
+  shelf: { position: [-1.65, 0, 5.35], size: [5.4, 1.4] },
+  pair: (color) => [-1.65 + (COLORS.indexOf(color) - 1) * 1.77, SHELF_HEIGHT, 5.2],
+  apart: 0.42,
+  pairSize: [1.72, 1.3],
+  heart: (index) => [1.5 + index * 0.52, 0, 5.3],
+  purse: coins(3.55, 3.5, 0.36),
+  bank: coins(3.55, -3.55, 0.36, true),
+  plant: plants(-3.5, 3.5),
 };
+const LEFT = -5.75;
 const wide: Layout = {
-  home: { left: -4.5, right: 9.3, far: -4.9, near: 4.5 },
+  home: { left: -6.9, right: 9.05, far: -4.9, near: 4.5 },
   next: { at: [6.2, 0, -2.5], scale: 1.75 },
-  later: (index, count) => ({ at: [8.45 - index * Math.min(1.15, 3.3 / Math.max(1, count - 1)), 0.03 * (4 - index), 0.6], scale: 0.9 }),
-  lasting: (index) => ({ at: [7.2 + index * 0.6, index * 0.03, 2.9], scale: 0.9 }),
-  used: { at: [5.4, 0, 2.9], scale: 0.9 },
-  die: [8.3, 0, -2.5],
-  season: [6.9, 0, -2],
+  later: (index, count) => ({ at: [8.45 - index * Math.min(1.15, 3.3 / Math.max(1, count - 1)), 0.03 * (6 - index), 0.6], scale: 0.9 }),
+  lasting: (index) => ({ at: [8 + index * 0.4, 0.01 + index * 0.03, 2.9], scale: 0.8 }),
+  used: { at: [5.3, 0, 2.9], scale: 0.9 },
+  past: { at: [6.65, 0, 2.9], scale: 0.9 },
+  decks: { summer: { at: [3.2, 0, -3.55], scale: 0.65 }, winter: { at: [4.15, 0, -3.55], scale: 0.65 } },
+  dice: { direction: [8.5, 0, -3], tile: [8.5, 0, -1.9] },
+  season: [6, 0.02, -1.7],
+  shelf: { position: [LEFT, 0, -1.72], size: [2.2, 5.6] },
+  pair: (color) => [LEFT, SHELF_HEIGHT, (COLORS.indexOf(color) - 1) * 1.86 - 1.95],
+  apart: 0.46,
+  pairSize: [2.1, 1.6],
+  heart: (index) => [LEFT + (index - 1) * 0.62, 0, 1.65],
+  purse: coins(LEFT, 3, 0.42),
+  bank: coins(-3.55, 3.55, 0.36),
+  plant: plants(3.5, 3.6),
 };
 export const makeLayout = (isWide: boolean) => (isWide ? wide : tall);
-
-/** The corners around the island. */
-export const CORNERS: Record<Color | "purse", [x: number, z: number]> = {
-  leaf: [-3.45, -3.5],
-  water: [3.45, -3.5],
-  sun: [-3.45, 3.45],
-  purse: [3.45, 3.45],
-};

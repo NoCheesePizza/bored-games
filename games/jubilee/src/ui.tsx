@@ -2,7 +2,7 @@ import { defineGameUI, Icon, type BoardProps } from "@bored/ui";
 import { faCoins, faHeart, faMonument, faSun } from "@fortawesome/free-solid-svg-icons";
 import { lazy } from "react";
 import { COLORS } from "./cards.js";
-import { HEALTH, IDOL_COST, YEARS, type Action, type Config, type View } from "./rules.js";
+import { HEALTH, IDOL_COST, MOST_GOLD, YEARS, type Action, type Config, type View } from "./rules.js";
 
 const SEASON = { spring: "Spring", summer: "Summer", autumn: "Autumn", winter: "Winter" };
 const greater = ({ idols }: View) => COLORS.filter((color) => idols[color].greater).length;
@@ -64,7 +64,7 @@ export const jubileeUI = defineGameUI<View, Action, Config>({
       </p>
       <p>
         <strong>Autumn.</strong> Walk through plants to harvest them for 1 gold each, or 2 if they are next to 3 water
-        tiles or more. Those have a golden flower.
+        tiles or more. Those have a golden flower. You cannot hold more than {MOST_GOLD} gold.
       </p>
       <p>
         <strong>Winter.</strong> The same as summer, but the calamities hurt you. Be on a safe tile when each one

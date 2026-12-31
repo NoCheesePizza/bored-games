@@ -17,6 +17,7 @@ Check here before building something for a game. How to add to it is in [AGENTS.
 | `Tray` | The same, in a strip of a fixed height under a table. For games where something is always being asked. |
 | `PictureGrid` | Pictures to look through or choose from, such as a pile of cards. Give them `text` if their small print matters. |
 | `Picture` | One picture as large as fits. |
+| `CardDialog` | A card up close, with its text and buttons to use it. Open it when a card is tapped. |
 | `ScoreTable` | Where everyone's points came from. Use it in a game's `Summary`. |
 | `AnswerList` | A sheet of numbered questions to type answers to, which says why an answer does not count, and keeps people off questions a teammate is on. |
 | `useAnswerSheet` | Keeping an `AnswerList` in step with the game, for one player or a team filling it in together. |
@@ -39,7 +40,7 @@ Not built yet, so the first game to need one should add it: hex cells.
 ## Sounds
 
 `playSound(name)` plays a shared sound, and `useSoundWhen(name, value)` plays one when a number goes up or
-a condition becomes true. The names are in `src/sound.ts`: `click`, `pick`, `card`, `place`, `knock`, `coin`,
+a condition becomes true. The names are in `src/sound.ts`: `click`, `pick`, `card`, `flick`, `place`, `knock`, `coin`,
 `chime`, `crash`, `turn`, `join`, `refuse`, `win` and `end`. Sounds are described as notes, so add new ones there
 instead of audio files. Players can turn sound off in the bar or in their settings.
 

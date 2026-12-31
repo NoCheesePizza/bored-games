@@ -5,6 +5,8 @@ import { calamityOf, CARD_IDS, cardOf, COLORS, SUMMER, WINTER, type CalamityId, 
 export const YEARS = 7;
 export const HEALTH = 3;
 export const IDOL_COST = 3;
+/** There are only this many coins, which is what every idol costs together. */
+export const MOST_GOLD = 18;
 const CALAMITIES = 4;
 const MORE_CALAMITIES = 2;
 /** A plant next to this many water tiles gives extra gold. */
@@ -73,6 +75,8 @@ interface State {
   /** Still to come. The next one is last. */
   calamities: Drawn[];
   calamityDeck: CalamityId[];
+  /** Those that have happened since the last summer or winter began. The newest is last. Missing from older saves. */
+  past?: Drawn[];
   /** Counts calamities and locusts, to give each its own id. */
   made: number;
   /** How many calamities will be ignored. */
@@ -247,10 +251,12 @@ function walk(state: State, id: string, path: readonly number[], ctx: Ctx): void
         break;
     }
   }
-  state.gold += gain.gold;
+  const gold = Math.min(gain.gold, MOST_GOLD - state.gold);
+  state.gold += gold;
   if (planted > 0) state.news.push(`You planted ${plural(planted, "seed")}.`);
   if (gain.killed > 0) state.news.push(`You killed ${plural(gain.killed, "locust")}.`);
-  if (gain.gold > 0) state.news.push(`You harvested ${gain.gold} gold.`);
+  if (gold > 0) state.news.push(`You harvested ${gold} gold.`);
+  if (gold < gain.gold) state.news.push(`You cannot hold more than ${MOST_GOLD}.`);
 }
 
 function use(state: State, id: string): void {
@@ -326,6 +332,7 @@ function advanceLocusts(state: State, direction: number): void {
 /** The shown calamity happens, then the next one is shown. */
 function strike(state: State, ctx: Ctx): void {
   const drawn = state.calamities.pop()!;
+  (state.past ??= []).push(drawn);
   const { name } = calamityOf(drawn.id);
   if (state.cover > 0) {
     --state.cover;
@@ -387,6 +394,7 @@ function startSeason(state: State, season: Season, ctx: Ctx): void {
   if (season === "summer" || season === "winter") {
     const deck: readonly { id: CalamityId; copies: number }[] = season === "summer" ? SUMMER : WINTER;
     state.calamityDeck = ctx.random.shuffle(deck.flatMap(({ id, copies }) => Array<CalamityId>(copies).fill(id)));
+    state.past = [];
     draw(state, CALAMITIES);
     show(state.calamities.at(-1)!, ctx);
   }
@@ -398,6 +406,7 @@ function startYear(state: State, ctx: Ctx): void {
   state.at = MIDDLE;
   state.hand = [...CARD_IDS];
   state.used = [];
+  state.past = [];
   startSeason(state, "spring", ctx);
 }
 
@@ -544,6 +553,9 @@ export const jubilee = defineGame({
     used: state.used,
     idols: state.idols,
     calamities: state.calamities.map(({ key, id, shown, direction, tile }) => ({ key, id: shown ? id : null, direction, tile })),
+    past: (state.past ?? []).map(({ key, id, direction, tile }) => ({ key, id, direction, tile })),
+    /** Face-down cards left in this season's deck. */
+    undrawn: state.calamityDeck.length,
     cover: state.cover,
     lasting: state.lasting,
     slippery: isSlippery(state),

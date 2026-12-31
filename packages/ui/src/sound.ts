@@ -24,6 +24,12 @@ const SOUNDS = {
   pick: [{ from: 3200, to: 4200, seconds: 0.05, volume: 0.14, shape: "noise" }],
   /** A card sliding over the table. */
   card: [{ from: 2600, to: 1100, seconds: 0.13, volume: 0.4, shape: "noise" }],
+  /** A card springing up under the mouse, like running a thumb over a deck. */
+  flick: [
+    { from: 2300, to: 3600, seconds: 0.035, volume: 0.3, shape: "noise" },
+    { from: 3000, to: 1700, at: 0.03, seconds: 0.06, volume: 0.24, shape: "noise" },
+    { from: 420, to: 300, at: 0.01, seconds: 0.035, volume: 0.06, shape: "triangle" },
+  ],
   /** Something set down on a board. */
   place: [
     { from: 230, to: 130, seconds: 0.09, volume: 0.45 },

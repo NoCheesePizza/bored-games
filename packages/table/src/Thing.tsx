@@ -3,7 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { MathUtils, type Group } from "three";
 import { useDrag } from "./drag.js";
-import { copyPose, easeOut, makePose, type Pose, type Vec3 } from "./pose.js";
+import { copyPose, easeOut, makePose, springOut, type Pose, type Vec3 } from "./pose.js";
 import { useTable, type Pointer, type Zone } from "./store.js";
 
 const MOVE_SECONDS = 0.45;
@@ -12,6 +12,8 @@ const SETTLE_MS = 1500;
 /** Shorter moves, such as the hand closing a gap, are silent. */
 const HEARD_DISTANCE = 1;
 const TWIRL_SECONDS = 0.55;
+const SPRING_SECONDS = 0.26;
+const SHAKE_SECONDS = 0.6;
 
 export interface ThingProps {
   /**
@@ -33,6 +35,10 @@ export interface ThingProps {
   grab?: boolean;
   /** Only for fun: it can be picked up, and twirls when tapped, but no drop zone gets to see it. */
   toy?: boolean;
+  /** Goes to its next place quickly and with a bounce. */
+  spring?: boolean;
+  /** Wobbles whenever `key` changes, unless that is null. `strength` is in radians and `delay` in seconds. */
+  shake?: { key: string | null; strength: number; delay?: number };
   /** Played when it sets off for a new place. */
   sound?: Sound;
   onTap?: () => void;
@@ -49,7 +55,7 @@ export function Thing(props: ThingProps) {
   const group = useRef<Group>(null);
   const key = props.poseKey ?? [...position, ...rotation, scale].join();
   const fixed = useMemo(() => makePose(position, rotation, scale), [key]);
-  const motion = useRef<{ now: Pose; start: Pose; progress: number; waiting: Pose | null } | null>(null);
+  const motion = useRef<{ now: Pose; start: Pose; progress: number; waiting: Pose | null; spring: boolean } | null>(null);
   const latest = useRef(props);
   latest.current = props;
   const target = () => motion.current?.waiting ?? latest.current.pose?.() ?? fixed;
@@ -68,13 +74,14 @@ export function Thing(props: ThingProps) {
     if (!m) return;
     m.start = copyPose(m.now);
     m.progress = 0;
+    m.spring = latest.current.spring ?? false;
   };
 
   useLayoutEffect(() => {
     if (!motion.current) {
       const start = table.recall(id) ?? (typeof from === "string" ? table.recall(from) : from && makePose(from));
       const now = copyPose(start || target());
-      motion.current = { now, start: copyPose(now), progress: start ? 0 : 1, waiting: null };
+      motion.current = { now, start: copyPose(now), progress: start ? 0 : 1, waiting: null, spring: false };
       hear();
       return;
     }
@@ -82,6 +89,13 @@ export function Thing(props: ThingProps) {
     hear();
     glide();
   }, [key]);
+
+  /** Seconds since it started to wobble. */
+  const shaking = useRef(SHAKE_SECONDS);
+  const shakeKey = props.shake?.key ?? null;
+  useLayoutEffect(() => {
+    if (shakeKey !== null) shaking.current = -(latest.current.shake?.delay ?? 0);
+  }, [shakeKey]);
 
   const release = (zone: Zone | null) => {
     const m = motion.current;
@@ -140,20 +154,25 @@ export function Thing(props: ThingProps) {
       group.current.rotateX(MathUtils.clamp(lean.z, -0.35, 0.35));
     } else {
       const goal = target();
-      m.progress = Math.min(1, m.progress + delta / MOVE_SECONDS);
-      const t = easeOut(m.progress);
+      m.progress = Math.min(1, m.progress + delta / (m.spring ? SPRING_SECONDS : MOVE_SECONDS));
+      const t = m.spring ? springOut(m.progress) : easeOut(m.progress);
       m.now.position.lerpVectors(m.start.position, goal.position, t);
-      m.now.quaternion.slerpQuaternions(m.start.quaternion, goal.quaternion, t);
+      m.now.quaternion.slerpQuaternions(m.start.quaternion, goal.quaternion, Math.min(1, t));
       m.now.scale = MathUtils.lerp(m.start.scale, goal.scale, t);
       group.current.quaternion.copy(m.now.quaternion);
       const hop = Math.min(1.2, m.start.position.distanceTo(goal.position) * 0.12) * Math.sin(Math.PI * t);
-      if (!props.pose) m.now.position.y += hop;
+      if (!props.pose && !m.spring) m.now.position.y += hop;
     }
     group.current.position.copy(m.now.position);
     if (twirl.current < 1) {
       twirl.current = Math.min(1, twirl.current + delta / TWIRL_SECONDS);
       group.current.position.y += Math.sin(Math.PI * twirl.current) * 0.7;
       group.current.rotateY(easeOut(twirl.current) * Math.PI * 2);
+    }
+    if (shaking.current < SHAKE_SECONDS) {
+      shaking.current += delta;
+      const time = Math.max(0, shaking.current);
+      group.current.rotateY((latest.current.shake?.strength ?? 0) * Math.sin(time * 34) * Math.exp(-time * 7));
     }
     group.current.scale.setScalar(m.now.scale);
     table.remember(id, m.now);

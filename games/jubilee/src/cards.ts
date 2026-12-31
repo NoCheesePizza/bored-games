@@ -77,4 +77,5 @@ export const WINTER = [
 ] as const satisfies Calamity[];
 
 export type CalamityId = (typeof SUMMER | typeof WINTER)[number]["id"];
+export const seasonOf = (id: CalamityId) => (SUMMER.some((c) => c.id === id) ? "summer" : "winter");
 export const calamityOf = (id: CalamityId): Calamity => [...SUMMER, ...WINTER].find((c) => c.id === id)!;
