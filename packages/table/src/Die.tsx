@@ -52,6 +52,8 @@ export interface DieProps {
   size?: number;
   color?: string;
   pips?: string;
+  /** What is on its six sides instead of pips, starting with the side for 1. */
+  faces?: readonly Face[];
   /**
    * Rolls it for real, by tapping or throwing it. Without this it is a toy: it can still be thrown, and
    * then goes back to showing `value`.
@@ -62,10 +64,10 @@ export interface DieProps {
 }
 
 /** A six-sided die, which can be picked up and thrown. */
-export function Die({ id, value, roll, position, size = 0.6, color = "#f7f1e1", pips = "#2b2b2b", onRoll, highlight }: DieProps) {
+export function Die({ id, value, roll, position, size = 0.6, color = "#f7f1e1", pips = "#2b2b2b", faces: printed, onRoll, highlight }: DieProps) {
   const group = useRef<Group>(null);
   const geometry = useMemo(() => new RoundedBoxGeometry(1, 1, 1, 3, 0.12), []);
-  const faces = SIDES.map((n) => useFace(side(n, color, pips)));
+  const faces = SIDES.map((n) => useFace(printed?.[n - 1] ?? side(n, color, pips)));
   const motion = useRef({ progress: 1, from: showing(value), spin: new Vector3() });
   const seen = useRef(roll);
   const first = useMemo(() => showing(value), []);

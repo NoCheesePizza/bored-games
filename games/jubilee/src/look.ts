@@ -1,0 +1,192 @@
+import { printIcon, printParagraph, printText, type Face } from "@bored/table";
+import {
+  faArrowUp, faArrowsLeftRight, faBan, faCampground, faDroplet, faHeart, faIgloo, faLeaf, faLocust, faLock, faPersonFallingBurst,
+  faRadiation, faRainbow, faRotate, faSeedling, faSkullCrossbones, faSnowflake, faStar, faSun, faTornado, faUtensils, faWheatAwn, faWind,
+  faHillAvalanche, faHurricane, faEye, faMoon, faWandMagicSparkles, type IconDefinition,
+} from "@fortawesome/free-solid-svg-icons";
+import { calamityOf, cardOf, COLORS, type CalamityId, type Color, type Kind, type Step } from "./cards.js";
+import type { Idols } from "./rules.js";
+
+export const WOOD: Record<Kind, string> = { leaf: "#6f9d55", sun: "#dda63c", water: "#4b8cc0", camp: "#94623f" };
+const CARVED: Record<Kind, string> = { leaf: "#2c4a20", sun: "#74480a", water: "#153f66", camp: "#42240f" };
+export const ICONS: Record<Step | "camp", IconDefinition> = { leaf: faLeaf, sun: faSun, water: faDroplet, wild: faStar, camp: faCampground };
+const PALE = "#ecd9b4";
+const INK = "#2f1f12";
+const FONT = "Georgia, 'Times New Roman', serif";
+
+/** Fine wavy lines, always the same for the same piece of wood. */
+function grain(c: CanvasRenderingContext2D, w: number, h: number, seed: number) {
+  c.lineWidth = h * 0.006;
+  for (let i = 0; i < 26; ++i) {
+    const y = ((i + ((seed * 7 + i * 13) % 10) / 10) / 26) * h;
+    const wave = h * 0.02 * Math.sin(seed + i * 1.7);
+    c.strokeStyle = i % 3 === 0 ? "rgba(40,20,5,.2)" : "rgba(40,20,5,.1)";
+    c.beginPath();
+    c.moveTo(0, y);
+    c.bezierCurveTo(w * 0.3, y + wave * 2, w * 0.7, y - wave * 2, w, y + wave);
+    c.stroke();
+  }
+}
+
+/** An icon cut into the wood: light catches its lower edge. */
+function carve(c: CanvasRenderingContext2D, icon: IconDefinition, x: number, y: number, size: number, dark: string) {
+  const depth = size * 0.035;
+  printIcon(c, icon, { x: x + depth * 0.4, y: y + depth, size, color: "rgba(255,245,215,.6)" });
+  printIcon(c, icon, { x, y, size, color: dark });
+}
+
+function hexPath(c: CanvasRenderingContext2D, x: number, y: number, radius: number) {
+  c.beginPath();
+  for (let i = 0; i < 6; ++i) c.lineTo(x + Math.cos((i * Math.PI) / 3) * radius, y + Math.sin((i * Math.PI) / 3) * radius);
+  c.closePath();
+}
+
+const seedOf = (id: string) => [...id].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 997, 7);
+
+/** The top of a tile. Frozen tiles hurt when the next calamity happens. */
+export const tileFace = (id: string, kind: Kind, frozen: boolean): Face => ({
+  key: `jubilee tile ${id} ${frozen}`,
+  pixels: 384,
+  draw: (c, w, h) => {
+    c.fillStyle = WOOD[kind];
+    c.fillRect(0, 0, w, h);
+    grain(c, w, h, seedOf(id));
+    c.lineWidth = w * 0.014;
+    for (const [shift, color] of [[w * 0.008, "rgba(255,245,215,.5)"], [0, CARVED[kind]]] as const) {
+      c.strokeStyle = color;
+      hexPath(c, w / 2, h / 2 + shift, w * 0.42);
+      c.stroke();
+    }
+    carve(c, ICONS[kind], w / 2, h / 2, w * 0.36, CARVED[kind]);
+    if (!frozen) return;
+    c.fillStyle = "rgba(225,240,255,.62)";
+    c.fillRect(0, 0, w, h);
+    c.strokeStyle = "#b3231d";
+    c.lineWidth = w * 0.05;
+    hexPath(c, w / 2, h / 2, w * 0.45);
+    c.stroke();
+    printIcon(c, faSkullCrossbones, { x: w / 2, y: h * 0.8, size: w * 0.17, color: "#9c1c17" });
+  },
+});
+
+export const nameOf = (id: string) => {
+  const { power, color } = cardOf(id);
+  return power?.name ?? `Wild ${color}`;
+};
+
+const POWER_ICONS: Record<string, IconDefinition> = {
+  fountain: faHeart, growth: faSeedling, reap: faWheatAwn, rainbows: faRainbow, irradiate: faRadiation,
+  "clear-skies": faEye, laminar: faWind, rejuvenate: faRotate, sands: faArrowsLeftRight,
+};
+
+/** The four steps go down the left edge, which stays in view when other cards cover the rest. */
+export const cardFace = (id: string, { lesser, greater }: Idols): Face => ({
+  key: `jubilee card ${id} ${lesser} ${greater}`,
+  pixels: 560,
+  draw: (c, w, h) => {
+    const { steps, color, power } = cardOf(id);
+    c.fillStyle = PALE;
+    c.fillRect(0, 0, w, h);
+    grain(c, w, h, seedOf(id));
+    c.fillStyle = CARVED[color];
+    c.fillRect(0, 0, w * 0.29, h);
+    steps.forEach((step, i) => {
+      const [x, y] = [w * 0.145, h * (0.125 + i * 0.222)];
+      const last = i === steps.length - 1 && !lesser;
+      if (last) {
+        // The walk has to end here.
+        c.fillStyle = "#fff6dc";
+        hexPath(c, x, y, w * 0.142);
+        c.fill();
+      }
+      c.fillStyle = step === "wild" ? "#f4ead2" : WOOD[step];
+      hexPath(c, x, y, w * (last ? 0.115 : 0.125));
+      c.fill();
+      printIcon(c, ICONS[step], { x, y, size: w * 0.125, color: step === "wild" ? "#7a2f8f" : CARVED[step] });
+    });
+    const middle = w * 0.645;
+    if (!power) {
+      printIcon(c, ICONS.wild, { x: middle, y: h * 0.36, size: w * 0.34, color: "#7a2f8f" });
+      printParagraph(c, "One step on any colour", { x: middle, y: h * 0.6, width: w * 0.6, height: h * 0.3, size: h * 0.075, color: INK, font: FONT });
+      return;
+    }
+    // Greyed out until it can be used.
+    const paint = greater ? CARVED[color] : "#8d8371";
+    printIcon(c, POWER_ICONS[id]!, { x: middle, y: h * 0.165, size: w * 0.26, color: paint });
+    printParagraph(c, power.name, { x: middle, y: h * 0.3, width: w * 0.64, height: h * 0.19, size: h * 0.078, color: greater ? INK : "#6b6252", font: FONT, weight: 700 });
+    printParagraph(c, power.text, { x: middle, y: h * 0.49, width: w * 0.62, height: h * (greater ? 0.46 : 0.33), size: h * 0.06, color: greater ? INK : "#6b6252" });
+    if (greater) return;
+    c.fillStyle = "#6b6252";
+    c.fillRect(w * 0.29, h * 0.86, w * 0.71, h * 0.14);
+    printIcon(c, faLock, { x: w * 0.42, y: h * 0.93, size: h * 0.075, color: "#fff" });
+    printText(c, "Locked", { x: w * 0.7, y: h * 0.93, size: h * 0.07, maxWidth: w * 0.42, color: "#fff", font: "system-ui, sans-serif" });
+  },
+});
+
+export const CARD_BACK: Face = {
+  key: "jubilee back",
+  draw: (c, w, h) => {
+    c.fillStyle = "#6b4226";
+    c.fillRect(0, 0, w, h);
+    grain(c, w, h, 3);
+    carve(c, faCampground, w / 2, h / 2, w * 0.5, "#331a0a");
+  },
+};
+
+const CALAMITY_ICONS: Record<CalamityId, IconDefinition> = {
+  advance: faLocust, wings: faWind, appetite: faUtensils, infestation: faCampground, everlasting: faSun,
+  blizzard: faSnowflake, avalanche: faHillAvalanche, tornado: faTornado, hurricane: faHurricane, silent: faMoon,
+  slope: faPersonFallingBurst, home: faIgloo, toxic: faSkullCrossbones,
+};
+const SEASONAL = { summer: { dark: "#7c2d12", light: "#ffd9a8" }, winter: { dark: "#1f3f63", light: "#dcebf8" } };
+
+export const calamityFace = (id: CalamityId, season: "summer" | "winter", direction: number | null, tile: Color | null): Face => ({
+  key: `jubilee calamity ${id} ${direction} ${tile}`,
+  pixels: 560,
+  draw: (c, w, h) => {
+    const { dark, light } = SEASONAL[season];
+    const { name, text } = calamityOf(id);
+    c.fillStyle = light;
+    c.fillRect(0, 0, w, h);
+    grain(c, w, h, seedOf(id));
+    c.fillStyle = dark;
+    c.fillRect(0, 0, w, h * 0.23);
+    printParagraph(c, name, { x: w / 2, y: h * 0.035, width: w * 0.9, height: h * 0.18, size: h * 0.08, color: "#fff", font: FONT, weight: 700 });
+    const rolled = direction !== null || tile !== null;
+    printIcon(c, CALAMITY_ICONS[id], { x: w * (rolled ? 0.29 : 0.5), y: h * 0.42, size: w * 0.36, color: dark });
+    if (direction !== null) printIcon(c, faArrowUp, { x: w * 0.7, y: h * 0.42, size: w * 0.38, color: "#b3231d", turn: (direction * Math.PI) / 3 });
+    if (tile) {
+      c.fillStyle = WOOD[tile];
+      hexPath(c, w * 0.7, h * 0.42, w * 0.22);
+      c.fill();
+      printIcon(c, ICONS[tile], { x: w * 0.7, y: h * 0.42, size: w * 0.22, color: CARVED[tile] });
+      if (id === "avalanche") printIcon(c, faBan, { x: w * 0.7, y: h * 0.42, size: w * 0.42, color: "#b3231d" });
+    }
+    printParagraph(c, text, { x: w / 2, y: h * 0.62, width: w * 0.86, height: h * 0.34, size: h * 0.068, color: INK });
+  },
+});
+
+export const calamityBack = (season: "summer" | "winter"): Face => ({
+  key: `jubilee ${season} back`,
+  draw: (c, w, h) => {
+    c.fillStyle = SEASONAL[season].dark;
+    c.fillRect(0, 0, w, h);
+    grain(c, w, h, 5);
+    printIcon(c, season === "summer" ? faSun : faSnowflake, { x: w / 2, y: h / 2, size: w * 0.52, color: SEASONAL[season].light });
+  },
+});
+
+/** The die for tile types has each one on two sides. */
+export const TILE_DIE: Face[] = [0, 1, 2, 3, 4, 5].map((side) => {
+  const kind = COLORS[side % 3]!;
+  return {
+    key: `jubilee die ${kind}`,
+    pixels: 128,
+    draw: (c, w, h) => {
+      c.fillStyle = WOOD[kind];
+      c.fillRect(0, 0, w, h);
+      printIcon(c, ICONS[kind], { x: w / 2, y: h / 2, size: w * 0.62, color: CARVED[kind] });
+    },
+  };
+});
+export const POWER_ICON = faWandMagicSparkles;

@@ -1,3 +1,4 @@
+import type { IconDefinition } from "@fortawesome/free-solid-svg-icons";
 import { useMemo } from "react";
 import { CanvasTexture, SRGBColorSpace, type Texture } from "three";
 
@@ -50,6 +51,61 @@ export function useFace(face: Face, shape = 1): Texture {
     cache.set(key, texture);
     return texture;
   }, [face.key, shape]);
+}
+
+/** A face as an image, for flat screens such as `Picture`. `shape` is width divided by height. */
+export function faceImage(face: Face, shape: number): string {
+  const canvas = document.createElement("canvas");
+  canvas.width = face.pixels ?? PIXELS;
+  canvas.height = Math.round(canvas.width / shape);
+  face.draw(canvas.getContext("2d")!, canvas.width, canvas.height);
+  return canvas.toDataURL();
+}
+
+/** Any Font Awesome icon, with its middle at `x`, `y`. */
+export function printIcon(
+  canvas: CanvasRenderingContext2D,
+  icon: IconDefinition,
+  { x, y, size, color, turn = 0 }: { x: number; y: number; size: number; color: string; /** Clockwise, in radians. */ turn?: number },
+): void {
+  const [width, height, , , path] = icon.icon;
+  canvas.save();
+  canvas.translate(x, y);
+  canvas.rotate(turn);
+  canvas.scale(size / Math.max(width, height), size / Math.max(width, height));
+  canvas.translate(-width / 2, -height / 2);
+  canvas.fillStyle = color;
+  canvas.fill(new Path2D(typeof path === "string" ? path : path.join(" ")));
+  canvas.restore();
+}
+
+/** Several lines of text from the top down, shrunk until they fit in the box. */
+export function printParagraph(
+  canvas: CanvasRenderingContext2D,
+  text: string,
+  options: { x: number; y: number; width: number; height: number; size: number; color: string; font?: string; weight?: number },
+): void {
+  const { x, y, width, height, color, font = "system-ui, sans-serif", weight = 500 } = options;
+  const wrap = (size: number) => {
+    canvas.font = `${weight} ${size}px ${font}`;
+    const lines: string[] = [];
+    for (const word of text.split(" ")) {
+      const longer = lines.length > 0 ? `${lines.at(-1)} ${word}` : word;
+      if (lines.length > 0 && canvas.measureText(longer).width <= width) lines[lines.length - 1] = longer;
+      else lines.push(word);
+    }
+    return lines;
+  };
+  let { size } = options;
+  const fits = () => {
+    const lines = wrap(size);
+    return lines.length * size * 1.22 <= height && lines.every((line) => canvas.measureText(line).width <= width);
+  };
+  while (size > 4 && !fits()) size *= 0.95;
+  canvas.textAlign = "center";
+  canvas.textBaseline = "top";
+  canvas.fillStyle = color;
+  wrap(size).forEach((line, i) => canvas.fillText(line, x, y + i * size * 1.22));
 }
 
 /** Text in the middle, shrunk to fit. */
