@@ -1,7 +1,7 @@
 import { decode, encode, GameSession, seededRandom, type GameSnapshot } from "@bored/engine";
 import { describe, expect, it } from "vitest";
 import { CARDS, COLORS, type CalamityId, type Color, type Kind } from "../src/cards.js";
-import { CELLS, harmful, jubilee, MIDDLE, neighbours, nextSteps, walks, type Action, type Season, type View } from "../src/rules.js";
+import { besideLocusts, CELLS, eatenBy, flights, harmful, jubilee, MIDDLE, neighbours, nextSteps, walks, type Action, type Season, type View } from "../src/rules.js";
 
 type State = ReturnType<typeof jubilee.setup>;
 const at = (q: number, r: number) => CELLS.findIndex((c) => c.q === q && c.r === r);
@@ -259,6 +259,46 @@ describe("summer calamities", () => {
     const g = game((s) => season(s, "summer", "appetite", "advance"));
     g.act({ type: "stay" });
     expect(g.see().calamities[0]).toMatchObject({ id: "advance", direction: expect.any(Number) });
+  });
+});
+
+describe("seeing what locusts will do", () => {
+  const set = (s: State) => {
+    s.tiles[at(0, -2)]!.locust = "loops";
+    s.tiles[at(1, 1)]!.locust = "meets";
+    s.tiles[at(0, 2)]!.plant = s.tiles[at(0, 1)]!.plant = s.tiles[at(1, 0)]!.plant = true;
+    s.at = at(1, 0);
+  };
+  it("finds every tile touched, round the edge and up to the player", () => {
+    const { tiles } = game(set).see();
+    const moves = flights(tiles, at(1, 0), NORTH, 2);
+    expect(moves).toContainEqual({ locust: "loops", cells: [at(0, 2), at(0, 1)], dies: false });
+    expect(moves).toContainEqual({ locust: "meets", cells: [], dies: true });
+    expect(eatenBy(tiles, moves).sort()).toEqual([at(0, 2), at(0, 1)].sort());
+    expect(flights(tiles, at(1, 0), SOUTH, 1)).toContainEqual({ locust: "loops", cells: [at(0, -1)], dies: false });
+  });
+
+  it("matches what then happens", () => {
+    for (const calamity of ["advance", "appetite"] as const) {
+      for (let direction = 0; direction < 6; ++direction) {
+        for (const wings of [false, true]) {
+          const g = game((s) => {
+            season(s, "summer", calamity, "wings");
+            s.calamities.at(-1)!.direction = direction;
+            if (wings) s.lasting = ["wings"];
+            set(s);
+          });
+          const { tiles, at: player } = g.see();
+          const moves = flights(tiles, player, direction, wings ? 2 : 1);
+          const eaten = calamity === "advance" ? eatenBy(tiles, moves) : besideLocusts(tiles);
+          g.act({ type: "stay" });
+          expect(g.see().tiles.flatMap((t, i) => (tiles[i]!.plant && !t.plant ? [i] : []))).toEqual(eaten.sort((a, b) => a - b));
+          if (calamity === "advance") {
+            for (const { locust, cells, dies } of moves) expect(g.see().tiles.findIndex((t) => t.locust === locust)).toBe(dies ? -1 : cells.at(-1));
+          }
+        }
+      }
+    }
   });
 });
 

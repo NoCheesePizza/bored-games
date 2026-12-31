@@ -6,15 +6,15 @@ import {
 import { Button, Dialog, Picture, PictureGrid, Tray, useSoundWhen, type BoardProps } from "@bored/ui";
 import {
   faArrowRight, faArrowRotateLeft, faCaretUp, faCheck, faCrown, faFlagCheckered, faHeart, faLocust, faMagnifyingGlass, faPersonWalking,
-  faShoePrints, faStore, faXmark,
+  faShoePrints, faStore, faTriangleExclamation, faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useState } from "react";
 import { calamityOf, cardOf, COLORS, type Color, type Step } from "./cards.js";
 import { CORNERS, makeLayout, RADIUS, TILE_HEIGHT } from "./layout.js";
 import { calamityBack, calamityFace, CARD_BACK, cardFace, ICONS, nameOf, POWER_ICON, TILE_DIE, tileFace, WOOD } from "./look.js";
 import {
-  CELLS, harmful, HEALTH, IDOL_COST, left, MIDDLE, neighbours, nextSteps, walks, worth, YEARS,
-  type Action, type Config, type View,
+  besideLocusts, CELLS, eatenBy, flightDistance, flights, harmful, HEALTH, IDOL_COST, left, MIDDLE, neighbours, nextSteps, walks, worth, YEARS,
+  type Action, type Config, type Flight, type View,
 } from "./rules.js";
 
 type Props = BoardProps<View, Action, Config>;
@@ -39,6 +39,7 @@ const NEXT = { spring: "summer", summer: "autumn", autumn: "winter", winter: "sp
 const NEWS_MS = 4500;
 const GOLD = "#e8c25a";
 const RAW_WOOD = "#c2ab87";
+const DANGER = "#c4281f";
 const PLAYER = "#c0392b";
 
 export default function Board(props: Props) {
@@ -142,6 +143,21 @@ const nextIdol = (view: View, color: Color) => {
   return !lesser ? "lesser" : !greater ? "greater" : null;
 };
 
+/** What the locusts will do, if the player goes through with the walk they are trying out. */
+function forecast(view: View, draft: Draft | null): { moves: Flight[]; eaten: number[] } {
+  const next = threat(view);
+  const path = draft?.path ?? [];
+  const at = path.at(-1) ?? view.at;
+  const finished = !!draft && !draft.jump && path.length === cardOf(draft.card).steps.length;
+  const cleared = finished && draft.card === "irradiate" && isUnlocked(view, draft.card) ? [...path, ...neighbours(at)] : path;
+  const tiles = view.tiles.map((tile, cell) => (cleared.includes(cell) ? { ...tile, locust: null } : tile));
+  if (next?.id === "appetite") return { moves: [], eaten: besideLocusts(tiles) };
+  if (next?.id !== "advance") return { moves: [], eaten: [] };
+  const moves = flights(tiles, at, next.direction!, flightDistance(view.lasting));
+  return { moves, eaten: eatenBy(tiles, moves) };
+}
+const warning = (eaten: number) => (eaten === 0 ? "" : eaten === 1 ? "1 plant will be eaten!" : `${eaten} plants will be eaten!`);
+
 /** What walking this way brings in. */
 function harvest(view: View, { card, path }: Draft): number {
   if (view.season !== "autumn") return 0;
@@ -203,7 +219,7 @@ function Controls({ view, canAct, act, result, draft, setDraft, lookAt, onChoose
     const hurts = done && danger(view).includes(path.at(-1)!);
     const ending = view.idols[color].lesser ? "" : `, ending on ${color}`;
     const text = done
-      ? [gold > 0 && `Harvests ${gold} gold.`, hurts && "You will lose 1 health there!"].filter(Boolean).join(" ") || "Ready?"
+      ? [gold > 0 && `Harvests ${gold} gold.`, hurts && "You will lose 1 health there!", warning(forecast(view, draft).eaten.length)].filter(Boolean).join(" ") || "Ready?"
       : jump
         ? "Tap any tile."
         : `Still to walk on: ${listed(rest)}${ending}. Tap a tile, or drag your pawn.`;
@@ -264,7 +280,7 @@ function Controls({ view, canAct, act, result, draft, setDraft, lookAt, onChoose
   const next = view.calamities.at(-1);
   if (next?.id) {
     const { name } = calamityOf(next.id);
-    const text = foretell(view, next);
+    const text = [foretell(view, next), warning(forecast(view, null).eaten.length)].filter(Boolean).join(" ");
     const hurts = danger(view).includes(view.at);
     return (
       <Tray
@@ -323,6 +339,7 @@ function Everything({ view, me, canAct, act, draft, setDraft, lookAt }: Props & 
   const next = threat(view);
   const direction = next?.id === "advance" ? next.direction : null;
   const shown = view.calamities.at(-1);
+  const { moves, eaten } = forecast(view, draft);
 
   const owned = (id: string) => view.idols[cardOf(id).color];
   const newest = view.used.at(-1);
@@ -382,11 +399,19 @@ function Everything({ view, me, canAct, act, draft, setDraft, lookAt }: Props & 
             <Disc radius={0.36} height={0.05} color="#f3dcc4" />
             <Cutout icon={faLocust} size={0.62} thickness={0.12} color="#8c1f18" position={[0, 0.05, 0]} />
           </Thing>,
-          direction !== null && (
+          direction !== null && moves.some((flight) => flight.locust === tile.locust) && (
             <Cutout key={`${tile.locust} arrow`} icon={faCaretUp} size={0.4} thickness={0.04} color="#c4281f" turn={turn} position={towards(place, direction)} />
           ),
         ];
       })}
+      {moves.flatMap(({ locust, cells }) =>
+        cells.map((cell, i) => (
+          <Landing key={`${locust} ${i}`} position={beside(placeOf(cell), 0, 0.62)} last={i === cells.length - 1} />
+        )),
+      )}
+      {eaten.map((cell) => (
+        <Cutout key={cell} icon={faTriangleExclamation} size={0.4} thickness={0.07} color={DANGER} position={beside(placeOf(cell), 0.42, 0.06)} />
+      ))}
       <Piece id="pawn" kind="pawn" position={beside(placeOf(at), -0.3, 0.2)} grab {...(draft && steps.length > 0 && { highlight: true })}>
         <group scale={0.92}>
           <Pawn color={PLAYER} ring="#f2d9a0" />
@@ -498,6 +523,16 @@ function Everything({ view, me, canAct, act, draft, setDraft, lookAt }: Props & 
 function towards([x, y, z]: Vec3, direction: number): Vec3 {
   const [dx, , dz] = hexPlace(HEX_DIRECTIONS[direction]!, RADIUS * 0.4);
   return [x + dx, y + 0.02, z + dz];
+}
+
+/** Marks a tile that a locust is about to touch. The one where it stops has a locust on it. */
+function Landing({ position, last }: { position: Vec3; last: boolean }) {
+  return (
+    <group position={position}>
+      <Disc radius={last ? 0.2 : 0.09} height={0.03} color={DANGER} />
+      {last && <Cutout icon={faLocust} size={0.29} thickness={0.03} color="#fff3e0" position={[0, 0.03, 0]} />}
+    </group>
+  );
 }
 
 /** A plant. Those worth more have a flower. */

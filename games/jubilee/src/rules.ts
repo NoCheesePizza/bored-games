@@ -280,24 +280,47 @@ const newLocust = (state: State) => `locust-${++state.made}`;
 
 const ate = (plants: number) => `Advancing Locusts: ${plants > 0 ? `${plural(plants, "plant")} eaten` : "nothing eaten"}.`;
 
+export interface Flight {
+  locust: string;
+  /** Every tile it touches, in order. It stops early if it meets the player. */
+  cells: number[];
+  /** Meeting the player kills it. */
+  dies: boolean;
+}
+
+/** Where every locust goes when they all move in a direction. */
+export function flights(tiles: readonly Tile[], player: number, direction: number, distance: number): Flight[] {
+  return tiles.flatMap(({ locust }, from): Flight[] => {
+    if (!locust) return [];
+    const cells: number[] = [];
+    for (let i = 0, cell = from; i < distance; ++i) {
+      cell = hexStep(CELLS, cell, direction);
+      if (cell === player) return [{ locust, cells, dies: true }];
+      cells.push(cell);
+    }
+    return [{ locust, cells, dies: false }];
+  });
+}
+
+/** How far locusts move at a time. */
+export const flightDistance = (lasting: readonly CalamityId[]) => (lasting.includes("wings") ? 2 : 1);
+
+const withPlants = (tiles: readonly Tile[], cells: readonly number[]) => [...new Set(cells)].filter((cell) => tiles[cell]!.plant);
+
+/** The plants eaten by locusts that move like this. */
+export const eatenBy = (tiles: readonly Tile[], moves: readonly Flight[]) => withPlants(tiles, moves.flatMap((flight) => flight.cells));
+
+/** The plants next to locusts, which Ravenous Appetite takes. */
+export const besideLocusts = (tiles: readonly Tile[]) =>
+  withPlants(tiles, tiles.flatMap((tile, cell) => (tile.locust ? neighbours(cell) : [])));
+
 function advanceLocusts(state: State, direction: number): void {
-  const eaten = { count: 0 };
-  for (let i = state.lasting.includes("wings") ? 2 : 1; i > 0; --i) {
-    const before = state.tiles.map((tile) => tile.locust);
-    for (const tile of state.tiles) tile.locust = null;
-    before.forEach((locust, cell) => {
-      if (!locust) return;
-      const next = hexStep(CELLS, cell, direction);
-      if (next === state.at) return;
-      const tile = state.tiles[next]!;
-      tile.locust = locust;
-      if (tile.plant) {
-        tile.plant = false;
-        ++eaten.count;
-      }
-    });
-  }
-  state.news.push(ate(eaten.count));
+  const moves = flights(state.tiles, state.at, direction, flightDistance(state.lasting));
+  const eaten = eatenBy(state.tiles, moves);
+  for (const tile of state.tiles) tile.locust = null;
+  for (const { locust, cells, dies } of moves) if (!dies) state.tiles[cells.at(-1)!]!.locust = locust;
+  for (const cell of eaten) state.tiles[cell]!.plant = false;
+  state.news.push(ate(eaten.length));
 }
 
 /** The shown calamity happens, then the next one is shown. */
@@ -313,9 +336,8 @@ function strike(state: State, ctx: Ctx): void {
         advanceLocusts(state, drawn.direction!);
         break;
       case "appetite": {
-        const hungry = state.tiles.flatMap((tile, cell) => (tile.locust ? neighbours(cell) : []));
-        const eaten = [...new Set(hungry)].map((cell) => state.tiles[cell]!).filter((tile) => tile.plant);
-        for (const tile of eaten) tile.plant = false;
+        const eaten = besideLocusts(state.tiles);
+        for (const cell of eaten) state.tiles[cell]!.plant = false;
         state.news.push(`${name}: ${eaten.length > 0 ? `${plural(eaten.length, "plant")} eaten` : "nothing eaten"}.`);
         break;
       }

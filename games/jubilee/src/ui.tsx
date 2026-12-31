@@ -58,8 +58,9 @@ export const jubileeUI = defineGameUI<View, Action, Config>({
       </p>
       <p>
         <strong>Summer.</strong> Locusts appear on every water tile and eat the plants they touch. The next calamity is
-        shown. Play one card or stay, and then it happens. Walk into locusts to kill them, or stand on a plant to guard
-        it.
+        shown. Play one card or stay, and then it happens. Red marks show
+        where locusts will land, and a warning sign shows each plant about to be eaten. Walk into locusts to kill them, or
+        stand on a plant to guard it.
       </p>
       <p>
         <strong>Autumn.</strong> Walk through plants to harvest them for 1 gold each, or 2 if they are next to 3 water
