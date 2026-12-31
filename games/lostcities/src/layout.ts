@@ -43,12 +43,6 @@ export function makeLayout(wide: boolean) {
     },
     /** The lost city itself. */
     city: (color: Color) => at(END + 1.32, across(color), 0.012),
-    /** Everything around one path, up to its city. */
-    land: (color: Color): Area => {
-      const [x, , z] = at(0, across(color));
-      const [half, start, end] = [PITCH / 2, MAP_START + 0.3, END + 0.7];
-      return wide ? { left: start, right: end, far: z - half, near: z + half } : { left: x - half, right: x + half, far: -end, near: -start };
-    },
     compass: at(along(4) + STEP / 2, 0),
     /** A whole path and the cards beside it: easy to hit with a finger. */
     lane: (color: Color) => ({

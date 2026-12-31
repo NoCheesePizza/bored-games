@@ -9,7 +9,7 @@ import { makeLayout, type Layout } from "./layout.js";
 import { BRASS, cardFace, coinFace, INK, PAINT, PARCHMENT, slotFace, stoneFace, tileFace } from "./look.js";
 import { mapFace, planksFace } from "./map.js";
 import { City, EXPLORER, ExplorerBody, Flag, Lantern, RopeBridge } from "./models.js";
-import { CardMagic, Landing, Sparkle, Splash, Weather } from "./weather.js";
+import { CardMagic, Landing, Sparkle, Splash } from "./weather.js";
 import {
   COLORS, CROSSINGS_TO_END, LAST_STONE, refusal, STONES,
   type Action, type Card, type Color, type Config, type Explorer, type View,
@@ -263,7 +263,6 @@ function Scenery({ layout, playing, found }: { layout: Layout; playing: boolean;
       <Sheet size={layout.map.size} position={layout.map.position} face={map} />
       {/* A lamp swinging over the map, out of sight. It throws all the long shadows. */}
       <Lamp position={[layout.map.position[0] - 2, 4.6, layout.map.position[2] - 2]} color="#ffdcb0" intensity={34} distance={19} flicker={0.06} swing={0.7} shadow />
-      <Weather layout={layout} />
       {COLORS.map((color) => {
         const [dx, , dz] = layout.discard(color);
         return (

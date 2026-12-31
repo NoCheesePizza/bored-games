@@ -1,11 +1,11 @@
-import { Lamp, Motes, Slab, Still, type Vec3 } from "@bored/table";
+import { Lamp, Slab, Still, type Vec3 } from "@bored/table";
 import { usePrefs } from "@bored/ui";
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef, type ReactNode } from "react";
 import { CatmullRomCurve3, DoubleSide, LatheGeometry, MathUtils, Shape, TubeGeometry, Vector2, Vector3, type Group, type MeshStandardMaterial } from "three";
 import { BRASS, crestFace, PAINT } from "./look.js";
 import type { Color } from "./rules.js";
-import { Discovery } from "./weather.js";
+import { CityAir, Discovery } from "./weather.js";
 
 /** Everything three-dimensional that belongs to the expedition, built from simple shapes. */
 const WOOD = "#7a5230";
@@ -182,17 +182,17 @@ function Volcano({ on }: { on: boolean }) {
   );
 }
 
-const CITIES: Record<Color, { body: (props: { on: boolean }) => ReactNode; light: string; spark: string; rise: number }> = {
-  blue: { body: Temple, light: "#6fe9ff", spark: "#a8fbff", rise: 0.25 },
-  yellow: { body: Pyramid, light: "#ffc04a", spark: "#ffe49a", rise: 0.1 },
-  green: { body: TreeVillage, light: "#d9ff7a", spark: "#dcff8a", rise: 0 },
-  white: { body: IcePalace, light: "#a9e4ff", spark: "#ffffff", rise: -0.25 },
-  red: { body: Volcano, light: "#ff6a2a", spark: "#ff9a3d", rise: 0.8 },
+const CITIES: Record<Color, { body: (props: { on: boolean }) => ReactNode; light: string }> = {
+  blue: { body: Temple, light: "#6fe9ff" },
+  yellow: { body: Pyramid, light: "#ffc04a" },
+  green: { body: TreeVillage, light: "#d9ff7a" },
+  white: { body: IcePalace, light: "#a9e4ff" },
+  red: { body: Volcano, light: "#ff6a2a" },
 };
 
 /** The lost city at the end of a path. It wakes up when somebody finds it. */
 export function City({ color, position: [x, y, z], found }: { color: Color; position: Vec3; found: boolean }) {
-  const { body: Body, light, spark, rise } = CITIES[color];
+  const { body: Body, light } = CITIES[color];
   const { simpleGraphics } = usePrefs();
   return (
     <>
@@ -203,7 +203,7 @@ export function City({ color, position: [x, y, z], found }: { color: Color; posi
         </Still>
         {!simpleGraphics && <Lamp position={[0, 0.7, 0.85]} color={light} intensity={5} distance={4} on={found} />}
       </group>
-      {found && <Motes area={{ left: x - 0.8, right: x + 0.8, far: z - 0.8, near: z + 0.8 }} heights={[0.2, 2.4]} count={34} color={spark} rise={rise} size={0.08} />}
+      <CityAir color={color} position={[x, y, z]} found={found} />
       <Discovery color={color} position={[x, y, z]} when={found} />
     </>
   );

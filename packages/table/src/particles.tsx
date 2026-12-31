@@ -7,9 +7,9 @@ import type { Vec3 } from "./pose.js";
 
 /** Tiny things in the air. All of it is only for show, and left out with simple graphics. */
 
-/** `light` glows, `soft` is dust or smoke, and `bubble` is hollow. */
-export type ParticleLook = "light" | "soft" | "bubble";
-const LOOKS: ParticleLook[] = ["light", "soft", "bubble"];
+/** `light` glows, `soft` is dust or smoke, `bubble` is hollow, and `flake` has six arms. */
+export type ParticleLook = "light" | "soft" | "bubble" | "flake";
+const LOOKS: ParticleLook[] = ["light", "soft", "bubble", "flake"];
 
 const between = (a: number, b: number) => a + Math.random() * (b - a);
 const many = (count: number, make: () => number[]) => new Float32Array(Array.from({ length: count }, make).flat());
@@ -25,6 +25,15 @@ void main() {
   float amount = near * near * 0.7 + pow(near, 8.0);
   if (look == 1) amount = smoothstep(0.0, 0.7, near) * dense;
   if (look == 2) amount = smoothstep(0.62, 0.8, away) * smoothstep(1.0, 0.86, away) + smoothstep(0.22, 0.0, length(gl_PointCoord - vec2(0.36, 0.34)));
+  if (look == 3) {
+    vec2 p = gl_PointCoord - 0.5;
+    // Around a sixth of the flake, measured from the nearest arm.
+    float turn = mod(atan(p.y, p.x) + 0.5236, 1.0472) - 0.5236;
+    vec2 arm = away * vec2(cos(turn), abs(sin(turn)));
+    float line = smoothstep(0.13, 0.04, arm.y);
+    float twig = smoothstep(0.1, 0.03, abs(arm.y - (arm.x - 0.45) * 0.9)) * step(0.45, arm.x);
+    amount = max(line, twig) * smoothstep(1.0, 0.85, away);
+  }
   gl_FragColor = vec4(color, amount * bright);
 }`;
 

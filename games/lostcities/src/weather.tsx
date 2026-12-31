@@ -1,77 +1,41 @@
 import { Burst, Motes, type Area, type Vec3 } from "@bored/table";
 import type { ReactNode } from "react";
-import type { Layout } from "./layout.js";
-import { COLORS, type Color } from "./rules.js";
+import type { Color } from "./rules.js";
 
-/** What drifts over each land and swirls around its city. */
-const WEATHER: Record<Color, (land: Area, city: Vec3, wide: boolean) => ReactNode> = {
-  blue: (land) => (
+/** The space around a city, this far to each side of its middle. */
+const around = ([x, , z]: Vec3, across: number, deep = across): Area => ({ left: x - across, right: x + across, far: z - deep, near: z + deep });
+
+/** What is always in the air around each city, and only there. `more` is 1, or higher once somebody found it. */
+const AIR: Record<Color, (city: Vec3, more: number) => ReactNode> = {
+  blue: (city, more) => <Motes area={around(city, 0.5, 0.4)} heights={[0.15, 1.9]} count={15 * more} color="#a9ecff" look="bubble" size={0.1} rise={0.35} wander={0.08} />,
+  yellow: (city, more) => (
     <>
-      <Motes area={land} heights={[0.1, 1.7]} count={34} color="#a9ecff" look="bubble" size={0.1} rise={0.32} wander={0.12} />
-      <Motes area={land} heights={[0.1, 0.5]} count={16} color="#7fe6ff" size={0.05} />
+      <Motes area={around(city, 0.75, 0.55)} heights={[0.08, 0.8]} count={40 * more} color="#ffe9b8" look="soft" size={0.06} wind={[0.9, 0.1]} wander={0.08} />
+      <Motes area={around(city, 0.75, 0.5)} heights={[0.1, 0.45]} count={9 * more} color="#ffe0a8" look="soft" size={0.6} wind={[0.55, 0.05]} wander={0.08} />
     </>
   ),
-  yellow: (land) => (
-    <>
-      <Motes area={land} heights={[0.05, 0.55]} count={80} color="#ffe3a6" look="soft" size={0.06} wind={[2.3, 0.25]} wander={0.1} />
-      <Motes area={land} heights={[0.05, 0.7]} count={12} color="#ffd592" look="soft" size={0.9} wind={[1.5, 0.15]} wander={0.15} />
-    </>
-  ),
-  green: (land) => (
-    <>
-      <Motes area={land} heights={[0.15, 1.2]} count={26} color="#d6ff6a" size={0.075} wander={0.6} />
-      <Motes area={land} heights={[0.05, 2.2]} count={18} color="#4f9a35" look="soft" size={0.12} rise={-0.28} wander={0.4} />
-    </>
-  ),
-  white: (land) => <Motes area={land} heights={[0.03, 2.6]} count={120} color="#ffffff" look="soft" size={0.085} rise={-0.42} wind={[0.3, 0.08]} wander={0.2} />,
-  red: (land, [x, y, z], wide) => (
-    <>
-      <Motes area={land} heights={[0.05, 1.9]} count={42} color="#ff7a2a" size={0.055} rise={0.5} wander={0.25} />
-      <Motes
-        area={{ left: x - 0.06, right: x + 0.06, far: z - 0.18, near: z - 0.06 }}
-        heights={[y + 0.95, y + 2.9]}
-        count={16}
-        color="#5b4a4d"
-        look="soft"
-        size={0.24}
-        rise={0.4}
-        wander={0.05}
-        grow={2.6}
-        lean={wide ? [0.8, -0.3] : [0.5, -0.7]}
-      />
-      <Motes area={{ left: x - 0.05, right: x + 0.05, far: z - 0.17, near: z - 0.07 }} heights={[y + 0.9, y + 1.9]} count={14} color="#ffb03a" size={0.06} rise={0.9} wander={0.12} />
-    </>
-  ),
+  green: (city, more) => <Motes area={around(city, 0.55, 0.5)} heights={[0.2, 1.5]} count={15 * more} color="#e2ff6a" size={0.1} wander={0.25} />,
+  white: (city, more) => <Motes area={around(city, 0.55, 0.4)} heights={[0.08, 1.45]} count={24 * more} color="#ffffff" look="flake" size={0.1} rise={-0.35} wander={0.12} />,
+  red: ([x, y, z], more) => {
+    const crater: Vec3 = [x, y, z - 0.12];
+    return (
+      <>
+        <Motes area={around(crater, 0.05)} heights={[y + 1.5, y + 2.6]} count={8} color="#4d4043" look="soft" size={0.24} rise={0.35} wander={0.04} grow={1.6} lean={[0.35, -0.2]} />
+        <Motes area={around(crater, 0.09)} heights={[y + 0.85, y + 1.4]} count={26 * more} color="#ff5a14" size={0.22} rise={0.75} wander={0.03} />
+        <Motes area={around(crater, 0.05)} heights={[y + 0.85, y + 1.25]} count={10 * more} color="#ff8f2e" size={0.15} rise={0.65} wander={0.02} />
+        <Motes area={around(crater, 0.08)} heights={[y + 0.9, y + 2]} count={8 * more} color="#ffb03a" size={0.05} rise={0.9} wander={0.14} />
+      </>
+    );
+  },
 };
+
+export function CityAir({ color, position, found }: { color: Color; position: Vec3; found: boolean }) {
+  return AIR[color](position, found ? 2 : 1);
+}
 
 /** Dust, spray or snow thrown up by landing somewhere. */
 const DUST: Record<Color, string> = { blue: "#b5ecff", yellow: "#eabf7c", green: "#a9c777", white: "#ffffff", red: "#c98a72" };
 const SPARK: Record<Color, string> = { blue: "#8ff0ff", yellow: "#ffd35c", green: "#d8ff70", white: "#dff4ff", red: "#ff8a3a" };
-
-/** Everything in the air over the map. */
-export function Weather({ layout }: { layout: Layout }) {
-  const [from, to] = [layout.river(-1), layout.river(1)];
-  const across = layout.wide ? 0.2 : 0;
-  const along = layout.wide ? 0 : 0.2;
-  return (
-    <>
-      {COLORS.map((color) => (
-        <group key={color}>{WEATHER[color](layout.land(color), layout.city(color), layout.wide)}</group>
-      ))}
-      {/* Light on the water, flowing along the river. */}
-      <Motes
-        area={{ left: from[0] - across, right: to[0] + across, far: from[2] - along, near: to[2] + along }}
-        heights={[0.02, 0.05]}
-        count={60}
-        color="#a8ecff"
-        size={0.055}
-        wind={layout.wide ? [0, 0.7] : [0.7, 0]}
-        wander={0.04}
-      />
-      <Motes area={layout.home} count={26} color="#ffd98a" size={0.055} />
-    </>
-  );
-}
 
 /** Kicked up when an explorer arrives on a stone. */
 export function Landing({ position, color, when }: { position: Vec3; color: Color; when: string }) {
