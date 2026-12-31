@@ -1,5 +1,4 @@
 import { CARD_HEIGHT, type Area, type Vec3 } from "@bored/table";
-import { SEATS } from "./rules.js";
 
 /** The printed cards are 200 by 324. */
 export const CARD_WIDTH = (CARD_HEIGHT * 200) / 324;
@@ -24,14 +23,24 @@ export interface Layout {
   /** Planes not in use. */
   spare: (index: number) => Vec3;
   die: (index: number) => Vec3;
-  /** Passengers who have not boarded queue along the front of the table. */
+  /** Passengers who have not boarded stand together, to the right of everything else. */
   waiting: (index: number) => Vec3;
 }
 
-const queue = (gap: number, z: number) => (index: number): Vec3 => [(index - (SEATS - 1) / 2) * gap, 0, z];
+const GROUP = 4;
+const APART = 0.42;
+const group = (right: number, z: number) => (index: number): Vec3 => [
+  right + 0.6 + (index % GROUP) * APART,
+  0,
+  z + (Math.floor(index / GROUP) - (GROUP - 1) / 2) * APART,
+];
+/** How much of the table is in use, with the waiting passengers. */
+export const fieldOf = ({ home: { left, right, far, near } }: Layout): Area => ({
+  left: left - 0.7, right: right + 0.6 + (GROUP - 1) * APART + 0.5, far: far - 0.7, near: near + 0.7,
+});
 
 const wide: Layout = {
-  home: { left: -5.35, right: 5.35, far: -2.15, near: 3.1 },
+  home: { left: -5.35, right: 5.35, far: -2.15, near: 2.65 },
   itinerary: (slot) => [-4.7 + slot * 1.28, 0, -1.1],
   map: { at: [-0.75, 0, -1.1], scale: 1 },
   log: { at: [0.6, 0, -1.1], scale: 1 },
@@ -41,14 +50,14 @@ const wide: Layout = {
   plane: [-0.35, 0, 1.4],
   spare: (index) => [1.25, 0, 0.7 + index * 0.7],
   die: (index) => [2.15, 0, 0.95 + index * 0.9],
-  waiting: queue(0.62, 2.95),
+  waiting: group(5.35, 0.25),
   boneyard: { at: [3.35, 0, 1.4], scale: 1 },
   scrapyard: { at: [4.7, 0, 1.4], scale: 1 },
 };
 
 const small = 0.72;
 const tall: Layout = {
-  home: { left: -2.65, right: 2.65, far: -4.6, near: 3.3 },
+  home: { left: -2.65, right: 2.65, far: -4.6, near: 2.85 },
   itinerary: (slot) => [-1.95 + slot * 1.22, 0, -3.25],
   map: { at: [1.95, 0, -3.25], scale: 1 },
   tank: { at: [-1.3, 0, -0.85], scale: 1, width: 2.55 },
@@ -60,7 +69,7 @@ const tall: Layout = {
   hangar: { at: [2.18, 0, 1.15], scale: small },
   spare: (index) => [-1.9 + index * 0.75, 0, 2.45],
   die: (index) => [0.9 + index * 0.8, 0, 2.5],
-  waiting: queue(0.32, 3.15),
+  waiting: group(2.65, -0.85),
 };
 
 export const makeLayout = (isWide: boolean) => (isWide ? wide : tall);

@@ -9,7 +9,7 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { canister, describe, DESTINATIONS, isFortune, type DestinationId } from "./cards.js";
-import { CARD_WIDTH, makeLayout, row, type Layout } from "./layout.js";
+import { CARD_WIDTH, fieldOf, makeLayout, row, type Layout } from "./layout.js";
 import { BACKS, faceOf, pictureOf } from "./pictures.js";
 import {
   flightProblem, fuelNeeded, GREEDY_HAND, MOST_BY_CHOICE, SEATS,
@@ -61,6 +61,7 @@ export default function Board(props: Props) {
     <div style={{ position: "relative", width: "100%", height: "100%" }}>
       <Table
         home={(wide) => makeLayout(wide).home}
+        field={(wide) => fieldOf(makeLayout(wide))}
         color={FELT}
         cardWidth={CARD_WIDTH}
         closeUp={look?.ids.length === 1 ? closeUpOf({ ...props, id: look.ids[0]!, onClose: () => setLook(null) }) : null}
