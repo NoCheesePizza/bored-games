@@ -4,15 +4,15 @@ import {
 } from "@bored/table";
 import { Button, Dialog, PictureGrid, Tray, useSoundWhen, type BoardProps } from "@bored/ui";
 import {
-  faArrowRight, faArrowRotateRight, faBan, faBolt, faCheck, faDice, faEye, faFlagCheckered, faGasPump,
-  faPlane, faPlaneDeparture, faPlay, faTrash,
+  faArrowRight, faArrowRotateRight, faBan, faBolt, faCheck, faDice, faEye, faFlagCheckered, faGasPump, faHand,
+  faPlane, faPlaneDeparture, faPlay, faPlus, faTrash,
 } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { canister, describe, DESTINATIONS, isFortune, type DestinationId } from "./cards.js";
 import { CARD_WIDTH, makeLayout, row, type Layout } from "./layout.js";
 import { BACKS, faceOf, pictureOf } from "./pictures.js";
 import {
-  flightProblem, fuelNeeded, MOST_BY_CHOICE, SEATS,
+  flightProblem, fuelNeeded, GREEDY_HAND, MOST_BY_CHOICE, SEATS,
   type Action, type Config, type View,
 } from "./rules.js";
 
@@ -208,6 +208,20 @@ function Controls({ view, canAct, act, result, onChoose }: Props & { onChoose: (
         </Tray>
       );
     }
+    case "draw": {
+      const drawn = view.hand.length + view.crises.length;
+      const crises = view.crises.length === 0 ? "" : ` ${view.crises.length === 1 ? "The crisis happens" : "The crises happen"} once you stop.`;
+      return (
+        <Tray title={`Avarice: ${drawn} of up to ${GREEDY_HAND} cards`} text={`Tap the Boneyard to draw one more, or stop here.${crises}`}>
+          <Button kind="primary" icon={faPlus} onClick={() => void act({ type: "draw" })}>
+            Draw a card
+          </Button>
+          <Button icon={faHand} onClick={() => void act({ type: "stop" })}>
+            Stop drawing
+          </Button>
+        </Tray>
+      );
+    }
     case "leak": {
       const total = phase.dice.reduce((sum, die) => sum + die.value, 0);
       return (
@@ -303,7 +317,7 @@ function Everything({ view, me, canAct, act, lookAt }: Props & { lookAt: LookAt 
   const rerouting = phase.name === "fortune" && canAct && phase.card === "reroute";
   const canFly = can("action") && flights(view).length > 0;
   const crisis = view.crises[0];
-  const { play, tank, scrapyard } = layout;
+  const { play, tank, scrapyard, boneyard } = layout;
   const cardArea = (scale: number): [number, number] => [CARD_WIDTH * scale + 0.2, CARD_HEIGHT * scale + 0.2];
 
   const scrapHeight = view.scrapyard.length * CARD_THICKNESS * scrapyard.scale;
@@ -313,6 +327,8 @@ function Everything({ view, me, canAct, act, lookAt }: Props & { lookAt: LookAt 
     switch (phase.name) {
       case "crisis":
         return [named(play.at, play.width, CARD_HEIGHT * play.scale)];
+      case "draw":
+        return [named(boneyard.at, CARD_WIDTH * boneyard.scale, CARD_HEIGHT * boneyard.scale, view.boneyard.count * CARD_THICKNESS * boneyard.scale)];
       case "leak":
       case "board":
         return [
@@ -345,7 +361,7 @@ function Everything({ view, me, canAct, act, lookAt }: Props & { lookAt: LookAt 
   return (
     <>
       <Scenery layout={layout} view={view} />
-      <Spotlight areas={lit()} hand={discarding || can("crisis")} />
+      <Spotlight areas={lit()} hand={discarding || can("crisis") || can("draw")} />
 
       {view.itinerary.map((slot, i) => {
         if (!slot) return null;
@@ -364,6 +380,7 @@ function Everything({ view, me, canAct, act, lookAt }: Props & { lookAt: LookAt 
               size={[CARD_WIDTH + 0.15, CARD_HEIGHT + 0.5]}
               glow={{ position: at, size: [CARD_WIDTH, CARD_HEIGHT] }}
               label="Fly here"
+              font={FONT}
               accepts={(item) => can("action") && item.kind === "plane" && (flightProblem(view, slot.id) ?? true)}
               onDrop={() => act({ type: "fly", destination: slot.id })}
             />
@@ -397,7 +414,7 @@ function Everything({ view, me, canAct, act, lookAt }: Props & { lookAt: LookAt 
         back={BACKS.boneyard}
         top={view.boneyard.faceUp[0] ? { id: view.boneyard.faceUp[0], face: faceOf(view.boneyard.faceUp[0]) } : null}
         toy={view.boneyard.faceUp.length === 0}
-        {...looking(view.boneyard.faceUp, "Next cards, soonest first", lookAt)}
+        {...(can("draw") ? { kind: "deck", toy: false, grab: true, onTap: () => void act({ type: "draw" }) } : looking(view.boneyard.faceUp, "Next cards, soonest first", lookAt))}
       />
       <Pile
         count={view.scrapyard.length}
@@ -453,8 +470,8 @@ function Everything({ view, me, canAct, act, lookAt }: Props & { lookAt: LookAt 
         );
       })}
 
-      {/* The crisis lies on top of whatever is in effect. */}
-      {[...view.effects, ...(crisis ? [crisis] : [])].map((id, i, all) => {
+      {/* The crisis lies on top of whatever is in effect. While drawing, all of them do. */}
+      {[...view.effects, ...(phase.name === "draw" ? view.crises : view.crises.slice(0, 1))].map((id, i, all) => {
         const [x, y, z] = play.at;
         return (
           <CardThing
@@ -490,6 +507,7 @@ function Everything({ view, me, canAct, act, lookAt }: Props & { lookAt: LookAt 
         size={[tank.width, 2.3]}
         glow={{ position: tank.at, size: [tank.width, 1.95] }}
         label="Add fuel"
+        font={FONT}
         accepts={(item) => can("action") && isCard(item) && isFuel(view, item.data)}
         onDrop={(item) => act({ type: "fuel", card: item.data })}
       />
@@ -499,6 +517,7 @@ function Everything({ view, me, canAct, act, lookAt }: Props & { lookAt: LookAt 
         size={[play.width, CARD_HEIGHT * play.scale + 0.4]}
         glow={{ position: play.at, size: [play.width, CARD_HEIGHT * play.scale + 0.1] }}
         label={crisis ? "Ignore it" : "Play"}
+        font={FONT}
         accepts={(item) => {
           if (!isCard(item) || !isFortune(item.data)) return false;
           if (item.data === "crisis-averted") return can("crisis") || (can("action") && "Only against a crisis");
@@ -511,17 +530,19 @@ function Everything({ view, me, canAct, act, lookAt }: Props & { lookAt: LookAt 
         position={[scrapyard.at[0], scrapHeight, scrapyard.at[2]]}
         size={cardArea(scrapyard.scale)}
         label="Discard"
+        font={FONT}
         accepts={(item) => discarding && isCard(item)}
         onDrop={(item) => act({ type: "discard", card: item.data })}
       />
 
-      {me && <Hand back={BACKS.boneyard} onTap={({ id }) => lookAt("", [id])} cards={view.hand.map((id) => ({ id, face: faceOf(id), data: id, from: "boneyard", ...(canister(id) && { tag: `${canister(id)}` }) }))} />}
+      {me && <Hand back={BACKS.boneyard} accepts={(item) => can("draw") && item.kind === "deck"} onDrop={() => act({ type: "draw" })} onTap={({ id }) => lookAt("", [id])} cards={view.hand.map((id) => ({ id, face: faceOf(id), data: id, from: "boneyard", ...(canister(id) && { tag: `${canister(id)}` }) }))} />}
     </>
   );
 }
 
 /** Words on the table, in letters that suit the cards. */
-const Words = (props: ComponentProps<typeof Label>) => <Label font="ui-rounded, 'Segoe UI', system-ui, sans-serif" {...props} />;
+const FONT = "ui-rounded, 'Segoe UI', system-ui, sans-serif";
+const Words = (props: ComponentProps<typeof Label>) => <Label font={FONT} {...props} />;
 
 /** Lights a place together with its name underneath. */
 const named = ([x, y, z]: Vec3, width: number, height: number, tall = 0): LitArea => ({

@@ -236,10 +236,30 @@ it("applies the DLC crises and fortunes", () => {
   avarice.act({ type: "finish" });
   avarice.act({ type: "roll" });
   avarice.act({ type: "keep" });
-  expect(avarice.state.hand).toHaveLength(10);
+  expect(avarice.state).toMatchObject({ phase: { name: "draw" }, hand: Array(5).fill("fuel-3") });
+  for (let i = 0; i < 5; ++i) avarice.act({ type: "draw" });
+  expect(avarice.state).toMatchObject({ phase: { name: "trim" }, hand: Array(10).fill("fuel-3") });
   for (let i = 0; i < 5; ++i) avarice.act({ type: "discard", card: "fuel-3" });
   expect(avarice.state).toMatchObject({ phase: { name: "action" }, effects: [] });
   expect(avarice.state.scrapyard.at(-1)).toBe("avarice");
+});
+
+it("lets Avarice stop drawing at any time, and only then brings the crises", () => {
+  // The next card is last, and the first five are drawn anyway.
+  const boneyard = ["fuel-8", "fuel-7", "misguided-bird", "fuel-2", "fuel-1", "fuel-1", "attack-on-karen", "fuel-1", "fuel-1"];
+  const { state, act } = table({ phase: { name: "board", dice: [{ value: 1, rerolled: false }] }, effects: ["avarice"], boneyard }, true);
+  act({ type: "keep" });
+  expect(state).toMatchObject({ phase: { name: "draw" }, crises: ["attack-on-karen"], passengers: 1 });
+  expect(() => act({ type: "face" })).toThrow("stop drawing");
+  act({ type: "draw" });
+  act({ type: "draw" });
+  expect(state).toMatchObject({ phase: { name: "draw" }, crises: ["attack-on-karen", "misguided-bird"], planes: 3 });
+  act({ type: "stop" });
+  expect(state.phase.name).toBe("crisis");
+  act({ type: "face" });
+  expect(state.passengers).toBe(2);
+  act({ type: "face" });
+  expect(state).toMatchObject({ planes: 2, phase: { name: "action" }, effects: [], hand: { length: 5 } });
 });
 
 it("handles cards that have little or nothing to work on", () => {
@@ -349,6 +369,8 @@ function sensible(view: View): Action[] {
   const { phase } = view;
   const counts = (most: number): Action[] => Array.from({ length: most + 1 }, (_, count) => ({ type: "passengers", count }));
   switch (phase.name) {
+    case "draw":
+      return [{ type: "draw" }, { type: "stop" }];
     case "crisis":
       return [{ type: view.hand.includes("crisis-averted") ? "avert" : "face" }];
     case "leak":

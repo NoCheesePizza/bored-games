@@ -12,7 +12,7 @@ export const MOST_BY_CHOICE = 6;
 const PLANES = 3;
 const FIRST_HAND = 4;
 const OPEN = 3;
-const GREEDY_HAND = 10;
+export const GREEDY_HAND = 10;
 const SEEN_AHEAD = 5;
 const FORTUNE_AS_FUEL = 4;
 const RUSTY_EXTRA = 2;
@@ -23,6 +23,9 @@ export type Config = z.infer<typeof configSchema>;
 
 const card = z.string();
 const actionSchema = z.discriminatedUnion("type", [
+  /** Avarice: take another card, or stop and face what was drawn. */
+  z.object({ type: z.literal("draw") }),
+  z.object({ type: z.literal("stop") }),
   /** Resolution phase: let the crisis happen, or ignore it with Crisis Averted. */
   z.object({ type: z.literal("face") }),
   z.object({ type: z.literal("avert") }),
@@ -51,6 +54,8 @@ interface Die {
 }
 
 export type Phase =
+  /** Avarice: drawing more cards, one at a time. */
+  | { name: "draw" }
   /** Facing the first of `crises`. */
   | { name: "crisis" }
   /** Fuel Leak after its dice were rolled. */
@@ -175,8 +180,16 @@ function beginTurn(state: State, ctx: Ctx): void {
   ++state.turn;
   state.actions = 0;
   state.played = 0;
-  drawCards(state, ctx, inEffect(state, "avarice") ? GREEDY_HAND : HAND_SIZE);
-  nextCrisis(state);
+  drawCards(state, ctx, HAND_SIZE);
+  if (inEffect(state, "avarice")) drawOrStop(state);
+  else nextCrisis(state);
+}
+
+/** Avarice lets the player go on drawing, as long as there is something to draw. */
+function drawOrStop(state: State): void {
+  const drawn = state.hand.length + state.crises.length;
+  if (drawn < GREEDY_HAND && state.boneyard.length + state.scrapyard.length > 0) state.phase = { name: "draw" };
+  else nextCrisis(state);
 }
 
 function nextCrisis(state: State): void {
@@ -450,6 +463,11 @@ function act(state: State, action: Action, ctx: Ctx): void {
   state.news = [];
   const { phase } = state;
   switch (phase.name) {
+    case "draw":
+      if (action.type === "stop") return nextCrisis(state);
+      if (action.type !== "draw") throw new RuleError("Draw a card, or stop drawing");
+      drawCards(state, ctx, state.hand.length + state.crises.length + 1);
+      return drawOrStop(state);
     case "crisis":
       if (action.type === "avert") {
         if (!state.hand.includes("crisis-averted")) throw new RuleError("You do not have Crisis Averted");
@@ -567,8 +585,8 @@ export const destinationdash = defineGame({
   act: (state, _player, action, ctx) => act(state, action, ctx),
 
   // A second press on a button must not decide the next crisis or roll as well.
-  step: ({ turn, phase, crises }) =>
-    [turn, phase.name, crises.length, "dice" in phase ? phase.dice.map((d) => `${d.value}${d.rerolled}`) : ""].join(),
+  step: ({ turn, phase, crises, hand }) =>
+    [turn, phase.name, crises.length, phase.name === "draw" ? hand.length : "", "dice" in phase ? phase.dice.map((d) => `${d.value}${d.rerolled}`) : ""].join(),
 
   view: (state) => ({
     turn: state.turn,

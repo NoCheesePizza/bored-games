@@ -38,6 +38,14 @@ export const flat = (width: number, height: number, radius: number) =>
     return geometry.rotateX(-Math.PI / 2);
   });
 
+/** Only the rim of a rounded rectangle, lying flat. `size` is measured on the outside. */
+export const rim = ([width, height]: [number, number], radius: number, thickness: number) =>
+  once(`rim ${width} ${height} ${radius} ${thickness}`, () => {
+    const shape = roundedShape(width, height, radius);
+    shape.holes.push(roundedShape(width - thickness * 2, height - thickness * 2, radius - thickness));
+    return new ShapeGeometry(shape, 6).rotateX(-Math.PI / 2);
+  });
+
 const block = (width: number, height: number, thickness: number, radius: number) =>
   once(`block ${width} ${height} ${thickness} ${radius}`, () =>
     new ExtrudeGeometry(roundedShape(width, height, radius), {
@@ -158,8 +166,8 @@ export function Disc({ radius, height = 0.08, color, face, position = [0, 0, 0],
 }
 
 /** Words lying on the table. */
-export function Label({ text, width, height = width / 4, color = "#ece0bd", position, background, font }: {
-  text: string; width: number; height?: number; color?: string; position: Vec3; background?: string; font?: string;
+export function Label({ text, width, height = width / 4, color = "#ece0bd", position, background, font, radius = 0.06 }: {
+  text: string; radius?: number; width: number; height?: number; color?: string; position: Vec3; background?: string; font?: string;
 }) {
   const face: Face = {
     key: `label ${text} ${color} ${background} ${font}`,
@@ -173,7 +181,7 @@ export function Label({ text, width, height = width / 4, color = "#ece0bd", posi
   };
   const map = useFace(face, width / height);
   return (
-    <mesh geometry={flat(width, height, 0.06)} position={position}>
+    <mesh geometry={flat(width, height, radius)} position={position}>
       <meshBasicMaterial map={map} transparent />
     </mesh>
   );

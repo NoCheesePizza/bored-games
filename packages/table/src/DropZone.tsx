@@ -1,8 +1,13 @@
 import { useEffect, useRef } from "react";
-import { Label } from "./parts.js";
+import { flat, Label, rim } from "./parts.js";
 import { HexGlow } from "./Hex.js";
 import { makePose, type Vec3 } from "./pose.js";
 import { useTable, useTableState, type Item, type Verdict } from "./store.js";
+
+const GLOW = "#ffd76a";
+const CORNER = 0.1;
+const RIM = 0.05;
+const TAG = 0.36;
 
 export interface DropZoneProps {
   id: string;
@@ -18,12 +23,14 @@ export interface DropZoneProps {
   hex?: number;
   /** What dropping here does, such as "Play" or "Discard". Shown while it glows. */
   label?: string;
+  /** For the label. */
+  font?: string;
   /** Where the item waits for the game's answer. Defaults to the middle of the glow. */
   rest?: Vec3;
 }
 
 /** A place to put things. It glows while something it accepts is being held. */
-export function DropZone({ id, position, size, glow = { position, size }, accepts, onDrop, label, hex, rest = glow.position }: DropZoneProps) {
+export function DropZone({ id, position, size, glow = { position, size }, accepts, onDrop, label = "", font, hex, rest = glow.position }: DropZoneProps) {
   const table = useTable();
   const { active, dragging, over } = useTableState();
   const latest = useRef({ accepts, onDrop, position, size, rest, glow });
@@ -62,22 +69,27 @@ export function DropZone({ id, position, size, glow = { position, size }, accept
       />
     );
   }
+  const [width, height] = glow.size;
+  const tag = Math.min(width, 0.36 + label.length * 0.135);
   return (
     <>
-    {label && <Label text={label} width={glow.size[0]} height={0.42} color="#2a2410" background="#ffd76a" position={[x, y + 0.06, z]} />}
-    <mesh
-      position={[x, y + 0.03, z]}
-      rotation={[-Math.PI / 2, 0, 0]}
-      onClick={(event) => {
-        if (dragging) return;
-        event.stopPropagation();
-        table.letGo();
-        void onDrop(active);
-      }}
-    >
-      <planeGeometry args={glow.size} />
-      <meshBasicMaterial color="#ffd76a" transparent opacity={over === id ? 0.65 : 0.3} depthWrite={false} />
-    </mesh>
+      {/* Hangs over the far edge, above any cards that are there already. */}
+      {label && <Label text={label} width={tag} height={TAG} radius={TAG / 2} color="#2a2410" background={GLOW} position={[x, y + 0.42, z - height / 2 + TAG / 2]} {...(font && { font })} />}
+      <mesh geometry={rim([width + RIM * 2, height + RIM * 2], CORNER + RIM, RIM)} position={[x, y + 0.03, z]}>
+        <meshBasicMaterial color={GLOW} transparent opacity={0.95} depthWrite={false} />
+      </mesh>
+      <mesh
+        geometry={flat(width, height, CORNER)}
+        position={[x, y + 0.03, z]}
+        onClick={(event) => {
+          if (dragging) return;
+          event.stopPropagation();
+          table.letGo();
+          void onDrop(active);
+        }}
+      >
+        <meshBasicMaterial color={GLOW} transparent opacity={over === id ? 0.55 : 0.22} depthWrite={false} />
+      </mesh>
     </>
   );
 }
