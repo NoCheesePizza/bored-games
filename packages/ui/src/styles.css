@@ -159,7 +159,8 @@ body { margin: 0; background: var(--bg-table); }
   display: grid; place-items: center; min-width: 2.9rem; min-height: 2.75rem; padding: 0 0.6rem;
   font-weight: 700; border-radius: calc(var(--bg-radius) - 1px);
 }
-.bg-segments label:hover input:enabled + span { background: color-mix(in srgb, transparent, var(--bg-ink) 12%); }
+/* Phones keep hovering over whatever was tapped last, which must not hide that it is selected. */
+@media (hover: hover) { .bg-segments label:hover input:enabled:not(:checked) + span { background: color-mix(in srgb, transparent, var(--bg-ink) 12%); } }
 .bg-app .bg-segments input:checked + span { background: var(--segment, var(--bg-accent)); color: var(--bg-on-accent); }
 .bg-segments input:disabled { cursor: not-allowed; }
 .bg-segments input:disabled + span { opacity: 0.6; }
@@ -234,7 +235,7 @@ body { margin: 0; background: var(--bg-table); }
   touch-action: manipulation;
 }
 .bg-cell:enabled { cursor: pointer; }
-.bg-cell:enabled:hover { background: var(--bg-sunken); }
+@media (hover: hover) { .bg-cell:enabled:hover { background: var(--bg-sunken); } }
 .bg-cell-marked { box-shadow: inset 0 0 0 0.25rem var(--bg-accent); }
 
 /* Pages: home and room lobby */
