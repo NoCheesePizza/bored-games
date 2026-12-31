@@ -273,8 +273,17 @@ export const lostcities = defineGame({
         if (reason) throw new RuleError(reason);
         column.push(card);
         const explorer = state.explorers.find((e) => e.owner === player && e.color === card.color);
-        if (!explorer) state.phase = { name: "start", color: card.color };
-        else if (explorer.stone === LAST_STONE) offerStep(state, "city");
+        if (!explorer) {
+          const waiting = state.explorers.filter((e) => e.owner === player && !e.color);
+          const same = waiting.every((e) => e.researcher === waiting[0]!.researcher);
+          if (same) {
+            // Adventurers are all alike, so there is nothing to choose.
+            waiting[0]!.color = card.color;
+            step(state, waiting[0]!);
+          } else {
+            state.phase = { name: "start", color: card.color };
+          }
+        } else if (explorer.stone === LAST_STONE) offerStep(state, "city");
         else step(state, explorer);
         return;
       }

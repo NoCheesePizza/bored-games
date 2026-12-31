@@ -28,6 +28,10 @@ quizzes and other games made of text use the flat blocks in `packages/ui`. On th
 physical where you can: drag cards and pieces, print values on them, and let players look closer instead
 of opening a panel. Fall back to flat UI over the table when that would be awkward.
 
+Never leave players guessing what to do. Every place that takes a card or piece is marked on the table
+and has a `label`. Whenever a player must do something specific, use `Spotlight` to darken the rest and
+`Prompt` to say what it is. Shared places must look different from a player's own.
+
 For each thing the board needs:
 
 1. **Look for it** in the README of `packages/ui` or `packages/table`. Use it if it fits.

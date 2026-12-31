@@ -19,7 +19,7 @@ export interface TableProps {
   color?: string;
   /** Everything on the table. */
   children: ReactNode;
-  /** Ordinary HTML in front of the table, such as a button for something with no physical form. */
+  /** Ordinary HTML at the bottom, over the lower half of the hand. See `Prompt`. */
   overlay?: ReactNode;
 }
 
@@ -31,7 +31,7 @@ const styles = {
   root: { position: "relative", width: "100%", height: "100%", overflow: "hidden", touchAction: "none", userSelect: "none", WebkitUserSelect: "none" },
   places: { position: "absolute", top: 6, right: 6, display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: 6, maxWidth: "70%" },
   reason: { position: "absolute", top: "18%", left: "50%", translate: "-50% 0", pointerEvents: "none" },
-  overlay: { position: "absolute", left: 0, right: 0, bottom: "32%", display: "flex", justifyContent: "center", pointerEvents: "none" },
+  overlay: { position: "absolute", left: 0, right: 0, bottom: 10, display: "flex", justifyContent: "center", pointerEvents: "none" },
 } satisfies Record<string, CSSProperties>;
 
 /**

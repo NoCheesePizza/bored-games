@@ -12,7 +12,8 @@ is in [AGENTS.md](../../AGENTS.md). `games/lostcities` is a complete example.
 | `Hand` | The player's cards along the bottom of the screen. Players can sort them, and drag them to a drop zone. |
 | `Pile` | A deck or discard pile that gets thinner. The top card can be dragged off or tapped. |
 | `CardThing` | One card on the table. |
-| `DropZone` | A place that accepts things. `accepts` returns true, false, or the reason why not, which the player sees. |
+| `DropZone` | A place that accepts things. `accepts` returns true, false, or the reason why not, which the player sees. Give it a `label` such as "Discard". |
+| `Spotlight` | Darkens everything except what the player can use now. While something is picked, it lights the places that accept it. |
 | `Piece` | A solid piece that can be thrown and knocked over. It returns to its place by itself. |
 | `Thing` | Anything else that should glide when its position changes. |
 | `Pawn` | The body of a standing piece. Goes inside a `Piece`. |

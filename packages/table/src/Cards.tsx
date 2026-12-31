@@ -134,6 +134,7 @@ export interface PileProps {
   /** How many cards are in it, including the top one. */
   count: number;
   position: Vec3;
+  scale?: number;
   /** The visible card. Without one, the pile is face down and its top card has the id `topId`. */
   top?: { id: string; face: Face } | null;
   topId?: string;
@@ -148,16 +149,16 @@ export interface PileProps {
 }
 
 /** A stack of cards that gets thinner as it runs out. The top card can be dragged off. */
-export function Pile({ count, position: [x, y, z], top, topId = "pile", back, kind = "pile", data, grab = false, onTap, from }: PileProps) {
+export function Pile({ count, position: [x, y, z], scale = 1, top, topId = "pile", back, kind = "pile", data, grab = false, onTap, from }: PileProps) {
   if (count === 0) return null;
   const under = count - 1;
-  const height = under * CARD_THICKNESS;
-  const shared = { kind, data, grab, position: [x, y + height, z] as Vec3, ...(back && { back }), ...(grab && onTap && { onTap }) };
+  const height = under * CARD_THICKNESS * scale;
+  const shared = { scale, kind, data, grab, position: [x, y + height, z] as Vec3, ...(back && { back }), ...(grab && onTap && { onTap }) };
   return (
     <>
       {under > 0 && (
         <Slab
-          size={[CARD_WIDTH, CARD_HEIGHT]}
+          size={[CARD_WIDTH * scale, CARD_HEIGHT * scale]}
           thickness={height}
           radius={0.1}
           color="#cfc09a"
@@ -168,7 +169,7 @@ export function Pile({ count, position: [x, y, z], top, topId = "pile", back, ki
       {top ? (
         <CardThing key={top.id} id={top.id} face={top.face} {...(from !== undefined && { from })} {...shared} />
       ) : (
-        <CardThing key={topId} id={topId} {...shared} position={[x, y + height + CARD_THICKNESS, z]} rotation={FACE_DOWN} />
+        <CardThing key={topId} id={topId} {...shared} position={[x, y + height + CARD_THICKNESS * scale, z]} rotation={FACE_DOWN} />
       )}
     </>
   );

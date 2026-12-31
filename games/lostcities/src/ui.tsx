@@ -7,7 +7,7 @@ function Status({ view, canAct, active, player }: BoardProps<View, Action, Confi
   if (!canAct) return <>{player(active[0]!).name} is playing</>;
   switch (phase.name) {
     case "play":
-      return <>Play or discard a card</>;
+      return <>Your turn: play or discard</>;
     case "start":
       return <>Send an explorer</>;
     case "arrow":

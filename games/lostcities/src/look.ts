@@ -93,6 +93,23 @@ export const cardFace = ({ color, value }: Card): Face => ({
   },
 });
 
+/** Marks a place for cards. Paths are bright and discard piles are dull, so they cannot be mixed up. */
+export const slotFace = (color: Color, use: "PLAY" | "DISCARD"): Face => ({
+  key: `lostcities slot ${color} ${use}`,
+  draw: (c, w, h) => {
+    const play = use === "PLAY";
+    c.fillStyle = play ? PAINT[color] : "#1a2422";
+    c.fillRect(0, 0, w, h);
+    c.strokeStyle = play ? PARCHMENT : "#5b6b66";
+    c.lineWidth = w * 0.03;
+    c.setLineDash([w * 0.08, w * 0.05]);
+    c.strokeRect(w * 0.07, w * 0.07, w * 0.86, h - w * 0.14);
+    c.setLineDash([]);
+    symbol(c, color, w / 2, h * 0.38, w * (play ? 0.5 : 0.34), play ? DARK[color] : PAINT[color]);
+    printText(c, use, { x: w / 2, y: h * 0.75, size: h * 0.15, maxWidth: w * 0.74, color: play ? "#14201c" : "#aebbb6" });
+  },
+});
+
 export const stoneFace = (points: number, color: Color): Face => ({
   key: `lostcities stone ${points} ${color}`,
   draw: (c, w, h) => {

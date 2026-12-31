@@ -35,8 +35,8 @@ export function makeLayout(wide: boolean) {
     crest: (color: Color) => ({ position: at(END + 1.12, across(color)), size: size(0.5, 1.3) }),
     /** A whole path and the cards beside it: easy to hit with a finger. */
     lane: (color: Color) => ({
-      position: at((END - 3) / 2, across(color)),
-      size: size(END + 5.2, PITCH),
+      position: at((END + 1.1 - 4.7) / 2, across(color)),
+      size: size(END + 1.1 + 4.7, PITCH),
     }),
     bridge: { position: at((along(BRIDGE_STONE - 1) + along(BRIDGE_STONE)) / 2, 0), size: size(0.34, PITCH * 5 + 0.4) },
     peg: (index: number) => at((along(6) + along(7)) / 2, (index - 2) * PITCH + 0.6, 0.12),
@@ -55,11 +55,12 @@ export function makeLayout(wide: boolean) {
     discard: (color: Color): Vec3 =>
       wide ? [END + 2.6, 0.01, (across(color) / PITCH) * 2] : [(COLORS.indexOf(color) - 1.5) * 1.6, 0.01, 5.8],
     deck: (wide ? [END + 4.2, 0.01, 0] : [-2.5 * 1.6, 0.01, 5.8]) as Vec3,
+    discardLabel: (wide ? [END + 2.6, 0.01, 5.05] : [0.8, 0.01, 6.72]) as Vec3,
     lantern: (wide ? [-1.6, 0, EDGE] : [-EDGE, 0, 1.6]) as Vec3,
     areaCentre,
     home: (wide
       ? { left: -4.5, right: END + 5, far: -EDGE - 0.5, near: EDGE + 0.5 }
-      : { left: -EDGE - 0.5, right: EDGE + 0.5, far: -END - 1.6, near: 6.75 }) as Area,
+      : { left: -EDGE - 0.5, right: EDGE + 0.5, far: -END - 2.9, near: 7.1 }) as Area,
     area: (index: number, count: number): Area => {
       const [x, , z] = areaCentre(index, count);
       return { left: x - 3.2, right: x + 3.2, far: z - 2.3, near: z + 2.3 };

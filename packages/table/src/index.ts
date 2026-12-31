@@ -5,6 +5,7 @@ export { CARD_HEIGHT, CARD_THICKNESS, CARD_WIDTH, CardBody, Disc, Label, Pawn, p
 export { CardThing, Hand, Pile, type HandCard, type HandProps, type PileProps } from "./Cards.js";
 export { DropZone, type DropZoneProps } from "./DropZone.js";
 export { Piece, type PieceProps } from "./Piece.js";
+export { Spotlight, type LitArea, type SpotlightProps } from "./Spotlight.js";
 export { Table, useWide, type TableProps } from "./Table.js";
 export { Thing, type ThingProps } from "./Thing.js";
 export type { Item, Verdict } from "./store.js";

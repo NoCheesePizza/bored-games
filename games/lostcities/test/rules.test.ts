@@ -70,6 +70,27 @@ describe("a turn", () => {
     expect(see(g).active).toEqual(["b"]);
   });
 
+  it("picks the explorer itself when all that are left are the same", () => {
+    const g = game((s) => {
+      s.seats.a!.hand = [card("red", 3)];
+      put(s, "a", 0, "blue", 3);
+    });
+    g.act("a", { type: "play", card: "red-3a" });
+    expect(see(g).view.phase).toEqual({ name: "draw" });
+    expect(see(g).view.explorers.filter((e) => e.color === "red")).toMatchObject([{ owner: "a", researcher: false, stone: 1 }]);
+  });
+
+  it("moves the explorer by itself on a path already started", () => {
+    const g = game((s) => {
+      s.seats.a!.hand = [card("red", 3)];
+      s.seats.a!.columns.red = [card("red", 1)];
+      put(s, "a", 0, "red", 1);
+    });
+    g.act("a", { type: "play", card: "red-3a" });
+    expect(where(g, "a-0")).toBe(2);
+    expect(see(g).view.phase).toEqual({ name: "draw" });
+  });
+
   it("needs equal or higher cards", () => {
     const g = game((s) => {
       s.seats.a!.columns.red = [card("red", 5)];

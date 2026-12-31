@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { Label } from "./parts.js";
 import { makePose, type Vec3 } from "./pose.js";
 import { useTable, useTableState, type Item, type Verdict } from "./store.js";
 
@@ -12,22 +13,25 @@ export interface DropZoneProps {
   /** Return a short reason to explain a refusal, such as "Needs 8 or higher". */
   accepts: (item: Item) => Verdict;
   onDrop: (item: Item) => Promise<boolean> | boolean | void;
+  /** What dropping here does, such as "Play" or "Discard". Shown while it glows. */
+  label?: string;
   /** Where the item waits for the game's answer. Defaults to the middle of the glow. */
   rest?: Vec3;
 }
 
 /** A place to put things. It glows while something it accepts is being held. */
-export function DropZone({ id, position, size, glow = { position, size }, accepts, onDrop, rest = glow.position }: DropZoneProps) {
+export function DropZone({ id, position, size, glow = { position, size }, accepts, onDrop, label, rest = glow.position }: DropZoneProps) {
   const table = useTable();
   const { active, dragging, over } = useTableState();
-  const latest = useRef({ accepts, onDrop, position, size, rest });
-  latest.current = { accepts, onDrop, position, size, rest };
+  const latest = useRef({ accepts, onDrop, position, size, rest, glow });
+  latest.current = { accepts, onDrop, position, size, rest, glow };
 
   useEffect(() => {
     table.zones.set(id, {
       id,
       accepts: (item) => latest.current.accepts(item),
       onDrop: (item) => latest.current.onDrop(item),
+      area: () => latest.current.glow,
       restingPose: () => makePose(latest.current.rest),
       reach: (pointer, ground) => {
         if (table.inHand(pointer)) return null;
@@ -42,6 +46,8 @@ export function DropZone({ id, position, size, glow = { position, size }, accept
   if (!active || accepts(active) !== true) return null;
   const [x, y, z] = glow.position;
   return (
+    <>
+    {label && <Label text={label} width={glow.size[0]} height={0.42} color="#2a2410" background="#ffd76a" position={[x, y + 0.06, z]} />}
     <mesh
       position={[x, y + 0.03, z]}
       rotation={[-Math.PI / 2, 0, 0]}
@@ -55,5 +61,6 @@ export function DropZone({ id, position, size, glow = { position, size }, accept
       <planeGeometry args={glow.size} />
       <meshBasicMaterial color="#ffd76a" transparent opacity={over === id ? 0.65 : 0.3} depthWrite={false} />
     </mesh>
+    </>
   );
 }

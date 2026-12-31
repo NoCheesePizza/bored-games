@@ -12,6 +12,7 @@ Check here before building something for a game. How to add to it is in [AGENTS.
 | `useToast` | Short messages. Moves refused by the rules already show one. |
 | `PlayerBadge` | A player's name and colour, with room for extras such as a score. |
 | `Timer` | Time left on a named timer. The frame already shows every timer in the bar. |
+| `Prompt` | Telling a player what to do now, with buttons for their choices. |
 | `ScoreTable` | Where everyone's points came from. Use it in a game's `Summary`. |
 | `useColor` | Turning `player.color` into a colour a canvas or 3D scene understands. |
 | `FitBoard` | Keeping a board of a fixed shape as large as possible. |

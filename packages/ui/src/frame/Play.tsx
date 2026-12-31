@@ -46,7 +46,7 @@ export function Play({ room, ui }: { room: RoomSnapshot; ui: GameUI }) {
 
   return (
     <div className={`bg-play ${ui.fullscreen ? "bg-play-minimal" : ""} ${ui.edgeToEdge ? "bg-play-edge" : ""}`} style={themeStyle(ui)}>
-      <header className="bg-bar">
+      <header className={`bg-bar ${board.canAct ? "bg-bar-turn" : ""}`}>
         <div className="bg-bar-status" role="status">
           {ui.Status && !game.result ? <ui.Status {...board} /> : <DefaultStatus {...board} />}
         </div>

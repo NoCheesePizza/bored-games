@@ -46,6 +46,11 @@ export function Piece({ id, position, kind = "piece", data, grab = true, onTap, 
   const away = useRef({ still: 0, total: 0 });
   const speed = useRef(new Vector3());
 
+  const ghost = (on: boolean) => {
+    const b = body.current!;
+    for (let i = 0; i < b.numColliders(); ++i) b.collider(i).setCollisionGroups(on ? 0 : 0xffffffff);
+  };
+
   const goTo = (next: "held" | "walk" | "wait") => {
     const b = body.current;
     if (!b) return;
@@ -55,6 +60,8 @@ export function Piece({ id, position, kind = "piece", data, grab = true, onTap, 
     away.current = { still: 0, total: 0 };
     mode.current = next;
     b.setBodyType(KINEMATIC, true);
+    // A piece walking home passes others without knocking them over.
+    ghost(next !== "held");
   };
 
   const mounted = useRef(false);
@@ -126,6 +133,7 @@ export function Piece({ id, position, kind = "piece", data, grab = true, onTap, 
       b.setNextKinematicRotation(new Quaternion().slerpQuaternions(w.turned, UPRIGHT, t));
       if (w.progress < 1) return;
       mode.current = "rest";
+      ghost(false);
       b.setTranslation(home, true);
       b.setRotation(UPRIGHT, true);
       b.setBodyType(DYNAMIC, true);

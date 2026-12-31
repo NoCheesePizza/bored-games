@@ -1,10 +1,10 @@
 import {
   CardThing, cluster, Disc, DropZone, Hand, Label, Pawn, Piece, Pile, Slab, Table, Thing, useWide,
-  CARD_HEIGHT, CARD_WIDTH, plainBack, type Item, type Vec3,
+  CARD_HEIGHT, CARD_WIDTH, plainBack, Spotlight, type LitArea, type Item, type Vec3,
 } from "@bored/table";
-import { Button, useColor, type BoardProps, type PlayerInfo } from "@bored/ui";
+import { Button, Prompt, useColor, type BoardProps, type PlayerInfo } from "@bored/ui";
 import { makeLayout, type Layout } from "./layout.js";
-import { BRASS, cardFace, coinFace, crestFace, INK, PAINT, PARCHMENT, stoneFace, tileFace } from "./look.js";
+import { BRASS, cardFace, coinFace, crestFace, INK, PAINT, PARCHMENT, slotFace, stoneFace, tileFace } from "./look.js";
 import {
   COLORS, CROSSINGS_TO_END, LAST_STONE, refusal, STONES,
   type Action, type Card, type Color, type Config, type Explorer, type View,
@@ -15,6 +15,8 @@ type Props = BoardProps<View, Action, Config>;
 const WOOD = "#4a3626";
 const STONE_TOP = 0.13;
 const COLUMN_SCALE = 0.96;
+/** Discard piles are smaller than the cards on your paths. */
+const DISCARD_SCALE = 0.74;
 
 export default function Board(props: Props) {
   const { view, canAct, act, me, players } = props;
@@ -25,16 +27,47 @@ export default function Board(props: Props) {
       places={(wide) =>
         others.map((p, i) => ({ label: p.name, area: makeLayout(wide).area(i, others.length) }))
       }
-      overlay={
-        canAct &&
-        (view.phase.name === "arrow" || view.phase.name === "city") && (
-          <Button onClick={() => void act({ type: "stay" })}>Stay put</Button>
-        )
-      }
+      overlay={canAct && <Instructions {...props} />}
     >
       <Everything {...props} others={others} />
     </Table>
   );
+}
+
+/** What to do now, for every step after playing a card. */
+function Instructions({ view, me, act }: Props) {
+  const { phase } = view;
+  switch (phase.name) {
+    case "play":
+      return null;
+    case "start": {
+      const waiting = view.explorers.filter((e) => e.owner === me && !e.color);
+      const researcher = waiting.find((e) => e.researcher)!;
+      const adventurers = waiting.filter((e) => !e.researcher);
+      const send = (e: Explorer) => void act({ type: "move", explorer: e.id });
+      return (
+        <Prompt text={`Who goes down the ${phase.color} path?`}>
+          <Button onClick={() => send(researcher)}>Researcher (counts double)</Button>
+          <Button onClick={() => send(adventurers[0]!)}>Adventurer ({adventurers.length} left)</Button>
+        </Prompt>
+      );
+    }
+    case "arrow":
+    case "city":
+      return (
+        <Prompt
+          text={
+            phase.name === "arrow"
+              ? "You found an arrow! Tap one of your explorers to move it a step."
+              : "You are already in this city. Tap another explorer to move it a step."
+          }
+        >
+          <Button onClick={() => void act({ type: "stay" })}>Move nobody</Button>
+        </Prompt>
+      );
+    case "draw":
+      return <Prompt text={`Now draw a card: tap the deck${COLORS.some((c) => view.discards[c].top) ? " or a discard pile" : ""}`} />;
+  }
 }
 
 function Everything(props: Props & { others: PlayerInfo[] }) {
@@ -54,9 +87,36 @@ function Everything(props: Props & { others: PlayerInfo[] }) {
   const lastActor = phase.name === "play" ? view.order.at((view.turn - 1) % view.order.length)! : turn;
   const isDraw = (item: Item) => item.kind === "draw";
 
+  /** What the player can use now. */
+  const lit = (): LitArea[] | null => {
+    if (!canAct || phase.name === "play") return null;
+    if (phase.name === "draw") {
+      return [
+        { position: layout.deck, size: [CARD_WIDTH + 0.2, CARD_HEIGHT + 0.7] },
+        ...COLORS.filter((c) => view.discards[c].top).map((c): LitArea => ({
+          position: layout.discard(c),
+          size: [CARD_WIDTH * DISCARD_SCALE + 0.1, CARD_HEIGHT * DISCARD_SCALE + 0.1],
+        })),
+      ];
+    }
+    const mine = view.explorers.filter((e) => e.owner === me);
+    if (phase.name === "start") {
+      return [
+        ...mine.flatMap((e, i): LitArea[] => (e.color ? [] : [{ position: layout.reserve(i), size: [0.7, 0.7] }])),
+        { position: layout.stone(phase.color, 1), size: [1, 1] },
+      ];
+    }
+    return mine.flatMap((e): LitArea[] =>
+      e.color && e.stone < LAST_STONE
+        ? [e.stone, e.stone + 1].map((stone) => ({ position: layout.stone(e.color!, stone), size: [1, 1] }))
+        : [],
+    );
+  };
+
   return (
     <>
-      <Scenery layout={layout} />
+      <Scenery layout={layout} playing={me !== null} />
+      <Spotlight areas={lit()} hand={phase.name === "draw"} />
 
       {view.tiles.map(({ id, color, stone, tile }) => (
         <Thing key={id} id={id} position={layout.tile(color, stone, 0.11)}>
@@ -103,6 +163,7 @@ function Everything(props: Props & { others: PlayerInfo[] }) {
             key={color}
             count={count}
             position={layout.discard(color)}
+            scale={DISCARD_SCALE}
             top={top && { id: top.id, face: cardFace(top) }}
             kind="draw"
             data={{ from: color }}
@@ -129,7 +190,7 @@ function Everything(props: Props & { others: PlayerInfo[] }) {
 }
 
 /** Everything that never changes during a game. */
-function Scenery({ layout }: { layout: Layout }) {
+function Scenery({ layout, playing }: { layout: Layout; playing: boolean }) {
   return (
     <>
       <Slab size={layout.board.size} thickness={0.05} radius={0.4} color="#24473c" position={layout.board.position} />
@@ -151,23 +212,28 @@ function Scenery({ layout }: { layout: Layout }) {
                 face={stoneFace(points, color)}
               />
             ))}
+            {playing && (
+              <Slab
+                size={[CARD_WIDTH, CARD_HEIGHT]}
+                thickness={0.006}
+                radius={0.1}
+                color={PAINT[color]}
+                position={layout.column(color, 0, 1)}
+                face={slotFace(color, "PLAY")}
+              />
+            )}
             <Slab
-              size={[CARD_WIDTH + 0.14, CARD_HEIGHT + 0.14]}
-              thickness={0.008}
-              radius={0.14}
-              color={PAINT[color]}
-              position={[dx, 0, dz]}
-            />
-            <Slab
-              size={[CARD_WIDTH + 0.02, CARD_HEIGHT + 0.02]}
-              thickness={0.012}
+              size={[CARD_WIDTH * DISCARD_SCALE + 0.06, CARD_HEIGHT * DISCARD_SCALE + 0.06]}
+              thickness={0.006}
               radius={0.1}
-              color="#16302a"
+              color="#1a2422"
               position={[dx, 0, dz]}
+              face={slotFace(color, "DISCARD")}
             />
           </group>
         );
       })}
+      <Label text="Discard piles, shared by everyone" width={5} height={0.36} position={layout.discardLabel} />
       <Slab size={layout.bridge.size} thickness={0.09} radius={0.05} color={WOOD} position={layout.bridge.position} />
       {Array.from({ length: CROSSINGS_TO_END }, (_, i) => (
         <Disc key={i} radius={0.15} height={0.012} color="#1c130c" position={[layout.peg(i)[0], 0.09, layout.peg(i)[2]]} />
@@ -200,6 +266,7 @@ function Lane({ color, layout, view, me, canAct, act }: Props & { color: Color; 
       <DropZone
         id={`lane-${color}`}
         {...layout.lane(color)}
+        label="Play"
         glow={{ position: next, size: [CARD_WIDTH, CARD_HEIGHT] }}
         accepts={(item) => {
           if (item.kind !== "card") return false;
@@ -212,7 +279,12 @@ function Lane({ color, layout, view, me, canAct, act }: Props & { color: Color; 
       <DropZone
         id={`discard-${color}`}
         position={[dx, dy + view.discards[color].count * 0.024, dz]}
-        size={[1.6, 2.1]}
+        size={[1.6, 1.9]}
+        label="Discard"
+        glow={{
+          position: [dx, dy + view.discards[color].count * 0.024, dz],
+          size: [CARD_WIDTH * DISCARD_SCALE + 0.1, CARD_HEIGHT * DISCARD_SCALE + 0.1],
+        }}
         accepts={(item) => {
           if (item.kind !== "card") return false;
           if ((item.data as Card).color !== color) return `Only ${color} cards go here`;
@@ -238,7 +310,7 @@ function Explorers({ view, me, canAct, act, player, layout, others }: Props & { 
   const place = (e: Explorer): Vec3 => {
     if (e.color) {
       const here = view.explorers.filter((x) => x.color === e.color && x.stone === e.stone);
-      const [dx, dz] = cluster(here.length, here.indexOf(e), 0.27);
+      const [dx, dz] = cluster(here.length, here.indexOf(e), here.length > 2 ? 0.36 : 0.27);
       const [x, , z] = layout.stone(e.color, e.stone);
       return [x + dx, STONE_TOP, z + dz];
     }
@@ -271,7 +343,7 @@ function Explorers({ view, me, canAct, act, player, layout, others }: Props & { 
           highlight={goal(e) !== null}
           {...(goal(e) && { onTap: () => void act({ type: "move", explorer: e.id }) })}
         >
-          <group scale={e.researcher ? 1.25 : 0.9}>
+          <group scale={e.researcher ? 0.98 : 0.72}>
             <PlayerPawn player={player(e.owner)} researcher={e.researcher} />
           </group>
         </Piece>
