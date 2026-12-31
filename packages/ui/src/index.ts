@@ -4,6 +4,7 @@ export * from "./blocks/icon.js";
 export * from "./blocks/players.js";
 export * from "./blocks/prompt.js";
 export * from "./blocks/tables.js";
+export { usePrefs, type Prefs } from "./prefs.js";
 export { playSound, useSoundWhen, type Sound } from "./sound.js";
 export { GameApp, type GameAppProps } from "./frame/GameApp.js";
 export {

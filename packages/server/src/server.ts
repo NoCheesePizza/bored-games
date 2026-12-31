@@ -4,6 +4,7 @@ import type { AddressInfo, Socket as TcpSocket } from "node:net";
 import { RuleError, type GameDefinition, type PlayerId } from "@bored/engine";
 import type {
   ClientToServerEvents,
+  GameRecord,
   NoRoomReason,
   Request,
   Response,
@@ -261,13 +262,27 @@ export function createGameServer(options: GameServerOptions): GameServer {
     scheduleSaves(room);
   }
 
+  function shareRecords(room: Room, sent: GameRecord[], after: number): Response {
+    const before = room.sharedRecords.length;
+    room.shareRecords(sent);
+    const all = room.sharedRecords;
+    if (all.length > before) {
+      for (const id of room.memberIds) {
+        const member = players.get(id);
+        if (member?.room === room) member.socket?.emit("records", all.length);
+      }
+    }
+    const known = new Set(sent.map((r) => r.id));
+    return { ok: true, records: { list: all.slice(after).filter((r) => !known.has(r.id)), next: all.length } };
+  }
+
   function requireGame(id: string): GameDefinition {
     const game = games.get(id);
     if (!game) throw new RequestError("game_not_found", "That game is not available");
     return game;
   }
 
-  function handle(player: Player, request: Request): void {
+  function handle(player: Player, request: Request): Response | void {
     switch (request.type) {
       case "createRoom":
         return enterRoom(player, createRoom(requireGame(request.gameId)), request.name);
@@ -296,6 +311,8 @@ export function createGameServer(options: GameServerOptions): GameServer {
         return room.setPaused(request.paused);
       case "continueGame":
         return room.continueGame();
+      case "shareRecords":
+        return shareRecords(room, request.records, request.after);
       case "setGame":
         return room.setGame(player.id, requireGame(request.gameId));
       case "setConfig":
@@ -323,8 +340,7 @@ export function createGameServer(options: GameServerOptions): GameServer {
     const parsed = requestSchema.safeParse(input);
     if (!parsed.success) return { ok: false, code: "bad_request", message: "That request is not valid" };
     try {
-      handle(player, parsed.data);
-      return { ok: true };
+      return handle(player, parsed.data) ?? { ok: true };
     } catch (error) {
       if (error instanceof RequestError) return { ok: false, code: error.code, message: error.message };
       if (error instanceof RuleError) return { ok: false, code: "rule", message: error.message };

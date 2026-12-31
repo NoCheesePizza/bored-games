@@ -1,4 +1,4 @@
-import type { Request, RoomSave } from "@bored/protocol";
+import type { GameRecord, Request, RoomSave } from "@bored/protocol";
 import { z } from "zod";
 
 const name = z.string().trim().min(1).max(24);
@@ -37,6 +37,13 @@ const save: z.ZodType<RoomSave> = z.object({
   stopped: z.object({ session, names: z.array(z.tuple([id, name])) }).nullable(),
 });
 
+const record: z.ZodType<GameRecord> = z.object({
+  id: z.string().min(1).max(64),
+  gameId: id,
+  finishedAt: z.number(),
+  players: z.array(z.object({ id, name: z.string(), won: z.boolean(), score: z.number().optional() })),
+}) as z.ZodType<GameRecord>;
+
 export const requestSchema: z.ZodType<Request> = z.discriminatedUnion("type", [
   z.object({ type: z.literal("createRoom"), gameId: id, name }),
   z.object({ type: z.literal("joinRoom"), code: z.string().trim().toUpperCase().max(16), name }),
@@ -46,6 +53,7 @@ export const requestSchema: z.ZodType<Request> = z.discriminatedUnion("type", [
   z.object({ type: z.literal("act"), action: z.unknown(), stamp: z.string().max(100) }),
   z.object({ type: z.literal("setPaused"), paused: z.boolean() }),
   z.object({ type: z.literal("continueGame") }),
+  z.object({ type: z.literal("shareRecords"), records: z.array(record), after: z.number().int().min(0) }),
   z.object({ type: z.literal("restoreRoom"), save, stoppedAt: z.number(), name }),
   z.object({ type: z.literal("setGame"), gameId: id }),
   z.object({ type: z.literal("setConfig"), config: z.unknown() }),

@@ -7,6 +7,7 @@ export type SaveStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 export interface SaveSummary {
   uid: string;
   code: string;
+  gameId: string;
   gameName: string;
   status: RoomStatus;
   players: string[];
@@ -78,6 +79,7 @@ export class SaveStore {
       return {
         uid,
         code: save.code,
+        gameId: save.gameId,
         gameName: save.gameName,
         status: save.status,
         players: save.members.map((m) => m.name),

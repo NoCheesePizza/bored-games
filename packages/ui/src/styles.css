@@ -170,6 +170,22 @@ body { margin: 0; background: var(--bg-table); }
 .bg-choice small { display: block; font-weight: 400; color: var(--bg-muted); }
 .bg-choice[aria-pressed="true"] { outline: 3px solid var(--bg-accent); outline-offset: -2px; }
 
+/* A game's main menu */
+.bg-menu {
+  min-height: 100dvh; display: grid; align-items: start; color: var(--bg-ink);
+  background: radial-gradient(circle at 50% 0, color-mix(in srgb, var(--bg-table), var(--bg-accent) 22%), var(--bg-table) 65%);
+}
+.bg-menu-main {
+  width: min(22rem, 100%); margin: auto; padding: 1rem; display: grid; gap: 1.25rem; align-items: center;
+}
+.bg-menu-main > * { display: grid; gap: 0.6rem; justify-items: center; text-align: center; }
+.bg-app .bg-menu-main h1 { font-size: 2.75rem; }
+.bg-menu-main header .bg-icon { height: 4rem; max-width: 6rem; color: var(--bg-accent); }
+/* A phone on its side. */
+@media (max-height: 32rem) and (min-width: 36rem) {
+  .bg-menu-main { width: min(44rem, 100%); grid-template-columns: 1fr 1fr; }
+}
+
 /* A game being played. Portrait stacks everything; landscape moves the players to the side. */
 .bg-play {
   height: 100dvh; display: grid; overflow: hidden;

@@ -1,4 +1,4 @@
-import { Button } from "@bored/ui";
+import { Button, usePrefs } from "@bored/ui";
 import { faEye, faExpand } from "@fortawesome/free-solid-svg-icons";
 import { CameraControls, CameraControlsImpl } from "@react-three/drei";
 import { Canvas, useThree } from "@react-three/fiber";
@@ -42,13 +42,16 @@ const styles = {
  */
 export function Table({ home, places, tilt = 0.32, color = "#16302a", children, overlay }: TableProps) {
   const store = useMemo(() => new TableStore(), []);
+  const { simpleGraphics } = usePrefs();
   return (
     <div style={styles.root}>
       <TableContext value={store}>
         <Canvas
-          shadows
+          // Shadows cannot be switched on a canvas that is already drawn.
+          key={String(simpleGraphics)}
+          shadows={!simpleGraphics}
           flat
-          dpr={[1, 2]}
+          dpr={simpleGraphics ? [1, 1.5] : [1, 2]}
           camera={{ fov: FOV, near: 0.1, far: 200, position: [0, 24, 8] }}
           // Tapping bare table puts back whatever was picked.
           onPointerMissed={() => store.letGo()}

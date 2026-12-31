@@ -28,14 +28,14 @@ Not built yet, so the first game to need one should add it: hex cells, text answ
 `playSound(name)` plays a shared sound, and `useSoundWhen(name, value)` plays one when a number goes up or
 a condition becomes true. The names are in `src/sound.ts`: `click`, `pick`, `card`, `place`, `knock`, `coin`,
 `chime`, `turn`, `join`, `refuse`, `win` and `end`. Sounds are described as notes, so add new ones there
-instead of audio files. Players can turn sound off in the bar.
+instead of audio files. Players can turn sound off in the bar or in their settings.
 
 These already play by themselves: buttons, grid cells, refused moves, someone joining, your turn, the end of
 a game, and cards and pieces on the 3D table. A game only adds sounds for its own events.
 
 ## Frame
 
-`GameApp` is the whole website: home, saved games, room lobby, status bar, menu, pausing, game over and
+`GameApp` is the whole website: the list of games, each game's main menu, leaderboard, saved games, room lobby, status bar, menu, pausing, game over and
 connection messages. A game plugs into it with `defineGameUI`:
 
 | Part | Purpose |
@@ -45,12 +45,18 @@ connection messages. A game plugs into it with `defineGameUI`:
 | `Board` | Draws the game. Its props are described by `BoardProps`. |
 | `settings` | Yes or no choices for the game's config. The lobby draws them, the leader changes them, everyone sees them. |
 | `Settings` | Your own form, for settings that `settings` cannot draw yet |
-| `howToPlay` | Shown in the lobby and the menu |
+| `howToPlay` | Shown in the main menu, the lobby and during a game |
 | `Status` | Replaces "Your turn" in the bar, for example "Round 2 of 5" |
 | `PlayerStatus` | Shown next to each player's name, such as their score |
 | `Summary` | Score details, which open when the game ends |
 | `theme` | Overrides for the `--bg-*` variables in `src/styles.css` |
 | `edgeToEdge` | Lets the board touch the edges, for a 3D table |
 | `fullscreen` | Hides the player list to give the board more room |
+
+The main menu looks the same for every game apart from its `icon` and `theme`, and needs nothing from the game.
+
+There are two kinds of settings. A game's rules are its `settings`, chosen by the leader in the lobby. Personal
+choices, such as sound and simple graphics, are in `src/prefs.ts` and apply to every game on that device. Read
+them with `usePrefs()`, and add new ones there and in `PersonalSettings.tsx`.
 
 `act` from `BoardProps` sends a move, explains a refusal to the player, and resolves to whether it worked.

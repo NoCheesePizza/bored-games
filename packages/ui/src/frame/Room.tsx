@@ -1,4 +1,4 @@
-import { faBookOpen, faCrown, faEye, faPlay, faRightFromBracket, faShareNodes, faUserCheck, faUserXmark } from "@fortawesome/free-solid-svg-icons";
+import { faBookOpen, faCrown, faEye, faPlay, faRankingStar, faRightFromBracket, faShareNodes, faUserCheck, faUserXmark } from "@fortawesome/free-solid-svg-icons";
 import type { RoomSnapshot } from "@bored/client";
 import { useState } from "react";
 import { Button, Dialog, Field, useToast } from "../blocks/basics.js";
@@ -7,13 +7,14 @@ import { useSoundWhen } from "../sound.js";
 import { PlayerBadge } from "../blocks/players.js";
 import { playerInfo, themeStyle, useAttempt, useClient, useClientState, type GameUI } from "./context.js";
 import { playerCount } from "./Home.js";
+import { LeaderboardDialog } from "./Leaderboard.js";
 import { SettingsForm } from "./SettingsForm.js";
 
 export function Lobby({ room, games }: { room: RoomSnapshot; games: GameUI[] }) {
   const client = useClient();
   const { playerId, games: running, status } = useClientState();
   const attempt = useAttempt();
-  const [reading, setReading] = useState(false);
+  const [dialog, setDialog] = useState<"rules" | "leaderboard" | null>(null);
   const isLeader = room.leaderId === playerId;
   const ui = games.find((g) => g.id === room.gameInfo.id);
   const leader = playerInfo(room, playerId)(room.leaderId);
@@ -80,10 +81,13 @@ export function Lobby({ room, games }: { room: RoomSnapshot; games: GameUI[] }) 
             </>
           )}
           {ui?.howToPlay && (
-            <Button icon={faBookOpen} onClick={() => setReading(true)}>
+            <Button icon={faBookOpen} onClick={() => setDialog("rules")}>
               How to play
             </Button>
           )}
+          <Button icon={faRankingStar} onClick={() => setDialog("leaderboard")}>
+            Leaderboard
+          </Button>
           {isLeader ? (
             <Button
               kind="primary"
@@ -99,8 +103,9 @@ export function Lobby({ room, games }: { room: RoomSnapshot; games: GameUI[] }) 
           {problem && <p className="bg-muted">{problem}</p>}
         </section>
       </div>
-      {reading && (
-        <Dialog title="How to play" onClose={() => setReading(false)}>
+      {dialog === "leaderboard" && <LeaderboardDialog gameId={room.gameInfo.id} onClose={() => setDialog(null)} />}
+      {dialog === "rules" && (
+        <Dialog title="How to play" onClose={() => setDialog(null)}>
           {ui!.howToPlay}
         </Dialog>
       )}

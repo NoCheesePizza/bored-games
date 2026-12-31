@@ -1,8 +1,9 @@
-import { faArrowLeft, faBars, faBookOpen, faPause, faPlay, faRankingStar, faRotateRight, faStop, faVolumeHigh, faVolumeXmark } from "@fortawesome/free-solid-svg-icons";
+import { faArrowLeft, faBars, faBookOpen, faGear, faPause, faPlay, faRankingStar, faRotateRight, faStop, faVolumeHigh, faVolumeXmark } from "@fortawesome/free-solid-svg-icons";
 import type { RoomSnapshot } from "@bored/client";
 import { Component, Suspense, useState, type ReactNode } from "react";
 import { Button, Dialog } from "../blocks/basics.js";
-import { setMuted, useMuted, useSoundWhen } from "../sound.js";
+import { setPref, usePrefs } from "../prefs.js";
+import { useSoundWhen } from "../sound.js";
 import { PlayerBadge } from "../blocks/players.js";
 import {
   playerInfo,
@@ -14,6 +15,8 @@ import {
   type BoardProps,
   type GameUI,
 } from "./context.js";
+import { LeaderboardDialog } from "./Leaderboard.js";
+import { PersonalSettingsDialog } from "./PersonalSettings.js";
 import { Invite, LeaveButton, MemberList, SpectateToggle } from "./Room.js";
 
 const listNames = (names: string[]) => new Intl.ListFormat("en", { type: "conjunction" }).format(names);
@@ -22,7 +25,7 @@ export function Play({ room, ui }: { room: RoomSnapshot; ui: GameUI }) {
   const client = useClient();
   const { playerId } = useClientState();
   const attempt = useAttempt();
-  const [dialog, setDialog] = useState<"menu" | "rules" | "summary" | null>(null);
+  const [dialog, setDialog] = useState<"menu" | "rules" | "summary" | "leaderboard" | "settings" | null>(null);
   const [ended, setEnded] = useState(!!room.game!.result);
   const game = room.game!;
   if (!!game.result !== ended) {
@@ -135,6 +138,12 @@ export function Play({ room, ui }: { room: RoomSnapshot; ui: GameUI }) {
                 How to play
               </Button>
             )}
+            <Button icon={faRankingStar} onClick={() => setDialog("leaderboard")}>
+              Leaderboard
+            </Button>
+            <Button icon={faGear} onClick={() => setDialog("settings")}>
+              Settings
+            </Button>
             {!game.result && !game.paused && (
               <Button
                 icon={faPause}
@@ -165,6 +174,8 @@ export function Play({ room, ui }: { room: RoomSnapshot; ui: GameUI }) {
           <ui.Summary {...board} />
         </Dialog>
       )}
+      {dialog === "leaderboard" && <LeaderboardDialog gameId={ui.id} onClose={() => setDialog(null)} />}
+      {dialog === "settings" && <PersonalSettingsDialog onClose={() => setDialog(null)} />}
       {dialog === "rules" && (
         <Dialog title="How to play" onClose={() => setDialog(null)}>
           {ui.howToPlay}
@@ -175,9 +186,9 @@ export function Play({ room, ui }: { room: RoomSnapshot; ui: GameUI }) {
 }
 
 function MuteButton() {
-  const muted = useMuted();
+  const { muted } = usePrefs();
   return (
-    <Button icon={muted ? faVolumeXmark : faVolumeHigh} iconOnly onClick={() => setMuted(!muted)}>
+    <Button icon={muted ? faVolumeXmark : faVolumeHigh} iconOnly onClick={() => setPref("muted", !muted)}>
       {muted ? "Turn sound on" : "Turn sound off"}
     </Button>
   );

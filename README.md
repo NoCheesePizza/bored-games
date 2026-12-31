@@ -139,6 +139,14 @@ game stays paused, with its timers stopped, until all its players have returned 
 to carry on. If the restored save was out of date, a player with a newer one sends it automatically,
 as long as nobody has moved yet.
 
+## Leaderboard
+
+Every finished game is recorded in the browsers of everyone in the room, using the `winners` and
+`scores` from its `result`. When friends meet in a room, their browsers swap all the results they know,
+so everyone ends up with the same list. Games that were ended early do not count, and each game counts once,
+even if it was restored. `getState().records` has the results, and the UI adds them up by player name, so
+someone who uses two devices should type the same name on both. The server keeps nothing for good.
+
 ## Good to know
 
 - Dropped connections are noticed after about 7 seconds, or sooner when returning to the tab.

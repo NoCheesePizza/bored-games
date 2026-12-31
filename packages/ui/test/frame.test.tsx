@@ -79,6 +79,8 @@ afterEach(async () => {
 
 /** One player's whole screen. */
 function open(profile: string) {
+  // Everyone here shares one page, but a new player starts from the beginning.
+  history.replaceState(null, "", "/");
   const client = new GameClient({ url: `http://127.0.0.1:${port}`, profile, connectTimeoutMs: 1000 });
   clients.push(client);
   const { container } = render(<GameApp client={client} games={[raceUI]} />);
@@ -106,6 +108,8 @@ async function openRoom() {
   const ann = open("ann");
   await ann.type("Your name", "Ann");
   await ann.press(/^Race/);
+  await ann.press("Play");
+  await ann.press("Create room");
   await ann.see("Waiting for 1 more player");
   const bob = open("bob");
   await bob.type("Your name", "Bob");
@@ -130,6 +134,30 @@ it("goes from an empty page to a finished game and back", async () => {
   await bob.see("Ann won");
   await ann.press("Back to lobby");
   await bob.see("Waiting for Ann to start");
+}, 15_000);
+
+it("has a menu for each game, which remembers results", async () => {
+  const { ann, bob } = await openRoom();
+  await ann.press("Start game");
+  await ann.press("Step");
+  await bob.press("Step");
+  await bob.see("You won!");
+  await ann.press("Menu");
+  await ann.press("Leave room");
+  await ann.see("2 to 3 players"); // back at the game's menu
+  await ann.press("Leaderboard");
+  const lines = (await ann.view.findAllByRole("row")).map((row) => row.textContent);
+  expect(lines).toEqual(["PlayerWonPlayed", "Bob11", "Ann01"]);
+  await ann.press("Close");
+  await ann.press("Settings");
+  await user.click(ann.view.getByLabelText("Sound"));
+  expect(localStorage.getItem("bored-games:muted")).toBe("yes");
+  await ann.press("Close");
+  await ann.press("How to play");
+  await ann.see("Take steps.");
+  await ann.press("Close");
+  await ann.press("Quit");
+  await ann.see("Join a room"); // the list of games
 }, 15_000);
 
 it("shows why a move failed", async () => {

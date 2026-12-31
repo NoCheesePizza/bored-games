@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { GameSession, type GameDefinition, type PlayerId, type SessionSave } from "@bored/engine";
-import type { GameInfo, RoomMember, RoomSave, RoomSnapshot, RoomStatus, SaveUpdate } from "@bored/protocol";
+import type { GameInfo, GameRecord, RoomMember, RoomSave, RoomSnapshot, RoomStatus, SaveUpdate } from "@bored/protocol";
 import { RequestError } from "./errors.js";
 
 export interface RoomHooks {
@@ -26,6 +26,9 @@ export class Room {
   #stopped: RoomSave["stopped"] = null;
   /** Resume by itself once every player is back. Off when someone paused on purpose. */
   #autoUnpause = false;
+
+  #record: GameRecord | null = null;
+  readonly #shared = new Map<string, GameRecord>();
 
   #uid: string = randomUUID();
   #epoch = 0;
@@ -129,6 +132,37 @@ export class Room {
     return [...this.#members.values()].some((member) => member.connected);
   }
 
+  /** Everyone's past results, in the order they arrived. */
+  get sharedRecords(): GameRecord[] {
+    return [...this.#shared.values()];
+  }
+
+  shareRecords(records: GameRecord[]): void {
+    for (const record of records) if (!this.#shared.has(record.id)) this.#shared.set(record.id, record);
+  }
+
+  /** The result of the current game. Made once, so it keeps its time and names. */
+  #currentRecord(): GameRecord | null {
+    const session = this.#session;
+    const result = session?.result;
+    if (!session || !result) return null;
+    const { id } = session.save();
+    if (this.#record?.id === id) return this.#record;
+    this.#record = {
+      id,
+      gameId: this.#definition.id,
+      finishedAt: Date.now(),
+      players: session.players.map((player) => ({
+        id: player,
+        name: this.#members.get(player)?.name ?? "Someone who left",
+        won: result.winners.includes(player),
+        ...(result.scores?.[player] !== undefined && { score: result.scores[player] }),
+      })),
+    };
+    this.shareRecords([this.#record]);
+    return this.#record;
+  }
+
   snapshot(viewer: PlayerId): RoomSnapshot {
     return {
       code: this.code,
@@ -140,6 +174,7 @@ export class Room {
       game: this.#session?.snapshot(viewer) ?? null,
       notice: this.#notice,
       canContinue: this.#stopped !== null,
+      record: this.#currentRecord(),
     };
   }
 

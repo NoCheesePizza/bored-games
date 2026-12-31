@@ -52,7 +52,7 @@ What makes a block generic:
 - Buttons have an icon, and actions make a sound. See Sounds in `packages/ui/README.md`.
 - It is exported from the package's `index.ts` and listed in its README.
 
-The frame already shows whose turn it is, timers, players, scores, pausing, reconnecting, resuming
+The frame already has the main menu (play, leaderboard, how to play, personal settings, quit), and shows whose turn it is, timers, players, scores, pausing, reconnecting, resuming
 and game over. Do not rebuild these in a board. If every game would benefit from a change to them,
 change the frame.
 
@@ -74,6 +74,7 @@ Copy `games/tictactoe` for a flat game, or `games/lostcities` for one on the 3D 
 
 ### Rules to get right
 
+- Return `winners` from `result`, and `scores` if the game has them. The leaderboard uses both.
 - `view(state, null)` is what spectators and a shared TV see. Never put secrets in it.
 - Return everyone who may act from `activePlayers`, including people who may react out of turn.
 - If players stay active from one round to the next, return the round from `step`. Otherwise a move

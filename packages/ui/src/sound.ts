@@ -1,4 +1,5 @@
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef } from "react";
+import { getPrefs } from "./prefs.js";
 
 interface Note {
   /** Pitch in hertz. For noise, the pitch it is centred on. */
@@ -52,20 +53,12 @@ const SOUNDS = {
 
 export type Sound = keyof typeof SOUNDS;
 
-const MUTED_KEY = "bored-games:muted";
 /** Many cards landing together should sound like one. */
 const SHORTEST_GAP_MS = 55;
 
 let audio: AudioContext | null = null;
 let hiss: AudioBuffer | null = null;
 const lastPlayed = new Map<Sound, number>();
-const listeners = new Set<() => void>();
-let muted = false;
-try {
-  muted = localStorage.getItem(MUTED_KEY) === "yes";
-} catch {
-  // Not remembered, which is fine.
-}
 
 /** Browsers allow sound only after the player has touched the page. */
 function unlock(): void {
@@ -79,7 +72,7 @@ if (typeof window !== "undefined") {
 
 /** Plays a shared sound. Does nothing when muted, or before the player first touches the page. */
 export function playSound(name: Sound, volume = 1): void {
-  if (muted || audio?.state !== "running") return;
+  if (getPrefs().muted || audio?.state !== "running") return;
   const now = performance.now();
   if (now - (lastPlayed.get(name) ?? -Infinity) < SHORTEST_GAP_MS) return;
   lastPlayed.set(name, now);
@@ -125,25 +118,6 @@ function makeHiss(context: AudioContext): AudioBuffer {
   for (let i = 0; i < samples.length; ++i) samples[i] = Math.random() * 2 - 1;
   return buffer;
 }
-
-export function setMuted(value: boolean): void {
-  muted = value;
-  try {
-    localStorage.setItem(MUTED_KEY, value ? "yes" : "no");
-  } catch {
-    // Not remembered, which is fine.
-  }
-  for (const listener of listeners) listener();
-}
-
-export const useMuted = () =>
-  useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => void listeners.delete(listener);
-    },
-    () => muted,
-  );
 
 /**
  * Plays a sound whenever a number goes up or a condition becomes true. The first value is silent,

@@ -3,6 +3,7 @@ import type {
   ClientToServerEvents,
   ErrorCode,
   GameInfo,
+  GameRecord,
   NoRoomReason,
   Request,
   Response,
@@ -13,6 +14,7 @@ import type {
   ServerToClientEvents,
 } from "@bored/protocol";
 import { io, type Socket } from "socket.io-client";
+import { RecordStore } from "./records.js";
 import { nameIn, parseSave, safeStorage, SaveStore, type SaveStorage, type SaveSummary } from "./saves.js";
 
 export type * from "@bored/protocol";
@@ -37,6 +39,11 @@ export interface ClientState<View = unknown, Config = unknown> {
   games: GameInfo[] | null;
   /** Games kept on this device, newest first. Offer `restore(uid)` for these when `room` is null. */
   saves: SaveSummary[];
+  /**
+   * Results of finished games, newest first: everything played on this device, and everything known
+   * to friends it has shared a room with.
+   */
+  records: GameRecord[];
 }
 
 /** The server refused a request. `message` can be shown to the player. */
@@ -64,7 +71,7 @@ export interface GameClientOptions {
 interface Pending {
   id: string;
   request: Request;
-  resolve(): void;
+  resolve(response: Response & { ok: true }): void;
   reject(error: GameError): void;
 }
 
@@ -83,6 +90,13 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
   readonly #storage: SaveStorage;
   readonly #idKey: string;
   readonly #saves: SaveStore;
+  readonly #records: RecordStore;
+  /** How far this device has read the room's list of results. A restored room starts a new list. */
+  #recordsRead = { room: "", next: 0 };
+  /** News may have been missed while disconnected. */
+  #catchUp = false;
+  #sharing = false;
+  #shareAgain = false;
   #id: PlayerId;
   #clockOffset = 0;
   #probing = false;
@@ -94,6 +108,7 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
     leftBecause: null,
     games: null,
     saves: [],
+    records: [],
   };
 
   constructor({
@@ -110,7 +125,8 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
     this.#id = savedId && ID_PATTERN.test(savedId) ? savedId : randomId(12);
     this.#storage.setItem(this.#idKey, this.#id);
     this.#saves = new SaveStore(this.#storage, profile);
-    this.#state = { ...this.#state, saves: this.#saves.list() };
+    this.#records = new RecordStore(this.#storage, profile);
+    this.#state = { ...this.#state, saves: this.#saves.list(), records: this.#records.list() };
 
     this.#socket = io(url, {
       auth: (send) => send({ playerId: this.#id }),
@@ -126,6 +142,9 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
     this.#socket.on("room", (update) => this.#onRoom(update));
     this.#socket.on("games", (games) => this.#set({ games }));
     this.#socket.on("save", (update) => this.#onSave(update));
+    this.#socket.on("records", (count) => {
+      if (count > this.#recordsRead.next) void this.#shareRecords();
+    });
     this.#socket.on("replaced", () => {
       this.#set({ status: "replaced" });
       this.#rejectAll(new GameError("replaced", "You are playing in another tab"));
@@ -134,6 +153,7 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
     this.#socket.on("disconnect", (reason) => {
       if (this.#state.status === "replaced" || this.#state.status === "closed") return;
       this.#noteStopped();
+      this.#catchUp = true;
       this.#set({ status: "reconnecting" });
       // The library only reconnects by itself when the server did not close the connection.
       if (reason === "io server disconnect") this.#socket.connect();
@@ -272,19 +292,28 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
     const leftOnPurpose = update.reason === "left" || update.reason === "kicked";
     if (!update.room && leftOnPurpose && this.#roomUid) this.#saves.remove(this.#roomUid);
     if (!update.room) this.#roomUid = null;
+    if (update.room?.record) this.#records.add([update.room.record]);
     this.#set({
       status: "online",
       playerId: update.you,
       room: update.room as RoomSnapshot<View, Config> | null,
       leftBecause: update.room ? null : previous.room ? (update.reason ?? "none") : previous.leftBecause,
       saves: this.#saves.list(),
+      records: this.#records.list(),
     });
     // The server always sends the room first after connecting, so anything unanswered was lost.
-    if (previous.status !== "online") for (const pending of this.#pending.values()) this.#send(pending);
+    if (previous.status !== "online") for (const pending of this.#pending.values()) this.#emit(pending);
   }
 
   #onSave({ save, restoredFrom }: SaveUpdate): void {
     this.#roomUid = save.uid;
+    // The first save after joining or reconnecting, or after the room was restored.
+    const room = `${save.uid}.${save.epoch}`;
+    if (this.#catchUp || room !== this.#recordsRead.room) {
+      this.#catchUp = false;
+      if (room !== this.#recordsRead.room) this.#recordsRead = { room, next: -1 };
+      void this.#shareRecords();
+    }
     const mine = this.#saves.get(save.uid)?.save;
     // Another player restored an older save than this one, and nobody has moved since.
     if (mine && restoredFrom && mine.epoch < save.epoch && isNewer(mine, restoredFrom)) {
@@ -292,6 +321,31 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
       return;
     }
     this.#keep(save);
+  }
+
+  /** Tells the room about this device's results the first time, and picks up any that are new here. */
+  async #shareRecords(): Promise<void> {
+    if (this.#sharing) {
+      this.#shareAgain = true;
+      return;
+    }
+    this.#sharing = true;
+    do {
+      this.#shareAgain = false;
+      const { room, next } = this.#recordsRead;
+      try {
+        const records = next < 0 ? this.#records.list() : [];
+        const response = await this.#send({ type: "shareRecords", records, after: Math.max(0, next) });
+        if (room === this.#recordsRead.room) this.#recordsRead.next = response.records!.next;
+        if (this.#records.add(response.records!.list)) this.#set({ records: this.#records.list() });
+      } catch {
+        // Left the room, or it closed, before it answered. Start over if it comes back.
+        if (room === this.#recordsRead.room) this.#recordsRead = { room: "", next: 0 };
+        if (this.#state.status === "closed" || this.#state.status === "replaced") break;
+      }
+      if (this.#recordsRead.room && room !== this.#recordsRead.room) this.#shareAgain = true;
+    } while (this.#shareAgain);
+    this.#sharing = false;
   }
 
   #keep(save: RoomSave): void {
@@ -305,23 +359,27 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
     if (stored) this.#saves.put(stored.save, Date.now() + this.#clockOffset);
   }
 
-  #request(request: Request): Promise<void> {
+  async #request(request: Request): Promise<void> {
+    await this.#send(request);
+  }
+
+  #send(request: Request): Promise<Response & { ok: true }> {
     const { status } = this.#state;
     if (status === "replaced") return Promise.reject(new GameError("replaced", "You are playing in another tab"));
     if (status === "closed") return Promise.reject(new GameError("closed", "The connection was closed"));
     return new Promise((resolve, reject) => {
       const pending: Pending = { id: randomId(12), request, resolve, reject };
       this.#pending.set(pending.id, pending);
-      if (status === "online") this.#send(pending);
+      if (status === "online") this.#emit(pending);
     });
   }
 
-  #send({ id, request }: Pending): void {
+  #emit({ id, request }: Pending): void {
     this.#socket.emit("request", id, request, (response: Response) => {
       const pending = this.#pending.get(id);
       if (!pending) return;
       this.#pending.delete(id);
-      if (response.ok) pending.resolve();
+      if (response.ok) pending.resolve(response);
       else pending.reject(new GameError(response.code, response.message));
     });
   }
