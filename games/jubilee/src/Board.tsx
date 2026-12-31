@@ -108,7 +108,7 @@ const stepsText = (steps: readonly Step[]) => `Walk on ${listed(steps)}.`;
 function describe(view: View, id: string): string {
   const { color, power } = cardOf(id);
   const end = view.idols[color].lesser ? "End on any of them." : `End on ${color}.`;
-  const what = power && (view.idols[color].greater ? power.text : `Locked until you own the greater ${color} idol: ${power.text}`);
+  const what = power && (view.idols[color].greater ? `Power: ${power.text}` : `Power, locked until you own the greater ${color} idol: ${power.text}`);
   return [stepsText(cardOf(id).steps), end, what].filter(Boolean).join(" ");
 }
 
@@ -599,9 +599,10 @@ function Purse({ view, spending }: { view: View; spending: boolean }) {
   return (
     <>
       {Array.from({ length: HEALTH }, (_, i) => (
-        <Thing key={i} id={`heart ${i}`} toy position={[x + (i - 1) * 0.55, 0, z - 0.35]}>
-          <Cutout icon={faHeart} size={0.46} thickness={i < view.health ? 0.16 : 0.03} color={i < view.health ? "#d6352c" : "#4a3a33"} />
-        </Thing>
+        // A new piece when it is lost, since solid shapes cannot be resized.
+        <Piece key={`${i} ${i < view.health}`} id={`heart ${i}`} position={[x + (i - 1) * 0.55, 0, z - 0.35]}>
+          <Cutout icon={faHeart} size={0.46} thickness={i < view.health ? 0.16 : 0.06} color={i < view.health ? "#d6352c" : "#4a3a33"} />
+        </Piece>
       ))}
       {/* Not loose pieces, or the stacks would keep toppling. */}
       {Array.from({ length: coins }, (_, i) => {

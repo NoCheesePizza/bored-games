@@ -110,16 +110,23 @@ export const cardFace = (id: string, { lesser, greater }: Idols): Face => ({
       printParagraph(c, "One step on any colour", { x: middle, y: h * 0.6, width: w * 0.6, height: h * 0.3, size: h * 0.075, color: INK, font: FONT });
       return;
     }
-    // Greyed out until it can be used.
-    const paint = greater ? CARVED[color] : "#8d8371";
-    printIcon(c, POWER_ICONS[id]!, { x: middle, y: h * 0.165, size: w * 0.26, color: paint });
-    printParagraph(c, power.name, { x: middle, y: h * 0.3, width: w * 0.64, height: h * 0.19, size: h * 0.078, color: greater ? INK : "#6b6252", font: FONT, weight: 700 });
-    printParagraph(c, power.text, { x: middle, y: h * 0.49, width: w * 0.62, height: h * (greater ? 0.46 : 0.33), size: h * 0.06, color: greater ? INK : "#6b6252" });
+    printParagraph(c, power.name, { x: middle, y: h * 0.045, width: w * 0.64, height: h * 0.19, size: h * 0.082, color: INK, font: FONT, weight: 700 });
+    // The power has a box of its own. Only that is greyed out and locked, as the walk can always be used.
+    const [left, top, width, height] = [w * 0.325, h * 0.25, w * 0.64, h * 0.715];
+    c.beginPath();
+    c.roundRect(left, top, width, height, w * 0.04);
+    c.fillStyle = greater ? "#fff6dc" : "#c9c4bb";
+    c.fill();
+    c.strokeStyle = greater ? CARVED[color] : "#8b857a";
+    c.lineWidth = w * 0.012;
+    if (!greater) c.setLineDash([w * 0.035, w * 0.025]);
+    c.stroke();
+    c.setLineDash([]);
+    printIcon(c, POWER_ICONS[id]!, { x: middle, y: h * 0.35, size: w * 0.22, color: greater ? CARVED[color] : "#8b857a" });
+    printParagraph(c, power.text, { x: middle, y: h * 0.455, width: width * 0.9, height: h * (greater ? 0.48 : 0.37), size: h * 0.06, color: greater ? INK : "#57524a" });
     if (greater) return;
-    c.fillStyle = "#6b6252";
-    c.fillRect(w * 0.29, h * 0.86, w * 0.71, h * 0.14);
-    printIcon(c, faLock, { x: w * 0.42, y: h * 0.93, size: h * 0.075, color: "#fff" });
-    printText(c, "Locked", { x: w * 0.7, y: h * 0.93, size: h * 0.07, maxWidth: w * 0.42, color: "#fff", font: "system-ui, sans-serif" });
+    printIcon(c, faLock, { x: w * 0.42, y: h * 0.905, size: h * 0.06, color: "#57524a" });
+    printText(c, "Power locked", { x: w * 0.69, y: h * 0.905, size: h * 0.055, maxWidth: w * 0.44, color: "#57524a", font: "system-ui, sans-serif" });
   },
 });
 
