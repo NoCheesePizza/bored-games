@@ -17,7 +17,7 @@ const VOTES = [
 const names = new Intl.ListFormat("en", { type: "conjunction" });
 
 /** Every vote as a stamp, and a large one once everyone agrees. */
-function Votes({ votes, voters }: { votes: number[]; voters: number }) {
+function Votes({ votes, voters, own }: { votes: number[]; voters: number; own?: number | null }) {
   const all = (test: (vote: number) => boolean) => voters > 1 && votes.length === voters && votes.every(test);
   const verdict = all((vote) => vote > 0)
     ? { text: "All agree", color: "var(--bg-good)" }
@@ -28,7 +28,7 @@ function Votes({ votes, voters }: { votes: number[]; voters: number }) {
     const { label, color } = VOTES.find(({ value }) => value === vote)!;
     return { text: label, color };
   });
-  return <Stamps label="Votes" stamps={stamps} verdict={verdict} />;
+  return <Stamps label="Votes" stamps={stamps} verdict={verdict} {...(own !== undefined && { own })} />;
 }
 
 export function Board(props: Props) {
@@ -157,7 +157,7 @@ function Voting({ view, config, me, player, canAct, act }: Props) {
                     {twins} {inTeams ? "teams" : "players"} wrote this
                   </small>
                 )}
-                <Votes votes={entry.votes} voters={entry.voters} />
+                <Votes votes={entry.votes} voters={entry.voters} own={entry.myVote} />
               </span>
               {mine ? (
                 <span className="bg-muted">{view.team.length > 1 ? "Your team's answer" : "Your answer"}</span>

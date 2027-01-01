@@ -18,7 +18,7 @@ Check here before building something for a game. How to add to it is in [AGENTS.
 | `PictureGrid` | Pictures to look through or choose from, such as a pile of cards. Give them `text` if their small print matters. |
 | `Picture` | One picture as large as fits. |
 | `ScoreTable` | Where everyone's points came from. Use it in a game's `Summary`. |
-| `AnswerList` | A sheet of numbered questions to type answers to, which says why an answer does not count, and keeps people off questions a teammate is on. |
+| `AnswerList` | A sheet of numbered questions to type answers to, which turn over one after another at first. It says why an answer does not count, and keeps people off questions a teammate is on. |
 | `useAnswerSheet` | Keeping an `AnswerList` in step with the game, for one player or a team filling it in together. |
 | `Tabs` | Switching between a few pages of one dialog or board. |
 | `ToggleChips` | Turning any number of short options on or off, all in view, such as letters. A setting with `many: true` uses it. |

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { faCheck } from "@fortawesome/free-solid-svg-icons";
 import { playSound } from "../sound.js";
+import { TurnOver } from "./effects.js";
 import { Icon } from "./icon.js";
 
 export interface SegmentedProps<T extends string | number> {
@@ -54,7 +55,10 @@ export interface AnswerListProps {
   onEditing?: (index: number | null) => void;
 }
 
-/** A sheet of numbered questions to type answers to. Enter jumps to the next one that needs an answer. */
+/** Quick, as everyone wants to start writing. */
+const QUESTION_PACE = 0.08;
+
+/** A sheet of numbered questions to type answers to, which turn over one after another at first. Enter jumps to the next one that needs an answer. */
 export function AnswerList({ questions, answers, problem, disabled, takenBy, onChange, onEditing }: AnswerListProps) {
   const list = useRef<HTMLOListElement>(null);
   /** The one being typed in, and the one left last. Nobody needs to hear that half a word is wrong. */
@@ -90,7 +94,7 @@ export function AnswerList({ questions, answers, problem, disabled, takenBy, onC
         const taken = takenBy?.(index);
         const state = taken ? "bg-answer-taken" : wrong ? "bg-answer-wrong" : answer.trim() ? "bg-answer-good" : "";
         return (
-          <li key={index} className={`${state} ${left === index && at !== index ? "bg-answer-left" : ""}`} data-lesson={`question ${index}`}>
+          <TurnOver key={index} order={index} pace={QUESTION_PACE} className={`${state} ${left === index && at !== index ? "bg-answer-left" : ""}`} data-lesson={`question ${index}`}>
             <label>
               <span className="bg-answer-question">
                 <b>{index + 1}</b> {question}
@@ -123,7 +127,7 @@ export function AnswerList({ questions, answers, problem, disabled, takenBy, onC
               )}
               <small>{taken || wrong}</small>
             </label>
-          </li>
+          </TurnOver>
         );
       })}
     </ol>

@@ -82,21 +82,20 @@ export interface StampsProps {
   stamps: { text: string; color: string }[];
   /** One more, much larger, such as when everyone agrees. */
   verdict?: { text: string; color: string } | null;
+  /** This player's own stamp, or null. Only the player who changes theirs hears it land. */
+  own?: string | number | null;
 }
 
 /** Small marks that land on something one by one, such as votes. They keep their place when they change. */
-export function Stamps({ label, stamps, verdict }: StampsProps) {
-  const heard = useRef<string | null>(null);
-  const now = JSON.stringify(stamps);
-  const agreed = useRef(!!verdict);
+export function Stamps({ label, stamps, verdict, own = null }: StampsProps) {
+  const before = useRef({ own, agreed: !!verdict });
   useEffect(() => {
-    if (heard.current !== null && heard.current !== now) playSound("stamp", 0.6);
-    heard.current = now;
-  }, [now]);
-  useEffect(() => {
-    if (verdict && !agreed.current) playSound("verdict");
-    agreed.current = !!verdict;
-  }, [!!verdict]);
+    if (own !== before.current.own) {
+      playSound("stamp", 0.6);
+      if (verdict && !before.current.agreed) playSound("verdict");
+    }
+    before.current = { own, agreed: !!verdict };
+  }, [own, !!verdict]);
   return (
     <span className="bg-stamps" role="group" aria-label={label}>
       {stamps.map(({ text, color }, i) => (
