@@ -77,7 +77,13 @@ export function Piece({ id, position, kind = "piece", data, grab = true, onTap, 
     for (let i = 0; i < b.numColliders(); ++i) b.collider(i).setCollisionGroups(on ? 0 : 0xffffffff);
   };
 
-  const lowest = () => (shape.current ? new Box3().setFromObject(shape.current).min.y : 0);
+  const lowest = () => {
+    const b = body.current;
+    if (!b || !solid) return shape.current ? new Box3().setFromObject(shape.current).min.y : 0;
+    const r = b.rotation();
+    const up = new Vector3(0, 1, 0).applyQuaternion(new Quaternion(r.x, r.y, r.z, r.w)).y;
+    return b.translation().y + Math.min(0, solid.height * up) - solid.radius * Math.sqrt(Math.max(0, 1 - up * up));
+  };
 
   const goTo = (next: "held" | "walk" | "wait" | "dive") => {
     const b = body.current;
@@ -94,6 +100,8 @@ export function Piece({ id, position, kind = "piece", data, grab = true, onTap, 
       const falling = b.bodyType() === DYNAMIC;
       dive.current = new Dive(table, shape.current, {
         foot: y - lowest(),
+        // Anything that glows around it does not make a splash.
+        ...(solid && { size: new Vector3(solid.radius * 2.4, solid.height, solid.radius * 2.4) }),
         ...(falling && { speed: new Vector3(v.x, v.y, v.z), turning: new Vector3(w.x, w.y, w.z) }),
       });
     }

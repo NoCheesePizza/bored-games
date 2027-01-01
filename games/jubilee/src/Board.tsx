@@ -478,10 +478,10 @@ function Everything({ view, canAct, act, draft, setDraft, look }: Props & Local)
       {tiles.map(
         (tile, cell) =>
           tile.locust && (
-            <Thing key={tile.locust} id={tile.locust} position={beside(placeOf(cell), ...LOCUST_SPOT)} toy sound="place">
+            <Piece key={tile.locust} id={tile.locust} kind="toy" position={beside(placeOf(cell), ...LOCUST_SPOT)} solid={{ radius: 0.26, height: 0.14 }}>
               <Glow color={LOCUST_GLOW} size={1.4} position={[0, 0.02, 0]} strength={0.85} breathing={0.25} />
               <Locust />
-            </Thing>
+            </Piece>
           ),
       )}
       {next?.id === "advance" && moves.map((flight) => <Path key={flight.locust} flight={flight} tiles={tiles} direction={next.direction!} />)}
@@ -778,9 +778,9 @@ function Purse({ view, layout, spending }: { view: View; layout: Layout; spendin
       {Array.from({ length: MOST_GOLD }, (_, i) => {
         const mine = i < view.gold;
         return (
-          <Thing key={i} id={`coin ${i}`} kind="coin" position={(mine ? purse : bank).at(i)} grab={mine && spending} toy={!mine || !spending} sound="coin">
+          <Piece key={i} id={`coin ${i}`} kind={mine && spending ? "coin" : "toy"} position={(mine ? purse : bank).at(i)} solid={COIN} sound="coin">
             <Disc radius={COIN.radius} height={COIN.height} color={i % 2 === 0 ? GOLD : "#d9b048"} />
-          </Thing>
+          </Piece>
         );
       })}
     </>

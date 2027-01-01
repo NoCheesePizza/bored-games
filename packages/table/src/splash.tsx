@@ -32,12 +32,12 @@ export class Dive {
   #deepest = 0;
 
   /** It goes on moving at `speed` and `turning`, so that nobody sees where one kind of falling takes over from the other. */
-  constructor(table: TableStore, object: Object3D | null, { foot = 0, speed = new Vector3(), turning = new Vector3() }: { foot?: number; speed?: Vector3; turning?: Vector3 } = {}) {
+  constructor(table: TableStore, object: Object3D | null, { size, foot = 0, speed = new Vector3(), turning = new Vector3() }: { size?: Vector3; foot?: number; speed?: Vector3; turning?: Vector3 } = {}) {
     this.#table = table;
     this.#foot = foot;
     this.#speed = speed.clone();
     this.#turning = turning.clone();
-    const { x, y, z } = object ? new Box3().setFromObject(object).getSize(new Vector3()) : new Vector3(0.5, 0, 0.5);
+    const { x, y, z } = size ?? (object ? new Box3().setFromObject(object).getSize(new Vector3()) : new Vector3(0.5, 0, 0.5));
     this.#height = y;
     this.#size = MathUtils.clamp(Math.max(x, z), 0.35, 1.6);
   }
