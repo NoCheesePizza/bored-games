@@ -63,8 +63,12 @@ it("explains what happened to the room, even after reopening the page", async ()
   await cat.joinRoom(code, "Cat");
   await second.joinRoom(code, "Bob");
   const colors = () => a.getState().room!.members.map((m) => [m.name, m.color]);
+  // Ann hears about others a moment after they do.
+  const members = (count: number) => until(a, (s) => s.room?.members.length === count);
+  await members(3);
   expect(colors()).toEqual([["Ann", 0], ["Cat", 1], ["Bob", 2]]);
   await cat.leaveRoom();
+  await members(2);
   expect(colors()).toEqual([["Ann", 0], ["Bob", 2]]); // nobody changes colour
   second.close();
   await gone(a, bob);
