@@ -40,6 +40,9 @@ is in [AGENTS.md](../../AGENTS.md). `games/lostcities` is a complete example.
 | `Cutout` | A flat wooden token in the shape of any Font Awesome icon. Goes inside a `Piece` or `Thing`. |
 | `HexTile` | A thick wooden tile with six sides and a flat top edge. `hexPlace` says where it goes, for the grids made by `hexagon` in `@bored/engine`. |
 | `HexGlow` | Lights up a `HexTile` and makes it tappable. A `DropZone` can glow this way with `hex`. |
+| `hexShore`, `isOffshore` | The `shore` and `open` water of a `sea` around an island of `HexTile`s. |
+| `Dock` | A wooden deck in the water, for everything beside the island. |
+| `Spot` | A small place to tap, such as where a road could go, where a `DropZone` has no piece to be dragged to it. |
 | `Slab` | A flat piece with rounded corners: a tile, board, plank or name plate. |
 | `Block` | Something unseen that pieces bump into. Piles have one already, and a `Slab` can be `solid`. |
 | `Disc` | A coin, counter or stepping stone. Set `solid` if pieces stand on it. |

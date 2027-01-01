@@ -1,0 +1,535 @@
+import { withBots, type BotLevel, type BotSeat, type PlayerId, type Random } from "@bored/engine";
+import { chances, GOODS, GRIDS } from "./map.js";
+import {
+  COSTS, covers, emptyBag, foundingSpots, hexholm, HAND_LIMIT, isFree, LONGEST_ROAD, BIGGEST_GUARD, neighboursOf, piecesLeft, rateOf, roadLength, roadSpots,
+  spotsFor, townSpots, type Action, type Bag, type Board, type Config, type Deal, type Piece, type View,
+} from "./rules.js";
+
+/** What a bot cares about, in points. Playing many whole games against each other decided the numbers. */
+export interface Taste {
+  /** For making goods faster. */
+  speed: number;
+  /** After this many throws, something is worth about a third of having it now. */
+  patience: number;
+  /** For a card whose kind is not known yet. */
+  card: number;
+  /** For each step towards the biggest guard. */
+  guard: number;
+  /** For each road in the longest row. */
+  road: number;
+  /** For the second and third best thing to build, next to the best. */
+  others: number;
+  /** For every good in the hand, and for every one above the limit. */
+  hand: number;
+  risk: number;
+  /** For building something now instead of waiting for better. */
+  eager: number;
+  /** A trade has to be worth at least this. */
+  margin: number;
+  /** How much it minds helping someone, for each point they have more than it has. */
+  envy: number;
+  /** For room to grow around a first village, and for what the bandit keeps others from making. */
+  room: number;
+  harm: number;
+}
+interface Habits extends Taste {
+  /** How far off its judgement can be, in points. */
+  sloppy: number;
+  /** How many roads ahead it looks. */
+  reach: number;
+  /** Offers in one turn. People have to answer all of them, so it asks only when it matters. */
+  offers: number;
+  /** Whether it suggests another deal instead of only saying no. */
+  haggles: boolean;
+  /** Whether it remembers what the others took. */
+  remembers: boolean;
+  /** Whether it goes after whoever is ahead, and stops trading with somebody about to win. */
+  watches: boolean;
+}
+
+type Seated = BotSeat<View, Config>;
+
+// ---- How long things take
+
+const indexes: readonly number[] = [0, 1, 2, 3, 4];
+const listed = (goods: Bag): number[] => GOODS.map((good) => goods[good]);
+const PRICE = { road: listed(COSTS.road), village: listed(COSTS.village), town: listed(COSTS.town), card: listed(COSTS.card) };
+const plus = (a: number[], b: number[], times = 1): number[] => a.map((value, i) => value + b[i]! * times);
+const LONGEST_WAIT = 90;
+
+/** After how many throws somebody probably has all of this, if they swap what they do not need with the supply. */
+function wait(cost: number[], goods: number[], income: number[], rates: number[]): number {
+  let [short, spare] = [0, 0];
+  for (const i of indexes) {
+    const over = goods[i]! - cost[i]!;
+    if (over < 0) short -= over;
+    else spare += Math.floor(over / rates[i]!);
+  }
+  if (spare >= short) return 0;
+  let [low, high] = [0, LONGEST_WAIT];
+  for (let step = 0; step < 8; ++step) {
+    const t = (low + high) / 2;
+    let missing = 0;
+    for (const i of indexes) {
+      const over = goods[i]! + income[i]! * t - cost[i]!;
+      missing -= over < 0 ? over : over / rates[i]!;
+    }
+    if (missing <= 0) high = t;
+    else low = t;
+  }
+  return high;
+}
+
+const NOTHING = [0, 0, 0, 0, 0];
+/** How fast somebody builds from nothing, about 1 for a good start. */
+const speedOf = (income: number[], rates: number[]): number =>
+  5 / (3 + wait(PRICE.village, NOTHING, income, rates)) + 5 / (3 + wait(PRICE.town, NOTHING, income, rates)) + 3 / (3 + wait(PRICE.card, NOTHING, income, rates)) + 2 / (3 + wait(PRICE.road, NOTHING, income, rates));
+
+/** What the tiles around a corner bring in with each throw. The bandit will not stay forever. */
+function harvestAt(board: Board, corner: number, times = 1): number[] {
+  const income = [0, 0, 0, 0, 0];
+  for (const i of GRIDS[board.size].corners[corner]!.tiles) {
+    const { land, number } = board.tiles[i]!;
+    if (land !== "barren") income[GOODS.indexOf(land)]! += (times * chances(number) * (board.bandit === i ? 0.6 : 1)) / 36;
+  }
+  return income;
+}
+function incomeOf(board: Board, player: PlayerId): number[] {
+  let income = NOTHING;
+  for (const [at, { owner, town }] of Object.entries(board.buildings)) if (owner === player) income = plus(income, harvestAt(board, Number(at), town ? 2 : 1));
+  return income;
+}
+const ratesOf = (board: Board, player: PlayerId): number[] => GOODS.map((good) => rateOf(board, player, good));
+/** The same rates with another village here. */
+function ratesWith(board: Board, rates: number[], corner: number): number[] {
+  const port = board.ports.find(({ edge }) => GRIDS[board.size].edges[edge]!.ends.includes(corner));
+  return port ? rates.map((rate, i) => (port.harbour === "any" ? Math.min(rate, 3) : port.harbour === GOODS[i] ? 2 : rate)) : rates;
+}
+
+// ---- What is worth doing
+
+/** Something to save up for. */
+interface Plan {
+  cost: number[];
+  /** In points, if it were there now. */
+  value: number;
+  /** What to build first, or null for a card. */
+  first: { what: Piece; at: number } | null;
+}
+/** Everything about a board that does not depend on the goods in the hand. */
+interface Outlook {
+  base: number;
+  plans: Plan[];
+  income: number[];
+  rates: number[];
+  points: number;
+}
+
+/** Free corners within so many roads, with the first road towards them. */
+function reachable(board: Board, me: PlayerId, reach: number): { corner: number; roads: number; first: number | null }[] {
+  const { corners, edges } = GRIDS[board.size];
+  const seen = new Map<number, { roads: number; first: number | null }>();
+  const mine = Object.entries(board.roads).flatMap(([edge, owner]) => (owner === me ? edges[Number(edge)]!.ends : []));
+  let now = [...new Set([...mine, ...Object.entries(board.buildings).flatMap(([at, { owner }]) => (owner === me ? [Number(at)] : []))])];
+  for (const corner of now) seen.set(corner, { roads: 0, first: null });
+  const passable = (corner: number) => (board.buildings[corner]?.owner ?? me) === me;
+  for (let roads = 1; roads <= reach; ++roads) {
+    const next: number[] = [];
+    for (const corner of now) {
+      if (!passable(corner)) continue;
+      for (const edge of corners[corner]!.edges) {
+        if (board.roads[edge] !== undefined) continue;
+        const end = edges[edge]!.ends.find((other) => other !== corner)!;
+        if (seen.has(end)) continue;
+        seen.set(end, { roads, first: seen.get(corner)!.first ?? edge });
+        next.push(end);
+      }
+    }
+    now = next;
+  }
+  return [...seen].flatMap(([corner, { roads, first }]) => (isFree(board, corner) ? [{ corner, roads, first }] : []));
+}
+
+interface Around {
+  view: View;
+  me: PlayerId;
+  goal: number;
+}
+
+function lookAt(board: Board, { view, me, goal }: Around, habits: Habits, extra = { points: 0, cards: 0, guards: 0 }): Outlook {
+  const { corners } = GRIDS[board.size];
+  const seat = view.seats[me]!;
+  const left = piecesLeft(board, me);
+  const income = incomeOf(board, me);
+  const rates = ratesOf(board, me);
+  const speed = speedOf(income, rates);
+
+  const length = roadLength(board, me);
+  const others = view.order.filter((id) => id !== me);
+  const rival = Math.max(0, ...others.map((id) => (board === view ? view.seats[id]!.road : roadLength(board, id))));
+  const mineNow = view.longestRoad === me;
+  const longest = length >= LONGEST_ROAD && (mineNow ? length >= rival : length > rival);
+  const built = Object.values(board.buildings).reduce((sum, { owner, town }) => sum + (owner === me ? (town ? 2 : 1) : 0), 0);
+  const landmarks = seat.cards?.filter(({ card }) => card === "landmark").length ?? 0;
+  const points = built + landmarks + (longest ? 2 : 0) + (view.biggestGuard === me ? 2 : 0) + extra.points;
+  /** Making goods matters less and less towards the end. */
+  const time = Math.max(0.15, (goal - points) / goal);
+  const faster = habits.speed * time;
+
+  const plans: Plan[] = [];
+  if (left.town > 0) {
+    for (const at of townSpots(board, me)) {
+      plans.push({ cost: PRICE.town, value: 1 + faster * (speedOf(plus(income, harvestAt(board, at)), rates) - speed), first: { what: "town", at } });
+    }
+  }
+  if (left.village > 0) {
+    for (const { corner, roads, first } of reachable(board, me, Math.min(habits.reach, left.road))) {
+      const gain = speedOf(plus(income, harvestAt(board, corner)), ratesWith(board, rates, corner)) - speed;
+      // Somebody else may get there first.
+      const contested = corners[corner]!.edges.some((edge) => board.roads[edge] !== undefined && board.roads[edge] !== me);
+      plans.push({
+        cost: plus(PRICE.village, PRICE.road, roads),
+        value: (1 + faster * gain) * (contested ? (roads > 0 ? 0.6 : 1.1) : 1),
+        first: first === null ? { what: "village", at: corner } : { what: "road", at: first },
+      });
+    }
+  }
+  const needed = Math.max(LONGEST_ROAD, rival + 1) - length;
+  if (!longest && needed <= Math.min(3, left.road)) {
+    const spot = roadSpots(board, me).find((edge) => roadLength({ ...board, roads: { ...board.roads, [edge]: me } }, me) > length);
+    if (spot !== undefined) plans.push({ cost: plus(NOTHING, PRICE.road, needed), value: (view.longestRoad ? 2.3 : 2) * 0.85 ** (needed - 1), first: { what: "road", at: spot } });
+  }
+  const guards = seat.guards + (seat.cards?.filter(({ card }) => card === "guard").length ?? 0) + extra.guards;
+  const best = Math.max(BIGGEST_GUARD - 1, ...others.map((id) => view.seats[id]!.guards));
+  const race = view.biggestGuard === me ? 0.3 : best - guards <= 2 ? habits.guard : habits.guard / 2;
+  if (view.deck > 0) plans.push({ cost: PRICE.card, value: habits.card + race, first: null });
+
+  const base = points + (points >= goal ? 100 : 0) + faster * speed + length * habits.road + (seat.cardCount + extra.cards) * (habits.card + race) * 0.9;
+  return { base, plans, income, rates, points };
+}
+
+/** What somebody with this board and these goods can look forward to, in points. */
+function worth({ base, plans, income, rates }: Outlook, goods: number[], habits: Habits, players: number): number {
+  let [first, second, third] = [0, 0, 0];
+  for (const { cost, value } of plans) {
+    const throws = wait(cost, goods, income, rates);
+    // Anything that cannot be done now has to wait for the next turn at least.
+    const now = value * Math.exp(-(throws === 0 ? 0 : throws + players / 2) / habits.patience);
+    if (now > first) [first, second, third] = [now, first, second];
+    else if (now > second) [second, third] = [now, second];
+    else if (now > third) third = now;
+  }
+  const count = goods.reduce((sum, n) => sum + n, 0);
+  return base + first + habits.others * (second + third * 0.6) + habits.hand * Math.min(count, HAND_LIMIT) - habits.risk * Math.max(0, count - HAND_LIMIT);
+}
+
+// ---- Choosing
+
+interface Mind extends Around {
+  habits: Habits;
+  random: Random;
+  goods: number[];
+  outlook: Outlook;
+  /** What these goods would be worth with the board as it is. */
+  judge: (goods: number[]) => number;
+  noise: () => number;
+}
+
+function think({ me, view, config, random }: Seated, habits: Habits): Mind {
+  const around: Around = { view, me, goal: config.goal };
+  const outlook = lookAt(view, around, habits);
+  return {
+    ...around, habits, random, outlook,
+    goods: listed(view.seats[me]!.goods ?? emptyBag()),
+    judge: (goods) => worth(outlook, goods, habits, view.order.length),
+    noise: () => (habits.sloppy * random.int(1000)) / 1000,
+  };
+}
+const withPiece = (board: Board, me: PlayerId, what: Piece, at: number): Board =>
+  what === "road"
+    ? { ...board, roads: { ...board.roads, [at]: me } }
+    : { ...board, buildings: { ...board.buildings, [at]: { owner: me, town: what === "town" } } };
+/** What the board would be worth with one more piece. */
+const afterPiece = (mind: Mind, what: Piece, at: number, goods: number[]): number =>
+  worth(lookAt(withPiece(mind.view, mind.me, what, at), mind, mind.habits), goods, mind.habits, mind.view.order.length);
+
+const best = <T>(items: readonly T[], score: (item: T) => number): { item: T; score: number } | null => {
+  let top: { item: T; score: number } | null = null;
+  for (const item of items) {
+    const value = score(item);
+    if (!top || value > top.score) top = { item, score: value };
+  }
+  return top;
+};
+
+/** What is known about somebody's goods. */
+const goodsOf = ({ view, habits }: Mind, player: PlayerId): number[] => {
+  const seat = view.seats[player]!;
+  return habits.remembers ? listed(view.guesses[player]!) : GOODS.map(() => seat.count / GOODS.length);
+};
+/** How much somebody has to be stopped. 1 for an ordinary opponent. */
+function threat({ view, me, habits, goal }: Mind, player: PlayerId): number {
+  if (!habits.watches) return 1;
+  const { points } = view.seats[player]!;
+  return Math.max(0.3, 1 + (points - view.seats[me]!.points) * 0.15) * (points >= goal - 2 ? 2 : 1);
+}
+
+function* found(mind: Mind): Generator<void, Action, void> {
+  const { view, me, habits, noise } = mind;
+  const { corners, edges } = GRIDS[view.size];
+  const income = incomeOf(view, me);
+  const rates = ratesOf(view, me);
+  const value = (corner: number) => speedOf(plus(income, harvestAt(view, corner)), ratesWith(view, rates, corner)) * 3 + noise();
+  if (view.phase.name === "found" && view.phase.village !== null) {
+    const from = view.phase.village;
+    /** The best place for a village this road could lead to. */
+    const leads = (edge: number) => {
+      const end = edges[edge]!.ends.find((other) => other !== from)!;
+      const further = corners[end]!.next.filter((corner) => corner !== from);
+      return Math.max(0, ...further.filter((corner) => isFree(view, corner)).map(value), ...further.flatMap((corner) => corners[corner]!.next.filter((next) => isFree(view, next)).map((next) => value(next) * 0.6)));
+    };
+    return { type: "build", what: "road", at: best(spotsFor(view, me, "road"), leads)!.item };
+  }
+  const starting = countVillages(view, me) > 0;
+  const top = best(foundingSpots(view), (corner) => {
+    // The second village also brings its first goods.
+    const goods = starting ? corners[corner]!.tiles.filter((i) => view.tiles[i]!.land !== "barren").length * 0.05 : 0;
+    const room = habits.watches ? Math.max(0, ...corners[corner]!.next.flatMap((next) => corners[next]!.next).filter((far) => far !== corner && isFree(view, far)).map((far) => harvestAt(view, far).reduce((sum, n) => sum + n, 0))) * habits.room : 0;
+    return value(corner) + goods + room;
+  })!;
+  return { type: "build", what: "village", at: top.item };
+}
+const countVillages = (board: Board, me: PlayerId) => Object.values(board.buildings).filter(({ owner }) => owner === me).length;
+
+function discard({ goods, judge, noise }: Mind, count: number): Action {
+  let left = goods;
+  for (let i = 0; i < count; ++i) {
+    left = best(indexes.filter((k) => left[k]! > 0).map((k) => left.map((n, j) => (j === k ? n - 1 : n))), (after) => judge(after) + noise())!.item;
+  }
+  return { type: "discard", goods: bagFrom(plus(goods, left, -1)) };
+}
+const bagFrom = (goods: number[]): Bag => Object.fromEntries(GOODS.map((good, i) => [good, goods[i]])) as Bag;
+
+/** What blocking a tile does, and who to rob there. */
+function bestTheft(mind: Mind): { tile: number; victim: PlayerId | null; score: number } {
+  const { view, me, noise } = mind;
+  const { corners } = GRIDS[view.size];
+  const options = view.tiles.flatMap(({ land, number }, tile) => {
+    if (tile === view.bandit) return [];
+    let harm = 0;
+    if (land !== "barren") {
+      for (const [at, { owner, town }] of Object.entries(view.buildings)) {
+        if (corners[Number(at)]!.tiles.includes(tile)) harm += (town ? 2 : 1) * chances(number) * (owner === me ? -1.4 : threat(mind, owner));
+      }
+    }
+    const victims = neighboursOf(view, tile).filter((id) => id !== me && view.seats[id]!.count > 0);
+    const victim = best(victims, (id) => {
+      const guess = goodsOf(mind, id);
+      const gain = indexes.reduce((sum, i) => sum + (guess[i]! / view.seats[id]!.count) * (mind.judge(plus(mind.goods, GOODS.map((_, j) => Number(i === j)))) - mind.judge(mind.goods)), 0);
+      return gain + threat(mind, id) * 0.15;
+    });
+    return [{ tile, victim: victim?.item ?? null, score: harm * mind.habits.harm + (victim?.score ?? 0) + noise() }];
+  });
+  return best(options, ({ score }) => score)!.item;
+}
+
+/** What a deal is worth to this player, who gives `give`. */
+function gain(mind: Mind, give: number[], want: number[], other: PlayerId): number {
+  const { view, habits, goal } = mind;
+  if (habits.watches && view.seats[other]!.points >= goal - 2) return -Infinity;
+  const ahead = Math.max(0, view.seats[other]!.points - view.seats[mind.me]!.points + 1);
+  return mind.judge(plus(plus(mind.goods, give, -1), want)) - mind.judge(mind.goods) - habits.envy * ahead;
+}
+
+const one = (i: number, count = 1) => GOODS.map((_, j) => (i === j ? count : 0));
+const sameDeal = (a: Deal, b: Deal) => GOODS.every((good) => a.give[good] === b.give[good] && a.want[good] === b.want[good]);
+
+/** A swap that does less than this is not worth asking everyone for. */
+const MATTERS = 0.18;
+/** An offer that helps, and that somebody might say yes to. */
+function bestOffer(mind: Mind): Deal | null {
+  const { view, me, goods, habits } = mind;
+  if (view.offered.length >= habits.offers) return null;
+  const others = view.order.filter((id) => id !== me && view.seats[id]!.count > 0 && !(habits.watches && view.seats[id]!.points >= mind.goal - 2));
+  if (others.length === 0) return null;
+  const now = mind.judge(goods);
+  const deals = indexes.flatMap((g) =>
+    indexes.flatMap((w) => {
+      if (g === w) return [];
+      const has = 1 - others.reduce((none, id) => none * (1 - Math.min(0.95, goodsOf(mind, id)[w]!)), 1);
+      // Nobody has it, by all that was seen.
+      if (habits.remembers && has < 0.15) return [];
+      return [1, 2].flatMap((count) => {
+        if (goods[g]! < count) return [];
+        const better = mind.judge(plus(plus(goods, one(g, count), -1), one(w))) - now;
+        const deal: Deal = { give: bagFrom(one(g, count)), want: bagFrom(one(w)) };
+        if (better < MATTERS || view.offered.some((old) => sameDeal(old, deal))) return [];
+        return [{ deal, score: better * has + mind.noise() * 0.3 }];
+      });
+    }),
+  );
+  return best(deals, ({ score }) => score)?.item.deal ?? null;
+}
+
+/** Answers somebody else's offer. */
+function answer(mind: Mind): Action | null {
+  const { view, me, habits, goods, noise } = mind;
+  const { offer, actor } = view;
+  if (!offer || !view.waiting.includes(me)) return null;
+  const [theirs, wanted] = [listed(offer.give), listed(offer.want)];
+  const able = covers(bagFrom(goods), offer.want);
+  if (able && gain(mind, wanted, theirs, actor) + noise() * 0.5 - habits.sloppy * 0.25 > habits.margin) return { type: "answer", offer: offer.id, yes: true };
+  if (habits.haggles) {
+    // They want this, so perhaps they give more or something else for it.
+    const has = goodsOf(mind, actor);
+    const counters = indexes.flatMap((w) =>
+      wanted[w]! > 0 && goods[w]! > 0
+        ? indexes.flatMap((g) =>
+            g === w ? [] : [1, 2].flatMap((count) => (has[g]! < count * 0.7 || (count === 1 && theirs[g]! > 0) ? [] : [{ give: one(w), want: one(g, count) }])),
+          )
+        : [],
+    );
+    // Something they can hardly say no to, rather than the most.
+    const top = best(counters, ({ give, want }) => gain(mind, give, want, actor) * (want.some((n) => n > 1) ? 0.6 : 1));
+    if (top && top.score > habits.margin * 2) return { type: "propose", give: bagFrom(top.item.give), want: bagFrom(top.item.want) };
+  }
+  return { type: "answer", offer: offer.id, yes: false };
+}
+
+/** Closes the best deal on the table, or waits for the others to answer. */
+function settle(mind: Mind): Action | "wait" | null {
+  const { view, habits, goods } = mind;
+  const deals = Object.entries(view.replies).flatMap(([other, reply]) => {
+    if (reply.kind === "no" || (reply.kind === "yes" && !view.offer)) return [];
+    const deal: Deal = reply.kind === "deal" ? { give: reply.want, want: reply.give } : view.offer!;
+    if (!covers(bagFrom(goods), deal.give)) return [];
+    return [{ other, id: reply.id, score: gain(mind, listed(deal.give), listed(deal.want), other) }];
+  });
+  if (view.waiting.length > 0) return "wait";
+  const top = best(deals, ({ score }) => score);
+  if (top && top.score > habits.margin) return { type: "trade", with: top.item.other, reply: top.item.id };
+  return view.offer ? { type: "withdraw" } : null;
+}
+
+const mayPlay = (mind: Mind, card: string) => !mind.view.played && !!mind.view.seats[mind.me]!.cards?.some((c) => c.card === card && !c.fresh);
+
+/** Plays a guard as soon as it helps. */
+function guard(mind: Mind): Action | null {
+  const { view, me, habits } = mind;
+  if (!mayPlay(mind, "guard")) return null;
+  const blocked = Object.entries(view.buildings).some(([at, { owner }]) => owner === me && GRIDS[view.size].corners[Number(at)]!.tiles.includes(view.bandit)) && view.tiles[view.bandit]!.land !== "barren";
+  const mine = view.seats[me]!.guards + 1;
+  const takes = view.biggestGuard !== me && mine >= BIGGEST_GUARD && view.order.every((id) => id === me || view.seats[id]!.guards < mine);
+  return blocked || takes || !habits.watches || view.phase.name === "build" ? { type: "play", card: "guard" } : null;
+}
+
+/** The roads that lead somewhere, and the best of them. */
+const bestRoad = (mind: Mind): { item: number; score: number } | null => {
+  const spots = new Set(mind.outlook.plans.flatMap(({ first }) => (first?.what === "road" ? [first.at] : [])));
+  const all = spots.size > 0 ? [...spots] : roadSpots(mind.view, mind.me).slice(0, 6);
+  return best(all, (at) => afterPiece(mind, "road", at, mind.goods) + mind.noise());
+};
+
+function* build(mind: Mind): Generator<void, Action | null, void> {
+  const { view, me, goods, habits, outlook, judge, noise } = mind;
+  const mayTrade = view.actor === view.turn;
+  const now = judge(goods);
+
+  const played = guard(mind);
+  if (played) return played;
+  if (mayPlay(mind, "crew") && piecesLeft(view, me).road >= 2 && outlook.plans.some(({ first }) => first?.what === "road")) return { type: "play", card: "crew" };
+  if (mayPlay(mind, "collector")) {
+    const option = best(indexes, (i) => {
+      const count = view.order.reduce((sum, id) => sum + (id === me ? 0 : goodsOf(mind, id)[i]!), 0);
+      return judge(plus(goods, one(i, Math.floor(count)))) - now + count * 0.05;
+    })!;
+    if (option.score > 0.45) return { type: "play", card: "collector", good: GOODS[option.item]! };
+  }
+  if (mayPlay(mind, "harvest")) {
+    const pairs = indexes.flatMap((a) => indexes.flatMap((b) => (b < a ? [] : [[a, b] as const])));
+    const able = pairs.filter(([a, b]) => covers(view.supply, bagFrom(plus(one(a), one(b)))));
+    const top = best(able, ([a, b]) => judge(plus(plus(goods, one(a)), one(b))));
+    if (top && top.score - now > 0.35) return { type: "play", card: "harvest", take: top.item.map((i) => GOODS[i]!) };
+  }
+
+  const deal = mayTrade ? settle(mind) : null;
+  if (deal === "wait") return null;
+  if (deal) return deal;
+
+  // Build whatever makes the future look best, if that is better than waiting.
+  const options = new Map<string, { action: Action; score: number }>();
+  for (const { first } of outlook.plans) {
+    const what = first?.what ?? "card";
+    const key = `${what} ${first?.at}`;
+    if (options.has(key) || !covers(bagFrom(goods), COSTS[what])) continue;
+    const left = plus(goods, PRICE[what], -1);
+    const score = first ? afterPiece(mind, first.what, first.at, left) : worth(lookAt(view, mind, habits, { points: 0, cards: 1, guards: 0 }), left, habits, view.order.length);
+    options.set(key, { action: first ? { type: "build", ...first } : { type: "buy" }, score: score + noise() });
+    yield;
+  }
+  const top = best([...options.values()], ({ score }) => score);
+  if (top && top.score + habits.eager > now) return top.item.action;
+
+  const offer = mayTrade ? bestOffer(mind) : null;
+  if (offer) return { type: "offer", ...offer };
+
+  // Swap with the supply if that completes something, or before too many goods get lost.
+  const swaps = indexes.flatMap((g) => indexes.flatMap((t) => (g !== t && goods[g]! >= outlook.rates[g]! && view.supply[GOODS[t]!] > 0 ? [{ g, t }] : [])));
+  const ready = outlook.plans.filter(({ cost }) => wait(cost, goods, outlook.income, outlook.rates) === 0);
+  const plan = best(ready, ({ value }) => value)?.item;
+  const swapped = ({ g, t }: { g: number; t: number }) => plus(plus(goods, one(g, outlook.rates[g]!), -1), one(t));
+  const swap = best(swaps, (each) => {
+    const after = swapped(each);
+    // Towards the plan, without giving away anything it needs.
+    const helps = plan && goods[each.t]! < plan.cost[each.t]! && after[each.g]! >= plan.cost[each.g]! ? 1 : 0;
+    return judge(after) + helps;
+  });
+  if (swap && swap.score > now + 0.02) return { type: "market", give: GOODS[swap.item.g]!, take: GOODS[swap.item.t]! };
+  return { type: "end" };
+}
+
+export const makeBot = (id: string, name: string, habits: Habits): BotLevel<View, Action, Config> => ({
+  id,
+  name,
+  *choose(seat) {
+    const { view, me } = seat;
+    const mind = think(seat, habits);
+    const { phase } = view;
+    yield;
+    switch (phase.name) {
+      case "found":
+        return yield* found(mind);
+      case "discard":
+        return phase.owes[me] ? discard(mind, phase.owes[me]) : null;
+      case "over":
+        return null;
+    }
+    if (view.actor !== me) return phase.name === "build" && view.actor === view.turn ? answer(mind) : null;
+    switch (phase.name) {
+      case "roll":
+        return guard(mind) ?? { type: "roll" };
+      case "bandit": {
+        const { tile, victim } = bestTheft(mind);
+        return { type: "bandit", tile, victim };
+      }
+      case "roads": {
+        const road = bestRoad(mind);
+        return road ? { type: "build", what: "road", at: road.item } : { type: "end" };
+      }
+      case "build":
+        return yield* build(mind);
+    }
+  },
+});
+
+const TASTE: Taste = { speed: 3, patience: 24, card: 0.5, guard: 0.35, road: 0.04, others: 0.35, hand: 0.03, risk: 0.06, eager: 0.3, margin: 0.06, envy: 0.02, room: 0.4, harm: 0.04 };
+
+/** Found by letting bots with slightly different tastes play each other, thousands of times. */
+const TUNED: Taste = { ...TASTE, speed: 2.33, patience: 15.9, card: 0.85, guard: 0.356, road: 0.0482, others: 0.31, room: 0.165, harm: 0.0326 };
+export const LEVELS = {
+  easy: { ...TASTE, sloppy: 1.2, reach: 2, offers: 1, haggles: false, remembers: false, watches: false },
+  medium: { ...TASTE, sloppy: 0.35, reach: 2, offers: 1, haggles: false, remembers: false, watches: true },
+  hard: { ...TUNED, sloppy: 0, reach: 3, offers: 2, haggles: true, remembers: true, watches: true },
+} satisfies Record<string, Habits>;
+
+export const hexholmWithBots = withBots(hexholm, [makeBot("easy", "Easy", LEVELS.easy), makeBot("medium", "Medium", LEVELS.medium), makeBot("hard", "Hard", LEVELS.hard)]);

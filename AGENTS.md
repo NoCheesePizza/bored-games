@@ -60,7 +60,7 @@ change the frame.
 ## Adding a game
 
 Copy `games/scattergories` for a flat game with typing and voting, `games/lostcities` for one on the 3D table,
-or `games/destinationdash` for a single-player one on the table with picture cards, dice and a text strip (`Tray`) underneath. `games/jubilee` is a single-player one on a hex grid
+or `games/destinationdash` for a single-player one on the table with picture cards, dice and a text strip (`Tray`) underneath. `games/hexholm` has pieces on the corners and edges of hexes, trading, and dialogs with steppers, and `games/jubilee` is a single-player one on a hex grid
 (`hexagon` and friends in `@bored/engine`, `HexTile` in `@bored/table`) where a move is tried out before it is sent.
 
 1. **Agree on the rules** with the user first: player count, turn order, hidden information, timers,

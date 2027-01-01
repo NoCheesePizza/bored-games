@@ -13,6 +13,8 @@ export { Flyer, type FlyerProps } from "./Flyer.js";
 export { Beacons, Glow, type BeaconsProps, type GlowProps } from "./glow.js";
 export type { SeaLook } from "./Sea.js";
 export { Grow } from "./Grow.js";
+export { Dock, hexShore, isOffshore, type DockArea, type HexIsland } from "./Island.js";
+export { Spot } from "./Spot.js";
 export { HexGlow, HexTile, hexPlace, type HexTileProps } from "./Hex.js";
 export { DAYLIGHT, Lamp, type LampProps, type TableLight } from "./light.js";
 export { Still } from "./Still.js";

@@ -1,5 +1,5 @@
 import { seededRandom } from "@bored/engine";
-import { Cutout, Glow, hexPlace, HexTile, Motes, Slab, Still, type Area, type Face, type SeaLook, type TableLight, type Vec3 } from "@bored/table";
+import { Cutout, Dock, Glow, hexPlace, hexShore, HexTile, isOffshore, Motes, Still, type Area, type Face, type SeaLook, type TableLight, type Vec3 } from "@bored/table";
 import { faCrown } from "@fortawesome/free-solid-svg-icons";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -30,36 +30,8 @@ export const SKIES: Record<Season, Partial<TableLight>> = {
   winter: { above: "#bccff5", below: "#4a5a78", ambient: 1.5, sun: { color: "#c8d9ff", intensity: 1, from: [-6, 10, -5] }, background: "#0e151f", cards: 0.35, print: 0.15 },
 };
 
-/** White on the island, and darker further from it. */
-const shore = (area: Area): Face => {
-  const [width, depth] = [area.right - area.left, area.near - area.far];
-  const STEPS = 40;
-  const REACH = 0.95;
-  return {
-    key: `jubilee shore ${Object.values(area).join()}`,
-    pixels: 768,
-    draw: (c, w, h) => {
-      c.fillStyle = "#000";
-      c.fillRect(0, 0, w, h);
-      c.scale(w / width, h / depth);
-      c.translate(-area.left, -area.far);
-      c.lineJoin = "round";
-      for (let i = 1; i <= STEPS; ++i) {
-        const light = Math.round((i / STEPS) * 255);
-        c.fillStyle = c.strokeStyle = `rgb(${light}, ${light}, ${light})`;
-        c.lineWidth = Math.max(0.01, (1 - i / STEPS) * REACH * 2);
-        for (const cell of CELLS) {
-          const [x, , z] = hexPlace(cell, RADIUS);
-          c.beginPath();
-          for (let k = 0; k < 6; ++k) c.lineTo(x + Math.cos((k * Math.PI) / 3) * RADIUS, z + Math.sin((k * Math.PI) / 3) * RADIUS);
-          c.closePath();
-          c.stroke();
-          c.fill();
-        }
-      }
-    },
-  };
-};
+const ISLAND = { key: "jubilee", places: CELLS.map((cell) => hexPlace(cell, RADIUS)), radius: RADIUS };
+const shore = hexShore(ISLAND);
 
 export const SEAS: Record<Season, SeaLook> = {
   spring: { deep: "#2c7c8c", shallow: "#7cccc0", sand: SAND, level: LEVEL, shore },
@@ -68,54 +40,15 @@ export const SEAS: Record<Season, SeaLook> = {
   winter: { deep: "#2a4a66", shallow: "#86a9be", sand: "#d3d9e0", level: LEVEL, shore, ice: 0.5 },
 };
 
-/** Where the beach ends. */
-const BEACH = 0.45;
-const SIDES = [1, 3, 5].map((k) => [Math.cos((k * Math.PI) / 6), Math.sin((k * Math.PI) / 6)] as const);
-
 /** Whether there is nothing but water here. */
-export const isOpenSea = (docks: Layout["docks"], x: number, z: number) =>
-  docks.every(({ position: [dx, , dz], size: [width, height] }) => Math.abs(x - dx) > width / 2 || Math.abs(z - dz) > height / 2) &&
-  CELLS.every((cell) => {
-    const [cx, , cz] = hexPlace(cell, RADIUS);
-    return SIDES.some(([nx, nz]) => Math.abs((x - cx) * nx + (z - cz) * nz) > (RADIUS * Math.sqrt(3)) / 2 + BEACH);
-  });
-
-const planks = (width: number, height: number): Face => ({
-  key: `jubilee dock ${width} ${height}`,
-  pixels: Math.min(1400, Math.round(width * 130)),
-  draw: (c, w, h) => {
-    const unit = w / width;
-    const count = Math.round(height / 0.42);
-    for (let i = 0; i < count; ++i) {
-      const [y, tall] = [(i * h) / count, h / count];
-      c.fillStyle = ["#5f4632", "#58402d", "#654b36", "#5b4430"][(i * 7 + Math.round(width)) % 4]!;
-      c.fillRect(0, y, w, tall);
-      c.strokeStyle = "rgba(25, 14, 6, .16)";
-      c.lineWidth = unit * 0.012;
-      for (let k = 1; k < 4; ++k) {
-        const wave = Math.sin(i * 2.3 + k) * tall * 0.12;
-        c.beginPath();
-        c.moveTo(0, y + (tall * k) / 4);
-        c.bezierCurveTo(w * 0.3, y + (tall * k) / 4 + wave, w * 0.6, y + (tall * k) / 4 - wave, w, y + (tall * k) / 4);
-        c.stroke();
-      }
-      c.fillStyle = "rgba(18, 10, 4, .55)";
-      c.fillRect(0, y, w, unit * 0.022);
-      for (const x of [0.13, width - 0.13]) {
-        c.beginPath();
-        c.arc(x * unit, y + tall / 2, unit * 0.022, 0, Math.PI * 2);
-        c.fill();
-      }
-    }
-  },
-});
+export const isOpenSea = (docks: Layout["docks"], x: number, z: number) => isOffshore(ISLAND, docks, x, z);
 
 /** Docks for the cards, and the ground that the tiles lie on. */
 export function Ground({ docks }: { docks: Layout["docks"] }) {
   return (
     <>
-      {docks.map(({ position: [x, , z], size }, i) => (
-        <Slab key={i} size={size} thickness={-LEVEL - 0.004} radius={0.07} color="#4d3826" face={planks(...size)} position={[x, LEVEL, z]} />
+      {docks.map((dock, i) => (
+        <Dock key={i} {...dock} level={LEVEL} />
       ))}
       <Still>
         {CELLS.map((cell, i) => (
