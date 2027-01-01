@@ -21,6 +21,7 @@ export {
   useClient,
   useClientState,
   type BoardProps,
+  type Ending,
   type GameUI,
   type Look,
   type Setting,

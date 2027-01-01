@@ -1,4 +1,4 @@
-import { faCoins, faMap, faMonument } from "@fortawesome/free-solid-svg-icons";
+import { faCoins, faFlag, faGem, faMap, faMonument } from "@fortawesome/free-solid-svg-icons";
 import { CARD_TEXTURE, defineGameUI, Icon, ScoreTable, type BoardProps } from "@bored/ui";
 import { lazy } from "react";
 import { COLORS, CROSSINGS_TO_END, mostCrossings, type Action, type Config, type View } from "./rules.js";
@@ -94,6 +94,15 @@ export const lostcitiesUI = defineGameUI<View, Action, Config>({
     "--bg-player-2": "#35d3f2",
     "--bg-player-3": "#ff7fd0",
     "--bg-player-4": "#b7f34a",
+  },
+  ending: ({ view, me, player }, won) => {
+    const crossed = view.order
+      .map((id) => ({ name: id === me ? "You" : player(id).name, times: view.crossings.filter((who) => who === id).length }))
+      .filter(({ times }) => times > 0);
+    return {
+      text: crossed.length > 0 ? `Bridge crossings: ${crossed.map(({ name, times }) => `${name} ${times}`).join(", ")}.` : undefined,
+      ...(won ? { icon: faGem, flurry: { motion: "burst", icons: [faGem, faCoins], colors: ["#5aa9ff", "#ffd84d", "#5fd38a", "#f4f4f4", "#ff6b5e"], count: 60 } } : { icon: faFlag }),
+    };
   },
   walkthrough: async () => (await import("./walkthrough.js")).walkthrough,
   howToPlay: (

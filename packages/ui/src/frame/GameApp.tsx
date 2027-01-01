@@ -45,8 +45,9 @@ function Screen({ games }: { games: GameUI[] }) {
     if (!result) setClosed(false);
   }, [!result]);
   const won = !!playerId && !!result?.winners.includes(playerId);
-  useSoundWhen("win", won);
-  useSoundWhen("end", !!result && !won);
+  // Other games have a whole screen for their ending, with a sound of its own.
+  useSoundWhen("win", won && !!ui?.endsInRoom);
+  useSoundWhen("end", !!result && !won && !!ui?.endsInRoom);
 
   if (!room) return <Home games={games} />;
   const learning = room.walkthrough && ui?.walkthrough && !room.walkthrough.skipped.includes(playerId!);

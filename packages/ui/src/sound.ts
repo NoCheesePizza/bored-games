@@ -105,6 +105,24 @@ const SOUNDS = {
   join: melody([392, 587], 0.09, 0.18, 0.14),
   /** That is not allowed. */
   refuse: [{ from: 190, to: 140, seconds: 0.14, volume: 0.22, shape: "triangle" }],
+  /** Everything worked out in the end. */
+  fanfare: [
+    ...[0, 0.14, 0.28].map((at): Note => ({ from: 523, at, seconds: 0.16, volume: 0.18, shape: "triangle" })),
+    ...[523, 659, 784, 1047].map((from): Note => ({ from, at: 0.44, seconds: 1.3, volume: 0.13, shape: "triangle" })),
+    ...melody([1568, 2093, 2637], 0.1, 0.5, 0.05).map((note) => ({ ...note, at: note.at! + 0.6 })),
+  ],
+  /** An icy gust. */
+  wind: [
+    { from: 300, to: 900, seconds: 1.6, volume: 0.3, shape: "noise" },
+    { from: 900, to: 260, at: 0.8, seconds: 1.8, volume: 0.28, shape: "noise" },
+    ...melody([392, 330, 262], 0.4, 0.9, 0.12),
+  ],
+  /** An engine coughs and stops. */
+  sputter: [
+    ...[0, 0.16, 0.36, 0.64, 1].map((at, i): Note => ({ from: 120 - i * 12, to: 60, at, seconds: 0.12, volume: 0.4, shape: "triangle" })),
+    { from: 500, to: 90, at: 1.1, seconds: 1, volume: 0.25, shape: "noise" },
+    { from: 330, to: 110, at: 1.1, seconds: 1, volume: 0.14 },
+  ],
   win: melody([523, 659, 784, 1047], 0.13, 0.45, 0.2),
   /** The game ended and you did not win. */
   end: melody([523, 440, 392], 0.16, 0.4, 0.16),

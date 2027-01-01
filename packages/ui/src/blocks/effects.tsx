@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type LiHTMLAttributes, type ReactNode } from "react";
+import type { IconDefinition } from "@fortawesome/free-solid-svg-icons";
 import { playSound } from "../sound.js";
+import { Icon } from "./icon.js";
 
 /** Whether to keep everything still: the player asked for it, or nobody is looking. */
 const still = () => typeof matchMedia === "undefined" || matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -159,5 +161,42 @@ export function ProgressDots({ done }: ProgressProps) {
         <span key={i} className={yes ? "bg-dot-done" : ""} />
       ))}
     </span>
+  );
+}
+
+/** Evenly spread numbers from 0 to 1 that look random and are the same every time. */
+const scatter = (i: number, salt: number) => ((i + 1) * [0.618, 0.755, 0.57, 0.437, 0.283][salt]! + salt * 0.37) % 1;
+
+export interface FlurryProps {
+  /** "burst" throws them up from the middle, "fall" drops them from above, and "fly" sends them across the screen. */
+  motion: "burst" | "fall" | "fly";
+  colors: string[];
+  /** Pictures to use instead of bits of paper. */
+  icons?: IconDefinition[];
+  count?: number;
+}
+
+/** Lots of small things flying about behind something else, such as confetti. Fills its container, and ends by itself. */
+export function Flurry({ motion, colors, icons = [], count = 48 }: FlurryProps) {
+  if (still()) return null;
+  return (
+    <div className={`bg-flurry bg-flurry-${motion}`} aria-hidden>
+      {Array.from({ length: count }, (_, i) => {
+        const style = {
+          "--x": scatter(i, 0),
+          "--y": scatter(i, 1),
+          "--size": 0.6 + scatter(i, 2),
+          "--wait": scatter(i, 3),
+          "--turn": scatter(i, 4) - 0.5,
+          color: colors[i % colors.length],
+        } as CSSProperties;
+        const icon = icons[i % icons.length];
+        return (
+          <span key={i} style={style}>
+            {icon ? <Icon icon={icon} /> : <i />}
+          </span>
+        );
+      })}
+    </div>
   );
 }

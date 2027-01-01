@@ -561,6 +561,40 @@ body { margin: 0; background: var(--bg-table); }
   .bg-app .bg-tabs button:hover:not([aria-pressed="true"]) { color: var(--bg-ink); border-color: var(--bg-field-line); }
 }
 
+/* How a game ended, over the table it ended on. */
+.bg-ending {
+  width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 1rem; border: none; overflow: hidden;
+  background: transparent; color: var(--bg-ink); outline: none;
+}
+.bg-ending[open] { display: grid; place-items: center; }
+.bg-ending::backdrop { background: rgb(0 0 0 / 0.62); }
+.bg-ending-lost::backdrop { backdrop-filter: grayscale(0.85); }
+.bg-ending-card {
+  position: relative; display: grid; justify-items: center; gap: 0.6rem; width: min(26rem, 100%); max-height: 100%; overflow: auto;
+  padding: 1.5rem 1.25rem; text-align: center; border: 1px solid var(--bg-line); border-radius: calc(var(--bg-radius) * 1.5);
+  background: var(--bg-surface);
+}
+.bg-ending-won .bg-ending-card { border-color: var(--bg-accent); }
+.bg-ending-card h2 { font-size: 1.9rem; line-height: 1.15; }
+.bg-ending-card p { text-wrap: balance; }
+.bg-ending-card .bg-button { margin-top: 0.6rem; }
+.bg-ending-icon {
+  display: grid; place-items: center; width: 5.5rem; height: 5.5rem; border-radius: 50%; font-size: 2.4rem;
+  background: var(--bg-sunken); border: 3px solid currentColor; color: var(--bg-accent);
+}
+.bg-ending-lost .bg-ending-icon { color: var(--bg-danger); }
+.bg-ending-rays {
+  position: absolute; left: 50%; top: 50%; width: 180vmax; height: 180vmax; margin: -90vmax; border-radius: 50%; opacity: 0.16; pointer-events: none;
+  background: repeating-conic-gradient(var(--bg-accent) 0 9deg, transparent 9deg 24deg);
+  mask: radial-gradient(closest-side, black, transparent 62%);
+}
+.bg-ending-lights { position: absolute; inset: 0; pointer-events: none; }
+.bg-ending-lights i { position: absolute; inset: 0; opacity: 0.35; background: radial-gradient(75% 90% at 0 40%, var(--light), transparent); }
+.bg-ending-lights i + i { background: radial-gradient(75% 90% at 100% 40%, var(--light), transparent); }
+.bg-flurry { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.bg-flurry span { position: absolute; left: 50%; top: 50%; opacity: 0; font-size: calc(var(--size) * 1.1rem); }
+.bg-flurry i { display: block; width: 0.55em; height: 0.9em; border-radius: 0.1em; background: currentColor; }
+
 /* Small reactions. Each can be taken out by itself, and none of them plays for people who asked for less motion. */
 @media (prefers-reduced-motion: no-preference) {
   /* The timer, in the last seconds. */
@@ -615,6 +649,43 @@ body { margin: 0; background: var(--bg-table); }
   .bg-points-won { animation: bg-won 0.6s ease-in; }
   @keyframes bg-hop { 25% { translate: 0 -0.35rem; scale: 1.35; } 55% { translate: 0; scale: 0.92; } 75% { translate: 0 -0.12rem; } }
   @keyframes bg-won { from { opacity: 0; translate: 2.4rem -0.2rem; } 25% { opacity: 1; translate: 1.8rem -0.35rem; } 85% { opacity: 1; } to { opacity: 0; translate: 0; } }
+
+  /* The end of a game. */
+  .bg-ending::backdrop { animation: bg-fade 0.5s; }
+  .bg-ending-card { animation: bg-ending-in 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) backwards; }
+  .bg-ending-lost .bg-ending-card { animation: bg-ending-drop 0.7s ease-out backwards; }
+  .bg-ending-won .bg-ending-icon { animation: bg-stamp 0.4s 0.3s cubic-bezier(0.5, 0, 0.9, 0.6) backwards; }
+  .bg-ending-lost .bg-ending-icon { animation: bg-shake 0.35s 0.7s; }
+  /* It cannot be pressed by accident with a click that was meant for the table. */
+  .bg-ending-card .bg-button { animation: bg-ending-ready 0.4s 0.7s backwards; }
+  .bg-ending-rays { animation: bg-ending-rays 60s linear infinite, bg-fade 1s; }
+  .bg-ending-lights i { animation: bg-ending-light 1.6s ease-in-out 8 both; }
+  .bg-ending-lights i + i { animation-delay: 0.8s; }
+  @keyframes bg-ending-in { from { opacity: 0; scale: 0.6; } }
+  @keyframes bg-ending-drop { from { opacity: 0; translate: 0 -2rem; } }
+  @keyframes bg-ending-ready { from { opacity: 0; visibility: hidden; } }
+  @keyframes bg-ending-rays { to { rotate: 360deg; } }
+  @keyframes bg-ending-light { 0%, 100% { opacity: 0.05; } 50% { opacity: 0.6; } }
+
+  /* --x, --y and --wait go from 0 to 1, and --turn from -0.5 to 0.5. */
+  .bg-flurry-burst span { --far: calc((var(--x) - 0.5) * 110vw); --high: calc(-15vh - var(--y) * 40vh); animation: bg-burst calc(2.6s + var(--size) * 0.9s) calc(0.25s + var(--wait) * 0.5s) both; }
+  @keyframes bg-burst {
+    0% { opacity: 0; translate: 0 0; rotate: 0deg; animation-timing-function: cubic-bezier(0.1, 0.7, 0.4, 1); }
+    5% { opacity: 1; }
+    32% { translate: calc(var(--far) * 0.75) var(--high); rotate: calc(var(--turn) * 900deg); animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.7); }
+    85% { opacity: 1; }
+    100% { opacity: 0; translate: var(--far) 60vh; rotate: calc(var(--turn) * 2400deg); }
+  }
+  .bg-flurry-fall span { left: calc(var(--x) * 100%); top: -2rem; animation: bg-fall calc(7s - var(--size) * 2s) calc(var(--wait) * 5s) ease-in-out 3 both; }
+  @keyframes bg-fall {
+    0% { opacity: 0; translate: 0 0; }
+    10% { opacity: 0.9; }
+    50% { translate: calc(var(--turn) * 9rem) 55vh; }
+    90% { opacity: 0.9; }
+    100% { opacity: 0; translate: 0 108vh; rotate: calc(var(--turn) * 720deg); }
+  }
+  .bg-flurry-fly span { left: -3rem; top: calc(10% + var(--y) * 85%); font-size: calc(var(--size) * 2rem); animation: bg-fly calc(4.5s - var(--size) * 1.4s) calc(0.3s + var(--wait) * 2.5s) ease-in both; }
+  @keyframes bg-fly { 0% { opacity: 0; } 10%, 90% { opacity: 1; } 100% { opacity: 0; translate: calc(100vw + 5rem) calc(-10vh + var(--turn) * 20vh); } }
 
   .bg-progress-ring { transition: --done 0.3s; }
   .bg-dots span { transition: background 0.2s; }

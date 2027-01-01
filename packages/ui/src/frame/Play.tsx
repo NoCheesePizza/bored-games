@@ -17,6 +17,7 @@ import {
   looksOf,
 } from "./context.js";
 import { Curtain } from "./Curtain.js";
+import { EndingScreen } from "./EndingScreen.js";
 import { GestureProvider, type GestureLink } from "./gestures.js";
 import { PersonalSettingsDialog } from "./PersonalSettings.js";
 import { SeatChoice } from "./SeatChoice.js";
@@ -30,11 +31,14 @@ export function Play({ room, ui, onClose }: { room: RoomSnapshot; ui: GameUI; on
   const { playerId } = useClientState();
   const attempt = useAttempt();
   const [dialog, setDialog] = useState<"menu" | "rules" | "summary" | "settings" | null>(null);
+  /** Whether this player has yet to see how the game ended. Someone who comes back later does not need to. */
+  const [ending, setEnding] = useState(false);
   const [ended, setEnded] = useState(!!room.game!.result);
   const game = room.game!;
   if (!!game.result !== ended) {
     setEnded(!!game.result);
-    setDialog(game.result && ui.Summary ? "summary" : null);
+    setDialog(null);
+    setEnding(!!game.result);
   }
   const player = playerInfo(room, playerId);
   const players = game.players.map(player);
@@ -127,7 +131,7 @@ export function Play({ room, ui, onClose }: { room: RoomSnapshot; ui: GameUI; on
             <SkipButton player={p} />
           </div>
         ))}
-        {game.result && (
+        {game.result && !ending && (
           <div className="bg-panel">
             <span>{game.result.reason ?? "The game is over."}</span>
             <span className="bg-row">
@@ -152,6 +156,16 @@ export function Play({ room, ui, onClose }: { room: RoomSnapshot; ui: GameUI; on
         </BoardGuard>
       </main>
 
+      {ending && (
+        <EndingScreen
+          ui={ui}
+          board={board}
+          onDone={() => {
+            setEnding(false);
+            if (ui.Summary) setDialog("summary");
+          }}
+        />
+      )}
       {dialog === "menu" && (
         <Dialog title={room.gameInfo.name} onClose={() => setDialog(null)}>
           <Invite code={room.code} />

@@ -107,6 +107,8 @@ afterEach(async () => {
   await server.close();
 });
 
+const ACKNOWLEDGE = /See the scores|Continue/;
+
 /** One player's whole screen. */
 function open(profile: string) {
   // Everyone here shares one page, but a new player starts from the beginning.
@@ -161,16 +163,23 @@ it("goes from an empty page to a finished game and back", async () => {
   await ann.press("Step");
   await ann.see("You won!");
   await bob.see("Ann won");
+  // Everyone says for themselves that they have seen how it ended.
+  expect(ann.view.queryByRole("button", { name: "Back to room" })).toBeNull();
+  await ann.button(ACKNOWLEDGE);
+  expect(await problems(ann.container)).toEqual([]);
+  await ann.press(ACKNOWLEDGE);
   await ann.press("Back to room");
   await ann.see("You won!");
   await ann.press("Start game");
   await ann.press("Step"); // Bob was still looking at the last game
   await bob.press("Step");
   await ann.press("Step");
+  await bob.press(ACKNOWLEDGE);
   await bob.press("Scores");
   await bob.see("After 2 games");
   expect(bob.view.queryByRole("button", { name: "Reset" })).toBeNull(); // only the host can
   await bob.press("Close");
+  await ann.press(ACKNOWLEDGE);
   await ann.press("Back to room");
   await bob.press("Back to room");
   await bob.see("Waiting for Ann to start");
@@ -319,7 +328,9 @@ it("lets the host skip someone who is gone, and warns before starting without th
   expect(await problems(ann.container)).toEqual([]);
   await ann.press("Skip turn");
   await cat.press("Step");
+  await cat.press(ACKNOWLEDGE);
   await cat.press("Back to room");
+  await ann.press(ACKNOWLEDGE);
   await ann.press("Back to room");
   const ask = vi.fn(() => false);
   vi.stubGlobal("confirm", ask);

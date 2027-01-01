@@ -32,6 +32,7 @@ Check here before building something for a game. How to add to it is in [AGENTS.
 | `SplitFlap` | One large letter that rattles into place, like a board at an old airport. |
 | `TurnOver` | Items of a list that lie face down and turn over one after another. |
 | `Stamps` | Small marks that land on something one by one, such as votes, with a large one for a verdict. |
+| `Flurry` | Lots of small things flying about behind something, such as confetti. The `ending` of a game uses it. |
 | `Points` | A score in `PlayerStatus` that hops when it goes up. |
 | `ProgressRing`, `ProgressDots` | How far someone is, as a ring with a number, or with one dot for each step. In `PlayerStatus`, put them in a `bg-row bg-progress-line`, which fits phones. |
 | `TotalsTable` | Everyone's points over every game since the last reset, from `totals` in `BoardProps`. |
@@ -50,7 +51,7 @@ Not built yet, so the first game to need one should add it: hex cells.
 
 `playSound(name)` plays a shared sound, and `useSoundWhen(name, value)` plays one when a number goes up or
 a condition becomes true. The names are in `src/sound.ts`: `click`, `pick`, `card`, `flick`, `place`, `steps`, `knock`, `splash`, `coin`,
-`chime`, `clink`, `alarm`, `crash`, `rumble`, `takeoff`, `stamp`, `verdict`, `turn`, `join`, `refuse`, `win` and `end`. Sounds are described as notes, so add new ones there
+`chime`, `clink`, `alarm`, `crash`, `rumble`, `takeoff`, `stamp`, `verdict`, `turn`, `join`, `refuse`, `fanfare`, `wind`, `sputter`, `win` and `end`. Sounds are described as notes, so add new ones there
 instead of audio files. Players can turn sound off in the bar or in their settings.
 
 These already play by themselves: buttons, grid cells, refused moves, someone joining, your turn, the end of
@@ -74,7 +75,8 @@ saved games, status bar, pausing, game over and connection messages. A game plug
 | `walkthrough` | Loads the lessons that teach the game by playing it, made with `defineWalkthrough` from `@bored/engine`. The host starts them from the room. |
 | `Status` | Replaces "Your turn" in the bar, for example "Round 2 of 5" |
 | `PlayerStatus` | Shown next to each player's name, such as their score |
-| `Summary` | Score details, which open when the game ends |
+| `ending` | What to change about the screen that says how and why the game ended, which each player closes with a button: its `icon`, `title`, `text`, `sound`, `flurry` and `lights`. Without it, winners get a trophy and confetti. The `reason` comes from the rules. |
+| `Summary` | Score details, which open after that |
 | `theme` | Overrides for the `--bg-*` variables in `src/styles.css` |
 | `edgeToEdge` | Lets the board touch the edges, for a 3D table |
 | `endsInRoom` | Goes straight back to the room when the game ends, for games with no final board worth looking at |

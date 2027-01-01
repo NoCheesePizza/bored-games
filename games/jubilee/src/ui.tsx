@@ -1,5 +1,5 @@
 import { CARD_TEXTURE, defineGameUI, Icon, type BoardProps } from "@bored/ui";
-import { faCoins, faHeart, faMonument, faSun } from "@fortawesome/free-solid-svg-icons";
+import { faCoins, faHeart, faHourglassEnd, faLeaf, faMonument, faSnowflake, faSun } from "@fortawesome/free-solid-svg-icons";
 import { lazy } from "react";
 import { COLORS } from "./cards.js";
 import { CALAMITIES, HEALTH, IDOL_COST, MOST_GOLD, YEARS, type Action, type Config, type View } from "./rules.js";
@@ -45,6 +45,16 @@ export const jubileeUI = defineGameUI<View, Action, Config>({
     "--bg-danger": "#ffb4a8",
     "--bg-good": "#a9d98c",
     "--bg-player-1": "#ffa366",
+  },
+  ending: ({ view }, won) => {
+    if (won) return { icon: faSun, title: "Jubilee!", flurry: { motion: "burst", icons: [faSun, faLeaf, faCoins], colors: ["#f0c667", "#a9d98c", "#ffa366"] } };
+    if (view.health <= 0) return { icon: faSnowflake, title: "Winter took you", sound: "wind", flurry: { motion: "fall", icons: [faSnowflake], colors: ["#e8f4ff", "#a9cfec"] } };
+    return {
+      icon: faHourglassEnd,
+      title: "Out of time",
+      text: `You built ${greater(view)} of the ${COLORS.length} greater idols.`,
+      flurry: { motion: "fall", icons: [faLeaf], colors: ["#d98a3d", "#b5532f", "#d9b44a"], count: 24 },
+    };
   },
   walkthrough: async () => (await import("./walkthrough.js")).walkthrough,
   howToPlay: (

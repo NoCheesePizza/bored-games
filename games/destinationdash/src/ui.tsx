@@ -1,5 +1,5 @@
 import { CARD_TEXTURE, defineGameUI, Icon, type BoardProps } from "@bored/ui";
-import { faGasPump, faPlane, faPlaneDeparture, faUser } from "@fortawesome/free-solid-svg-icons";
+import { faGasPump, faPlane, faPlaneArrival, faPlaneDeparture, faPlaneSlash, faUser } from "@fortawesome/free-solid-svg-icons";
 import { lazy } from "react";
 import { SEATS, type Action, type Config, type View } from "./rules.js";
 
@@ -45,6 +45,15 @@ export const destinationdashUI = defineGameUI<View, Action, Config>({
     "--bg-good": "#93d9a5",
     "--bg-player-1": "#8fd0ff",
   },
+  ending: ({ view }, won) =>
+    won
+      ? {
+          icon: faPlaneArrival,
+          title: "You made it!",
+          text: `With ${view.planes} ${view.planes === 1 ? "plane" : "planes"} to spare.`,
+          flurry: { motion: "fly", icons: [faPlane], colors: ["#8fd0ff", "#f0d98c", "#93d9a5", "#f8f8e6"], count: 30 },
+        }
+      : { icon: faPlaneSlash, title: "Grounded", sound: "sputter" },
   walkthrough: async () => (await import("./walkthrough.js")).walkthrough,
   howToPlay: (
     <>

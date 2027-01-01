@@ -1,6 +1,6 @@
 import { HAND_RANKS } from "@bored/engine";
 import { CARD_TEXTURE, defineGameUI, Icon, type BoardProps } from "@bored/ui";
-import { faCheck, faStar, faVault } from "@fortawesome/free-solid-svg-icons";
+import { faCheck, faCoins, faHandcuffs, faSackDollar, faStar, faVault } from "@fortawesome/free-solid-svg-icons";
 import { lazy } from "react";
 import { CHALLENGES, SPECIALISTS } from "./cards.js";
 import { CHIP_COLORS, type Action, type Config, type View } from "./rules.js";
@@ -75,6 +75,12 @@ export const thegangUI = defineGameUI<View, Action, Config>({
     "--bg-danger": "#ffb0a4",
     "--bg-good": "#93d9a5",
     "--bg-player-1": "#ff9f80",
+  },
+  ending: ({ view }, won) => {
+    const text = `It took ${view.heist} ${view.heist === 1 ? "heist" : "heists"}.`;
+    return won
+      ? { icon: faSackDollar, title: "You got away with it!", text, flurry: { motion: "burst", icons: [faCoins], colors: ["#f0bf55", "#ffd98a", "#d99a2b"], count: 60 } }
+      : { icon: faHandcuffs, title: "Busted!", sound: "alarm", lights: ["#ff3b30", "#2f6bff"] };
   },
   walkthrough: async () => (await import("./walkthrough.js")).walkthrough,
   howToPlay: (

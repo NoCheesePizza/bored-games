@@ -12,7 +12,8 @@ import {
   type ReactNode,
 } from "react";
 import type { Looks, Prefs } from "../prefs.js";
-import { playSound } from "../sound.js";
+import { playSound, type Sound } from "../sound.js";
+import type { FlurryProps } from "../blocks/effects.js";
 import { useToast } from "../blocks/basics.js";
 import { playerColor, type PlayerInfo } from "../blocks/players.js";
 
@@ -78,6 +79,19 @@ export function looksOf(ui: GameUI, prefs: Prefs): Looks {
   return Object.fromEntries((ui.looks ?? []).map(({ key, options }) => [key, (options.find((o) => o.value === chosen?.[key]) ?? options[0]!).value]));
 }
 
+/** How the last moment of a game is shown. */
+export interface Ending {
+  icon: IconDefinition;
+  title: string;
+  /** One more line, below the `reason` from the rules. */
+  text?: string;
+  sound: Sound;
+  /** What flies around behind it, or null for nothing. */
+  flurry: FlurryProps | null;
+  /** Two colours that light the screen in turn, such as those of a police car. */
+  lights?: [string, string];
+}
+
 /** The browser half of a game. Only `id` and `Board` are required. */
 export interface GameUI<View = any, Action = any, Config = any> {
   /** The same id as in the game's rules. */
@@ -103,6 +117,8 @@ export interface GameUI<View = any, Action = any, Config = any> {
   PlayerStatus?: ComponentType<BoardProps<View, Action, Config> & { id: PlayerId }>;
   /** Details for the end of the game, such as a ScoreTable. Opens by itself when the game ends. */
   Summary?: ComponentType<BoardProps<View, Action, Config>>;
+  /** What to change about the screen that says how the game ended. `won` is how this player did, or for people watching, whether anyone won. */
+  ending?: (props: BoardProps<View, Action, Config>, won: boolean) => Partial<Ending>;
   /** Go straight back to the room when the game ends, for games with nothing left to look at. */
   endsInRoom?: boolean;
   /** Override the shared look, for example `{ "--bg-accent": "#b3261e" }`. */
