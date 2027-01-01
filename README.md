@@ -25,7 +25,7 @@ npm run check   # type check, tests and build
 Open the website twice, once with `?player=2`, to play against yourself. A phone on the same Wi-Fi
 can open the network address that `npm run dev` prints.
 
-**Adding a game?** Start with [AGENTS.md](AGENTS.md). `games/tictactoe` is a small complete example.
+**Adding a game?** Start with [AGENTS.md](AGENTS.md). `games/scattergories` is a complete example to start from.
 
 **Changing the Scattergories questions?** Edit the Google Docs, run `npm run bank -w @bored/game-scattergories`,
 then commit and deploy.

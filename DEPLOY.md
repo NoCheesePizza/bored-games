@@ -24,7 +24,7 @@ the finished run, usually `https://<owner>.github.io/bored-games/`.
 ## Turning games on and off
 
 In Render, open the service's **Environment** page and set `ENABLED_GAMES` to a comma-separated list
-such as `tictactoe,wordgame`. Remove it to run every game. Saving restarts the server, so players will
+such as `lostcities,jubilee`. Remove it to run every game. Saving restarts the server, so players will
 need to load their save in a new room.
 
 ## Good to know
