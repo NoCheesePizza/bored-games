@@ -55,7 +55,6 @@ export class Dive {
       turned.premultiply(new Quaternion().setFromAxisAngle(this.#axis, 1.1 * delta));
       if (this.#seconds < SINK_SECONDS) return false;
       this.#deepest = at.y;
-      this.#table.splash(at, this.#size * 0.5);
       this.#next("rise");
     } else {
       const t = Math.min(1, this.#seconds / RISE_SECONDS);
@@ -75,7 +74,7 @@ export class Dive {
 const SPLASHES = 5;
 const DROPS = "#eefaff";
 
-/** The drops that fly up. `Sea` draws the ripples. */
+/** The drops that fly up. */
 export function Splashes() {
   const table = useTable();
   const [made, setMade] = useState({ count: 0, places: Array.from({ length: SPLASHES }, () => ({ x: 0, z: 0, size: 1, when: 0 })) });

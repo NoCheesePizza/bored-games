@@ -469,7 +469,7 @@ function Everything({ view, canAct, act, draft, setDraft, look }: Props & Local)
           >
             <Grow to={tile.plant ? GROWN[season] : WAITING}>
               {tile.plant && <Glow color={eaten.includes(cell) ? DANGER_LIGHT : PLANT_GLOW} size={1} position={[0, 0.03, 0]} strength={tile.picked ? 0 : 0.9} breathing={0.25} />}
-              <Sprout gold={goldOn(tiles, cell)} />
+              <Sprout gold={season === "autumn" ? goldOn(tiles, cell) : 0} />
             </Grow>
           </Piece>
         ) : null,
@@ -657,12 +657,7 @@ function Dice({ shown, places }: { shown: Calamity | undefined; places: Layout["
 }
 
 const LOCUST_SPOT = [-0.05, 0.05] as const;
-const Locust = () => (
-  <>
-    <Disc radius={0.36} height={0.05} color="#f3dcc4" />
-    <Cutout icon={faLocust} size={0.62} thickness={0.12} color="#8c1f18" position={[0, 0.05, 0]} />
-  </>
-);
+const Locust = () => <Cutout icon={faLocust} size={0.66} thickness={0.14} color="#ffc08a" />;
 
 /** Shows where a locust is about to fly, with its ghost on the tile where it lands. */
 function Path({ flight: { locust, cells, dies }, tiles, direction }: { flight: Flight; tiles: View["tiles"]; direction: number }) {
@@ -705,7 +700,7 @@ function Path({ flight: { locust, cells, dies }, tiles, direction }: { flight: F
 /** In front of a locust that is there already. */
 const CROWDED_SPOT = [-0.05, 0.58] as const;
 
-/** A plant in a pale pot, which nothing that grows on the tiles has. It carries the gold that it will give. */
+/** A plant in a pale pot, which nothing that grows on the tiles has. In autumn it carries the gold that it will give. */
 function Sprout({ gold }: { gold: number }) {
   return (
     <group>
@@ -728,10 +723,14 @@ function Sprout({ gold }: { gold: number }) {
         </mesh>
       ))}
       {Array.from({ length: gold }, (_, i) => (
-        <mesh key={i} position={[(i - (gold - 1) / 2) * 0.23, 0.52, 0]} castShadow>
-          <sphereGeometry args={[0.1, 14, 10]} />
-          <meshStandardMaterial color={GOLD} emissive={GOLD} emissiveIntensity={0.5} roughness={0.4} />
-        </mesh>
+        <group key={i} position={[(i - (gold - 1) / 2) * 0.23, 0.52, 0]}>
+          <Grow from={0} to={1}>
+            <mesh castShadow>
+              <sphereGeometry args={[0.1, 14, 10]} />
+              <meshStandardMaterial color={GOLD} emissive={GOLD} emissiveIntensity={0.5} roughness={0.4} />
+            </mesh>
+          </Grow>
+        </group>
       ))}
     </group>
   );
