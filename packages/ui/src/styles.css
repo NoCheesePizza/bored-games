@@ -88,7 +88,8 @@ body { margin: 0; background: var(--bg-table); }
   border: 2px solid var(--bg-field-line); border-radius: calc(var(--bg-radius) * 0.6); background: var(--bg-sunken);
 }
 .bg-app input[type="checkbox"]:checked { border-color: var(--bg-accent); background: var(--bg-accent); }
-.bg-app input[type="checkbox"]:checked::after {
+.bg-app input[type="checkbox"]:not(:checked)::after { scale: 0; }
+.bg-app input[type="checkbox"]::after {
   content: ""; width: 0.45rem; height: 0.85rem; margin-top: -0.2rem; rotate: 45deg; border: solid var(--bg-on-accent); border-width: 0 0.2rem 0.2rem 0;
 }
 .bg-app input[type="checkbox"]:disabled { cursor: not-allowed; opacity: 0.6; }
@@ -549,11 +550,36 @@ body { margin: 0; background: var(--bg-table); }
   font-weight: 700; box-shadow: 0 0.2rem 1rem rgb(0 0 0 / 0.3);
 }
 
+/* Everything to press in the room answers to being pointed at, like buttons do. */
+.bg-setting:has(input:enabled) { cursor: pointer; }
+@media (hover: hover) {
+  .bg-app select:enabled:hover, .bg-app input:not([type="checkbox"]):enabled:hover:not(:focus) { border-color: color-mix(in srgb, var(--bg-field-line), var(--bg-ink) 60%); }
+  .bg-app select:enabled:hover { background-color: color-mix(in srgb, var(--bg-sunken), var(--bg-ink) 8%); background-position: right 1.35rem top calc(50% + 0.15rem), right 0.95rem top calc(50% + 0.15rem); }
+  .bg-setting:hover input[type="checkbox"]:enabled { border-color: var(--bg-accent); }
+  .bg-app .bg-chips button:enabled:hover { border-color: var(--bg-accent); }
+  .bg-app .bg-chips button:enabled:hover:not([aria-pressed="true"]) { color: var(--bg-ink); background: color-mix(in srgb, transparent, var(--bg-ink) 12%); }
+  .bg-app .bg-tabs button:hover:not([aria-pressed="true"]) { color: var(--bg-ink); border-color: var(--bg-field-line); }
+}
+
 /* Small reactions. Each can be taken out by itself, and none of them plays for people who asked for less motion. */
 @media (prefers-reduced-motion: no-preference) {
   /* The timer, in the last seconds. */
   .bg-timer-low { animation: bg-pulse 1s ease-in-out infinite; }
   @keyframes bg-pulse { 50% { scale: 1.1; } }
+
+  /* Settings: boxes to tick, lists of choices and letters. */
+  .bg-app input[type="checkbox"], .bg-chips button { transition: scale 0.22s cubic-bezier(0.3, 1.8, 0.5, 1), translate 0.12s, background 0.15s, border-color 0.15s, color 0.15s; }
+  .bg-app input[type="checkbox"]::after { transition: scale 0.22s cubic-bezier(0.3, 1.8, 0.5, 1); }
+  .bg-setting:active input[type="checkbox"]:enabled, .bg-chips button:enabled:active { scale: 0.82; }
+  .bg-app select { transition: background-color 0.15s, background-position 0.15s, border-color 0.15s, scale 0.12s; }
+  .bg-app select:enabled:active { scale: 0.97; }
+  .bg-app select::picker(select) { transition: opacity 0.14s, translate 0.14s; }
+  @starting-style { .bg-app select:open::picker(select) { opacity: 0; translate: 0 -0.4rem; } }
+  .bg-tabs button { transition: color 0.15s, border-color 0.15s; }
+
+  /* The pictures on buttons. */
+  .bg-button > .bg-icon, .bg-game .bg-cover, .bg-cycle-mark { transition: scale 0.18s cubic-bezier(0.3, 1.8, 0.5, 1), rotate 0.18s, translate 0.18s; }
+  .bg-button:active:not(:disabled) > .bg-icon { scale: 0.88; }
 
   /* Answers being typed. */
   .bg-answers li, .bg-answers input { transition: background 0.18s, border-color 0.18s; }
@@ -608,4 +634,10 @@ body { margin: 0; background: var(--bg-table); }
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .bg-segments label:hover input:enabled:not(:checked) + span { translate: 0 -0.15rem; scale: 1.08; }
+  .bg-setting:hover:not(:active) input[type="checkbox"]:enabled { scale: 1.1; }
+  .bg-chips button:enabled:hover:not(:active) { translate: 0 -0.15rem; scale: 1.06; }
+  .bg-button:hover:not(:disabled, :active) > .bg-icon { scale: 1.18; rotate: -6deg; }
+  .bg-button-start:hover:not(:disabled, :active) > .bg-icon { rotate: none; translate: 0.2rem 0; }
+  .bg-game:hover .bg-cover { scale: 1.03; }
+  .bg-cycle button:enabled:hover .bg-cycle-mark { scale: 1.15; }
 }
