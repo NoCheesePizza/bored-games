@@ -1,7 +1,7 @@
 import { decode, encode, GameSession, seededRandom, type GameSnapshot } from "@bored/engine";
 import { describe, expect, it } from "vitest";
 import { CARDS, COLORS, type CalamityId, type Color, type Kind } from "../src/cards.js";
-import { besideLocusts, CELLS, eatenBy, flights, harmful, jubilee, MIDDLE, neighbours, nextSteps, walks, type Action, type Season, type View } from "../src/rules.js";
+import { besideLocusts, CALAMITIES, CELLS, eatenBy, flights, harmful, jubilee, MIDDLE, neighbours, nextSteps, walks, type Action, type Season, type View } from "../src/rules.js";
 
 type State = ReturnType<typeof jubilee.setup>;
 const at = (q: number, r: number) => CELLS.findIndex((c) => c.q === q && c.r === r);
@@ -190,7 +190,8 @@ describe("the seasons", () => {
     const g = game((s) => (s.hand = []));
     g.act({ type: "nextSeason" });
     for (let i = 0; g.see().season === "summer"; ++i) {
-      expect(i).toBeLessThan(6);
+      // Everlasting Summer adds two more.
+      expect(i).toBeLessThan(CALAMITIES + 2);
       g.act({ type: "stay" });
     }
     g.act({ type: "nextSeason" });

@@ -1,8 +1,9 @@
 import { playSound } from "@bored/ui";
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties, type PointerEvent, type ReactNode } from "react";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { AdditiveBlending, MathUtils, ShaderMaterial, type Group, type PerspectiveCamera } from "three";
 import type { Face } from "./face.js";
+import { FinishContext, type CardFinish } from "./finish.js";
 import { BUTTONS, closeUpHeight } from "./layout.js";
 import { CARD_HEIGHT, CARD_THICKNESS, CARD_RADIUS, CardBody, flat, useCardWidth } from "./parts.js";
 import { copyPose, easeOut, facing, type Pose } from "./pose.js";
@@ -39,12 +40,22 @@ void main() {
 const fragmentShader = `
 varying vec3 facingWay;
 varying vec3 at;
+uniform float tight;
+uniform float strength;
 void main() {
   vec3 between = normalize(normalize(vec3(-1.0, 1.35, 0.2) - at) + normalize(-at));
   float shine = max(dot(normalize(facingWay), between), 0.0);
-  float amount = pow(shine, 420.0) * 0.55 + pow(shine, 60.0) * 0.2;
+  float amount = (pow(shine, 420.0 * tight) * 0.55 * min(tight, 1.0) + pow(shine, 60.0 * tight) * 0.2) * strength;
   gl_FragColor = vec4(vec3(1.0, 0.95, 0.84) * amount, 1.0);
 }`;
+
+/** How small and how bright the lamp is in each kind of card. */
+const GLOSS: Record<CardFinish, { tight: number; strength: number }> = {
+  smooth: { tight: 1, strength: 1 },
+  linen: { tight: 0.16, strength: 0.6 },
+  worn: { tight: 0.1, strength: 0.15 },
+  foil: { tight: 1.8, strength: 1.7 },
+};
 
 /** The card, floating in front of the player. */
 export function FloatingCard({ id, face, back }: Pick<CloseUpProps, "id" | "face"> & { back?: Face | undefined }) {
@@ -55,7 +66,14 @@ export function FloatingCard({ id, face, back }: Pick<CloseUpProps, "id" | "face
   const group = useRef<Group>(null);
   const start = useRef<Pose | null>(null);
   const progress = useRef(0);
-  const gloss = useMemo(() => new ShaderMaterial({ vertexShader, fragmentShader, transparent: true, depthWrite: false, blending: AdditiveBlending }), []);
+  const finish = useContext(FinishContext);
+  const gloss = useMemo(() => {
+    const { tight, strength } = GLOSS[finish];
+    return new ShaderMaterial({
+      vertexShader, fragmentShader, transparent: true, depthWrite: false, blending: AdditiveBlending,
+      uniforms: { tight: { value: tight }, strength: { value: strength } },
+    });
+  }, [finish]);
   useEffect(() => () => gloss.dispose(), [gloss]);
 
   useLayoutEffect(() => {

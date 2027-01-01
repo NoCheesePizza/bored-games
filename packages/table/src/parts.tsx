@@ -1,7 +1,7 @@
 import { CuboidCollider, CylinderCollider, RigidBody } from "@react-three/rapier";
 import { createContext, useContext, useMemo } from "react";
 import { ExtrudeGeometry, LatheGeometry, Shape, ShapeGeometry, Vector2, type BufferGeometry } from "three";
-import { Finish } from "./finish.js";
+import { Finish, FinishContext, SURFACES, type Surface } from "./finish.js";
 import { LightContext } from "./light.js";
 import { printText, useFace, type Face } from "./face.js";
 import type { Vec3 } from "./pose.js";
@@ -57,8 +57,8 @@ const block = (width: number, height: number, thickness: number, radius: number)
     }).rotateX(-Math.PI / 2),
   );
 
-function Printed({ face, width, height, radius, y, down = false, glow }: {
-  face: Face; width: number; height: number; radius: number; y: number; down?: boolean; glow?: number | undefined;
+function Printed({ face, width, height, radius, y, down = false, glow, surface }: {
+  face: Face; width: number; height: number; radius: number; y: number; down?: boolean; glow?: number | undefined; surface?: Surface | undefined;
 }) {
   const map = useFace(face, width / height);
   const { print } = useContext(LightContext);
@@ -66,7 +66,7 @@ function Printed({ face, width, height, radius, y, down = false, glow }: {
   return (
     <mesh geometry={flat(width, height, radius)} position={[0, y, 0]} rotation={[0, 0, down ? Math.PI : 0]} receiveShadow>
       {/* A new material, as one that is already in use ignores a new emissiveMap. */}
-      <meshStandardMaterial key={`${own > 0}`} map={map} roughness={0.75} {...(own > 0 && { emissive: "#ffffff", emissiveMap: map, emissiveIntensity: own })} />
+      <meshStandardMaterial key={`${own > 0}`} map={map} roughness={surface?.roughness ?? 0.75} metalness={surface?.metalness ?? 0} {...(own > 0 && { emissive: "#ffffff", emissiveMap: map, emissiveIntensity: own })} />
     </mesh>
   );
 }
@@ -88,18 +88,20 @@ export interface SlabProps {
   solid?: boolean;
   /** How much its print shines by itself, from 0 to 1. Usually the table's `light` decides. */
   glow?: number;
+  /** How its print reflects light. */
+  surface?: Surface;
 }
 
 /** A flat piece with rounded corners: a tile, a board, a plank, a name plate. */
-export function Slab({ size: [w, h], thickness = 0.06, radius = 0.08, color = "#e9dcbe", face, back, position = [0, 0, 0], shadow = true, solid = false, glow }: SlabProps) {
+export function Slab({ size: [w, h], thickness = 0.06, radius = 0.08, color = "#e9dcbe", face, back, position = [0, 0, 0], shadow = true, solid = false, glow, surface }: SlabProps) {
   return (
     <group position={position}>
       {solid && <Block size={[w, h]} height={thickness} />}
       <mesh geometry={block(w, h, thickness, radius)} castShadow={shadow} receiveShadow>
         <meshStandardMaterial color={color} roughness={0.8} />
       </mesh>
-      {face && <Printed face={face} width={w} height={h} radius={radius} y={thickness + 0.002} glow={glow} />}
-      {back && <Printed face={back} width={w} height={h} radius={radius} y={-0.002} down glow={glow} />}
+      {face && <Printed face={face} width={w} height={h} radius={radius} y={thickness + 0.002} glow={glow} surface={surface} />}
+      {back && <Printed face={back} width={w} height={h} radius={radius} y={-0.002} down glow={glow} surface={surface} />}
     </group>
   );
 }
@@ -151,11 +153,12 @@ export function CardBody({ face = plainBack, back = plainBack, shadow = true }: 
   face?: Face | undefined; back?: Face | undefined; shadow?: boolean | undefined;
 }) {
   const { cards } = useContext(LightContext);
+  const surface = SURFACES[useContext(FinishContext)];
   const width = useCardWidth();
   const over = { geometry: flat(width, CARD_HEIGHT, CARD_RADIUS), shape: width / CARD_HEIGHT };
   return (
     <>
-      <Slab glow={cards} size={[width, CARD_HEIGHT]} thickness={CARD_THICKNESS} radius={CARD_RADIUS} color="#d8c9a4" face={face} back={back} shadow={shadow} />
+      <Slab glow={cards} surface={surface} size={[width, CARD_HEIGHT]} thickness={CARD_THICKNESS} radius={CARD_RADIUS} color="#d8c9a4" face={face} back={back} shadow={shadow} />
       <Finish {...over} y={CARD_THICKNESS + 0.0035} />
       <Finish {...over} y={-0.0035} down />
     </>
