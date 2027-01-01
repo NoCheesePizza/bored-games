@@ -1,6 +1,6 @@
 import { useFrame } from "@react-three/fiber";
 import { createContext, useMemo, useRef } from "react";
-import type { PointLight } from "three";
+import { Color, Vector3, type DirectionalLight, type HemisphereLight, type PointLight } from "three";
 import type { Vec3 } from "./pose.js";
 
 /** The mood of a whole table. */
@@ -33,6 +33,55 @@ export const DAYLIGHT: TableLight = {
 };
 
 export const LightContext = createContext(DAYLIGHT);
+
+/** The light from everywhere, the sun and what lies behind the table. When the mood changes, they slowly follow. */
+export function Sky({ light }: { light: TableLight }) {
+  // What it looked like at first. After that, only the frames change it.
+  const first = useRef(light).current;
+  const everywhere = useRef<HemisphereLight>(null);
+  const sun = useRef<DirectionalLight>(null);
+  const background = useRef<Color>(null);
+  const goal = useMemo(
+    () => ({
+      above: new Color(light.above), below: new Color(light.below), sun: new Color(light.sun.color),
+      background: new Color(light.background), from: new Vector3(...light.sun.from),
+    }),
+    [light.above, light.below, light.sun.color, light.background, light.sun.from.join()],
+  );
+  useFrame((_, delta) => {
+    if (!everywhere.current || !sun.current) return;
+    const part = 1 - Math.exp(-1.6 * Math.min(delta, 0.05));
+    everywhere.current.color.lerp(goal.above, part);
+    everywhere.current.groundColor.lerp(goal.below, part);
+    everywhere.current.intensity += (light.ambient - everywhere.current.intensity) * part;
+    sun.current.color.lerp(goal.sun, part);
+    sun.current.position.lerp(goal.from, part);
+    sun.current.intensity += (light.sun.intensity - sun.current.intensity) * part;
+    background.current?.lerp(goal.background, part);
+  });
+  return (
+    <>
+      <color ref={background} attach="background" args={[first.background]} />
+      <hemisphereLight ref={everywhere} args={[first.above, first.below, first.ambient]} />
+      <directionalLight
+        ref={sun}
+        position={first.sun.from}
+        color={first.sun.color}
+        intensity={first.sun.intensity}
+        castShadow
+        shadow-mapSize={[2048, 2048]}
+        shadow-camera-left={-18}
+        shadow-camera-right={18}
+        shadow-camera-top={18}
+        shadow-camera-bottom={-18}
+        shadow-camera-near={0.5}
+        shadow-camera-far={45}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.03}
+      />
+    </>
+  );
+}
 
 export interface LampProps {
   position: Vec3;

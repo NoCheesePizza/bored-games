@@ -1,6 +1,6 @@
 import {
-  CARD_HEIGHT, CARD_THICKNESS, CardThing, Cutout, Die, DropZone, FACE_DOWN, Hand, Label, Pawn, Piece, Pile, Slab,
-  Spotlight, Table, useWide, type CloseUpProps, type Face, type Item, type LitArea, type Vec3,
+  Block, CARD_HEIGHT, CARD_THICKNESS, CardThing, Cutout, Dial, Die, DropZone, FACE_DOWN, Hand, Label, Pawn, Piece, Pile, Slab,
+  Spotlight, Table, useWide, type CloseUpProps, type Face, type Item, type LitArea, type TableLight, type Vec3,
 } from "@bored/table";
 import { Button, Dialog, PictureGrid, Tray, useSoundWhen, type BoardProps } from "@bored/ui";
 import {
@@ -8,6 +8,7 @@ import {
   faPlane, faPlaneDeparture, faPlay, faPlus, faTrash,
 } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { ASPHALT, Cabin, CABIN, Flight, RunwayLights, seatAt, Stamp, stampedFace, standFace, tarmacFace } from "./airport.js";
 import { canister, describe, DESTINATIONS, isFortune, type DestinationId } from "./cards.js";
 import { CARD_WIDTH, fieldOf, makeLayout, row, type Layout } from "./layout.js";
 import { BACKS, faceOf, pictureOf } from "./pictures.js";
@@ -25,17 +26,57 @@ interface Look {
 }
 type LookAt = (title: string, ids: readonly string[]) => void;
 
-const FELT = "#5f7268";
-const MAT = "#87948b";
 const CREAM = "#f4f1e4";
 const PEOPLE = "#6b93d6";
 const TOKEN = "#3a3f42";
+const PARKED = "#868da3";
 const GOOD = "#c9f2b0";
 /** Long enough to see what was rolled. */
 const SHOW_ROLL_MS = 1700;
 const TANK_SCALE = 0.94;
+/** The sun has almost set behind the runway. */
+const DUSK: Partial<TableLight> = {
+  above: "#cdcbee", below: "#5d5364", ambient: 1.75,
+  sun: { color: "#ffb27c", intensity: 2.1, from: [-12, 8, -5] },
+  background: "#14151f", cards: 0.3, print: 0.22, corners: 0.35,
+};
 
-export default function Board(props: Props) {
+/** A plane on its way. Until everyone is there, the board still shows how things were before. */
+interface Trip {
+  before: View;
+  id: DestinationId;
+  slot: number;
+  /** Whether the player put the plane there by hand. */
+  dropped: boolean;
+  stage: "flying" | "stamped" | "landed";
+}
+const STAGE_MS = { flying: 12000, stamped: 750, landed: 1250 };
+
+function useTrip(view: View) {
+  const [last, setLast] = useState(view);
+  const [trip, setTrip] = useState<Trip | null>(null);
+  const dropped = useRef("");
+  if (view !== last) {
+    setLast(view);
+    const id = view.log.at(-1);
+    if (id && view.log.length === last.log.length + 1) {
+      setTrip({ before: last, id, slot: last.itinerary.findIndex((slot) => slot?.id === id), dropped: dropped.current === id, stage: "flying" });
+    } else if (view.log.length !== last.log.length) setTrip(null);
+  }
+  const stage = trip?.stage;
+  const next = () => setTrip((now) => now && (now.stage === "flying" ? { ...now, stage: "stamped" } : now.stage === "stamped" ? { ...now, stage: "landed" } : null));
+  useEffect(() => {
+    if (!stage) return;
+    // Flying ends by itself. This is only in case nothing is being drawn.
+    const timer = setTimeout(next, STAGE_MS[stage]);
+    return () => clearTimeout(timer);
+  }, [stage, trip?.id]);
+  return { trip, next, onDropped: (id: string) => (dropped.current = id) };
+}
+
+export default function Board(real: Props) {
+  const { trip, next, onDropped } = useTrip(real.view);
+  const props: Props = trip ? { ...real, view: trip.before, canAct: false } : real;
   const { view } = props;
   const [look, setLook] = useState<Look | null>(null);
   const lookAt: LookAt = (title, ids) => ids.length > 0 && setLook({ title, ids });
@@ -62,12 +103,14 @@ export default function Board(props: Props) {
       <Table
         home={(wide) => makeLayout(wide).home}
         field={(wide) => fieldOf(makeLayout(wide))}
-        color={FELT}
+        color={ASPHALT}
+        surface={tarmacFace}
+        light={DUSK}
         cardWidth={CARD_WIDTH}
         closeUp={look?.ids.length === 1 ? closeUpOf({ ...props, id: look.ids[0]!, onClose: () => setLook(null) }) : null}
-        tray={<Controls {...props} onChoose={() => setChoosing(true)} />}
+        tray={trip ? <Tray title={`${trip.stage === "flying" ? "Flying to" : "Welcome to"} ${DESTINATIONS[trip.id].name}`} text={trip.stage === "flying" ? "Fasten your seat belts." : "Mind the gap."} /> : <Controls {...props} onChoose={() => setChoosing(true)} />}
       >
-        <Everything {...props} lookAt={lookAt} />
+        <Everything {...props} lookAt={lookAt} trip={trip} onLanded={next} onDropped={onDropped} />
       </Table>
       {view.news.length > 0 && (
         <div
@@ -309,7 +352,7 @@ function Controls({ view, canAct, act, result, onChoose }: Props & { onChoose: (
   }
 }
 
-function Everything({ view, me, canAct, act, lookAt }: Props & { lookAt: LookAt }) {
+function Everything({ view, me, canAct, act, lookAt, trip, onLanded, onDropped }: Props & { lookAt: LookAt; trip: Trip | null; onLanded: () => void; onDropped: (id: string) => void }) {
   const layout = makeLayout(useWide());
   const { phase } = view;
   const can = (name: View["phase"]["name"]) => canAct && phase.name === name;
@@ -334,7 +377,7 @@ function Everything({ view, me, canAct, act, lookAt }: Props & { lookAt: LookAt 
       case "board":
         return [
           ...Array.from({ length: Math.max(1, phase.dice.length) }, (_, i): LitArea => ({ position: layout.die(i), size: [0.8, 0.8], tall: 0.5 })),
-          named(layout.plane, SEATS_SIZE, SEATS_SIZE, 0.4),
+          named(layout.plane, CABIN.width + 0.3, CABIN.depth, 0.45),
         ];
       case "drain":
         return [named(tank.at, tank.width, CARD_HEIGHT)];
@@ -362,6 +405,7 @@ function Everything({ view, me, canAct, act, lookAt }: Props & { lookAt: LookAt 
   return (
     <>
       <Scenery layout={layout} view={view} />
+      <RunwayLights layout={layout} on={!!trip || flights(view).length > 0} />
       <Spotlight areas={lit()} hand={discarding || can("crisis") || can("draw")} />
 
       {view.itinerary.map((slot, i) => {
@@ -373,6 +417,7 @@ function Everything({ view, me, canAct, act, lookAt }: Props & { lookAt: LookAt 
             {...slot}
             at={at}
             view={view}
+            stamped={trip?.id === slot.id && trip.stage !== "flying"}
             onTap={() => (rerouting ? void act({ type: "choose", card: slot.id }) : lookAt(DESTINATIONS[slot.id].name, [slot.id]))}
           >
             <DropZone
@@ -383,7 +428,10 @@ function Everything({ view, me, canAct, act, lookAt }: Props & { lookAt: LookAt 
               label="Fly here"
               font={FONT}
               accepts={(item) => can("action") && item.kind === "plane" && (flightProblem(view, slot.id) ?? true)}
-              onDrop={() => act({ type: "fly", destination: slot.id })}
+              onDrop={() => {
+                onDropped(slot.id);
+                return act({ type: "fly", destination: slot.id });
+              }}
             />
           </Destination>
         );
@@ -404,7 +452,7 @@ function Everything({ view, me, canAct, act, lookAt }: Props & { lookAt: LookAt 
         position={layout.log.at}
         scale={layout.log.scale}
         back={BACKS.map}
-        top={newest(view.log)}
+        top={newest(view.log, stampedFace)}
         {...looking(view.log, "Travel Log", lookAt)}
       />
       <Pile
@@ -488,7 +536,7 @@ function Everything({ view, me, canAct, act, lookAt }: Props & { lookAt: LookAt 
         );
       })}
 
-      <Plane layout={layout} view={view} grab={can("action")} highlight={canFly} />
+      <Plane layout={layout} view={view} grab={can("action")} highlight={canFly} trip={trip} onLanded={onLanded} />
       {Array.from({ length: Math.max(1, dice.length) }, (_, i) => (
         <Die
           key={i}
@@ -551,17 +599,17 @@ const named = ([x, y, z]: Vec3, width: number, height: number, tall = 0): LitAre
   size: [width + 0.1, height + 0.36],
   tall,
 });
-const newest = (ids: readonly string[]): { id: string; face: Face } | null => {
+const newest = (ids: readonly string[], face = faceOf): { id: string; face: Face } | null => {
   const id = ids.at(-1);
-  return id ? { id, face: faceOf(id) } : null;
+  return id ? { id, face: face(id) } : null;
 };
 /** Lets the player tap something to see it, or everything in it, up close. */
 const looking = (ids: readonly string[], title: string, lookAt: LookAt) =>
   ids.length > 0 ? { kind: "look", grab: true, onTap: () => lookAt(ids.length === 1 ? describe(ids[0]!).name : title, ids) } : {};
 
 /** An open destination, with what it needs printed large underneath. */
-function Destination({ id, closed, at: [x, y, z], view, onTap, children }: {
-  id: DestinationId; closed: boolean; at: Vec3; view: View; onTap: () => void; children: ReactNode;
+function Destination({ id, closed, at: [x, y, z], view, stamped, onTap, children }: {
+  id: DestinationId; closed: boolean; at: Vec3; view: View; stamped: boolean; onTap: () => void; children: ReactNode;
 }) {
   const { passengers: [least, most] } = DESTINATIONS[id];
   const fuel = fuelNeeded(id, view.hangar);
@@ -579,6 +627,7 @@ function Destination({ id, closed, at: [x, y, z], view, onTap, children }: {
         grab
         onTap={onTap}
       />
+      {stamped && <Stamp position={[x, y + CARD_THICKNESS + 0.012, z]} width={CARD_WIDTH} />}
       <Words text={`${fuel} fuel`} width={CARD_WIDTH} height={0.27} color={view.fuel >= fuel ? GOOD : CREAM} position={[x, 0.02, z + 1.03]} />
       <Words text={`${least}-${most} people`} width={CARD_WIDTH} height={0.27} color={enough ? GOOD : CREAM} position={[x, 0.02, z + 1.28]} />
       {children}
@@ -586,68 +635,64 @@ function Destination({ id, closed, at: [x, y, z], view, onTap, children }: {
   );
 }
 
-const GRID = 4;
-const SEAT = 0.46;
-const seatAt = ([x, , z]: Vec3, index: number, y: number): Vec3 => [
-  x + ((index % GRID) - (GRID - 1) / 2) * SEAT,
-  y,
-  z + (Math.floor(index / GRID) - (GRID - 1) / 2) * SEAT,
-];
-const SEATS_SIZE = GRID * SEAT + 0.16;
-
-/** The seats, the passengers in them and the planes. */
-function Plane({ layout, view, grab, highlight }: { layout: Layout; view: View; grab: boolean; highlight: boolean }) {
-  const top = 0.07;
+/** Passengers and planes. During a trip, they only get out once the plane has landed. */
+function Plane({ layout, view, grab, highlight, trip, onLanded }: {
+  layout: Layout; view: View; grab: boolean; highlight: boolean; trip: Trip | null; onLanded: () => void;
+}) {
+  const [x, , z]: Vec3 = trip ? layout.itinerary(trip.slot) : [0, 0, 0];
+  const landing: Vec3 = [x, CARD_THICKNESS, z - 0.5];
+  const outside = (i: number): Vec3 => [x + ((i % 4) - 1.5) * 0.27, CARD_THICKNESS, z + 0.02 + Math.floor(i / 4) * 0.24];
+  const flying = trip?.stage === "flying";
   return (
     <>
       {Array.from({ length: SEATS }, (_, i) => (
         <Piece
           key={i}
           id={`passenger ${i}`}
-          position={i < view.passengers ? seatAt(layout.plane, i, top) : layout.waiting(i)}
+          position={i >= view.passengers ? layout.waiting(i) : trip?.stage === "landed" ? outside(i) : seatAt(layout.plane, i)}
         >
-          <group scale={0.46}>
+          <group scale={0.44}>
             <Pawn color={PEOPLE} />
           </group>
         </Piece>
       ))}
       {Array.from({ length: view.planes }, (_, i) => (
-        <Piece key={i} id={`plane ${i}`} kind="plane" position={layout.spare(i)} grab={i === 0 ? grab : true} highlight={i === 0 && highlight}>
-          <Cutout icon={faPlane} size={0.62} color={i === 0 ? CREAM : TOKEN} turn={0.4} />
+        <Piece
+          key={i}
+          id={`plane ${i}`}
+          kind="plane"
+          position={i === 0 && trip ? landing : layout.spare(i)}
+          grab={i === 0 ? grab : !trip}
+          highlight={i === 0 && highlight}
+        >
+          {/* While it flies, it already waits unseen where it is going to land. */}
+          <group visible={i > 0 || !flying}>
+            <Cutout icon={faPlane} size={0.62} color={i === 0 ? CREAM : PARKED} turn={Math.PI / 2} />
+          </group>
         </Piece>
       ))}
+      {flying && <Flight key={trip.id} layout={layout} to={landing} dropped={trip.dropped} color={CREAM} onEnd={onLanded} />}
     </>
   );
 }
 
-const seatsFace: Face = {
-  key: "destination dash seats",
-  draw: (c, w, h) => {
-    c.fillStyle = "#e9e4d2";
-    c.fillRect(0, 0, w, h);
-    c.fillStyle = "#c3c9bd";
-    for (let i = 0; i < SEATS; ++i) {
-      const [x, , z] = seatAt([0, 0, 0], i, 0);
-      c.beginPath();
-      c.arc(w / 2 + (x / SEATS_SIZE) * w, h / 2 + (z / SEATS_SIZE) * h, (0.17 / SEATS_SIZE) * w, 0, Math.PI * 2);
-      c.fill();
-    }
-  },
-};
+const Stand = ({ size, position }: { size: [number, number]; position: Vec3 }) => (
+  <Slab size={size} thickness={0.004} radius={0.08} face={standFace(...size)} position={position} shadow={false} />
+);
 
 /** Marked places and their names, which never move. */
 function Scenery({ layout, view }: { layout: Layout; view: View }) {
-  const { tank, play, plane } = layout;
+  const { tank, play, plane, gauge } = layout;
   const place = (name: string, { at: [x, , z], scale }: { at: Vec3; scale: number }, width = CARD_WIDTH * scale) => (
     <group key={name}>
-      <Slab size={[width, CARD_HEIGHT * scale]} thickness={0.004} radius={0.1 * scale} color={MAT} position={[x, 0, z]} shadow={false} />
+      <Stand size={[width, CARD_HEIGHT * scale]} position={[x, 0, z]} />
       <Words text={name} width={Math.max(width, 0.86)} height={0.24} color={CREAM} position={[x, 0.02, z + (CARD_HEIGHT * scale) / 2 + 0.16]} />
     </group>
   );
   return (
     <>
       {[0, 1, 2].map((i) => (
-        <Slab key={i} size={[CARD_WIDTH, CARD_HEIGHT]} thickness={0.004} radius={0.1} color={MAT} position={layout.itinerary(i)} shadow={false} />
+        <Stand key={i} size={[CARD_WIDTH, CARD_HEIGHT]} position={layout.itinerary(i)} />
       ))}
       {place(`Map ${view.map.count}`, layout.map)}
       {place(`Log ${view.log.length} of 8`, layout.log)}
@@ -656,8 +701,10 @@ function Scenery({ layout, view }: { layout: Layout; view: View }) {
       {place("In effect", play, play.width)}
       {view.hangar.length > 0 && place("Your plane", layout.hangar)}
       {place(`Fuel Tank: ${view.fuel}`, tank, tank.width)}
-      <Slab size={[SEATS_SIZE, SEATS_SIZE]} thickness={0.06} radius={0.2} solid face={seatsFace} position={plane} />
-      <Words text={`${view.passengers} of ${SEATS} passengers`} width={1.9} height={0.24} color={CREAM} position={[plane[0], 0.02, plane[2] + SEATS_SIZE / 2 + 0.16]} />
+      <Cabin position={plane} />
+      <Block size={[CABIN.width, CABIN.depth]} height={CABIN.seat} position={plane} />
+      <Dial value={view.fuel} most={16} step={4} radius={gauge.radius} icon={faGasPump} position={gauge.at} />
+      <Words text={`${view.passengers} of ${SEATS} passengers`} width={1.9} height={0.24} color={CREAM} position={[plane[0], 0.02, plane[2] + CABIN.depth / 2 + 0.17]} />
     </>
   );
 }

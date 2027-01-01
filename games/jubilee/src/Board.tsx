@@ -1,15 +1,16 @@
 import { HEX_DIRECTIONS } from "@bored/engine";
 import {
-  Block, CARD_HEIGHT, CARD_WIDTH, CardThing, Cutout, Die, Disc, DropZone, FACE_DOWN, faceImage, Hand, HexGlow, hexPlace, HexTile, Label,
+  Block, CARD_HEIGHT, CARD_WIDTH, CardThing, Cutout, Die, Disc, DropZone, FACE_DOWN, faceImage, Grow, Hand, HexGlow, hexPlace, HexTile, Label,
   Pawn, Piece, Pile, Slab, Table, Thing, usePicked, useWide, type CloseUpProps, type Vec3,
 } from "@bored/table";
 import { Button, Dialog, PictureGrid, Tray, useSoundWhen, type BoardProps, type PictureInfo } from "@bored/ui";
 import {
-  faArrowRight, faArrowRotateLeft, faCaretUp, faCheck, faCrown, faFlagCheckered, faHeart, faLocust, faPersonWalking,
+  faArrowRight, faArrowRotateLeft, faCaretUp, faCheck, faFlagCheckered, faHeart, faLocust, faPersonWalking,
   faShoePrints, faStore, faTriangleExclamation, faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useRef, useState } from "react";
 import { calamityOf, cardOf, COLORS, seasonOf, SUMMER, WINTER, type Color, type Step } from "./cards.js";
+import { Ground, Idol, IdolLight, Nature, SEAS, SKIES, snowFace } from "./island.js";
 import { makeLayout, RADIUS, SHELF_HEIGHT, TILE_HEIGHT, type Layout } from "./layout.js";
 import { calamityBack, calamityFace, CARD_BACK, cardFace, ICONS, nameOf, POWER_ICON, slotFace, TILE_DIE, tileFace, WOOD } from "./look.js";
 import {
@@ -34,13 +35,15 @@ interface Local {
 /** What is being looked at closely: one card, or some pictures. */
 type Look = { card: string } | { calamity: Calamity } | { title: string; pictures: PictureInfo[] };
 
-const GROUND = { spring: "#47603f", summer: "#8b6a35", autumn: "#7c4a2a", winter: "#5d7488" };
+/** The sides of the tray with the sea. */
+const TRAY = "#4a3323";
+/** Plants are tallest when they are ready to harvest. Seeds that wait beside the island stay small. */
+const GROWN = { spring: 0.62, summer: 0.88, autumn: 1.15, winter: 0.8 };
 const NAMES = { spring: "Spring", summer: "Summer", autumn: "Autumn", winter: "Winter" };
 const NEXT = { spring: "summer", summer: "autumn", autumn: "winter", winter: "spring" } as const;
 /** Long enough to read what happened. */
 const NEWS_MS = 4500;
 const GOLD = "#e8c25a";
-const RAW_WOOD = "#c2ab87";
 const DANGER = "#c4281f";
 const PLAYER = "#c0392b";
 
@@ -64,13 +67,14 @@ export default function Board(props: Props) {
 
   useSoundWhen("crash", -view.health);
   useSoundWhen("chime", view.gold);
+  useSoundWhen("rumble", COLORS.reduce((sum, color) => sum + Number(view.idols[color].lesser) + Number(view.idols[color].greater), 0));
 
   const local: Local = { draft, setDraft, look: setLook };
   const onClose = () => setLook(null);
   const closeUp = !look || "pictures" in look ? null : "card" in look ? closeUpOf({ ...props, setDraft, id: look.card, onClose }) : calamityUpClose(look.calamity, onClose);
   return (
     <div style={{ position: "relative", width: "100%", height: "100%" }}>
-      <Table home={(wide) => makeLayout(wide).home} tilt={0.45} color={GROUND[view.season]} closeUp={closeUp} tray={<Controls {...props} {...local} onChoose={() => setChoosing(true)} />}>
+      <Table home={(wide) => makeLayout(wide).home} tilt={0.45} color={TRAY} sea={SEAS[view.season]} light={SKIES[view.season]} closeUp={closeUp} tray={<Controls {...props} {...local} onChoose={() => setChoosing(true)} />}>
         <Everything {...props} {...local} />
       </Table>
       {view.news.length > 0 && read !== happened && !draft && (
@@ -329,6 +333,8 @@ function Controls({ view, canAct, act, result, draft, setDraft, onChoose }: Prop
   );
 }
 
+/** Tiles of a kind are numbered. */
+const variantOf = (tile: string) => Number(tile.split("-")[1] ?? 0);
 const capital = (word: string) => word[0]!.toUpperCase() + word.slice(1);
 const placeOf = (cell: number, y = TILE_HEIGHT): Vec3 => hexPlace(CELLS[cell]!, RADIUS, y);
 const beside = ([x, y, z]: Vec3, dx: number, dz: number): Vec3 => [x + dx, y, z + dz];
@@ -365,12 +371,21 @@ function Everything({ view, me, canAct, act, draft, setDraft, look }: Props & Lo
 
   return (
     <>
+      <Ground docks={layout.docks} />
       {CELLS.map((_, cell) => (
         <Block key={cell} size={[RADIUS * 1.5, RADIUS * Math.sqrt(3)]} height={TILE_HEIGHT} position={placeOf(cell, 0)} />
       ))}
       {tiles.map((tile, cell) => (
         <Thing key={tile.id} id={tile.id} kind="tile" data={cell} position={placeOf(cell, 0)} grab={swapping} sound="place">
-          <HexTile radius={RADIUS * 0.975} thickness={TILE_HEIGHT} color={WOOD[tile.kind]} face={tileFace(tile.id, tile.kind, frozen.includes(cell))} />
+          <HexTile
+            radius={RADIUS * 0.975}
+            thickness={TILE_HEIGHT}
+            color={WOOD[tile.kind]}
+            face={tileFace(tile.id, tile.kind, frozen.includes(cell))}
+            // A harmful tile shows its red edge instead.
+            cover={{ face: snowFace(variantOf(tile.id)), shown: season === "winter" && !frozen.includes(cell) }}
+          />
+          <Nature kind={tile.kind} season={season} variant={variantOf(tile.id)} />
         </Thing>
       ))}
       {tiles.map((_, cell) => (
@@ -407,9 +422,12 @@ function Everything({ view, me, canAct, act, draft, setDraft, look }: Props & Lo
           <Piece
             key={`plant ${tile.id}`}
             id={`plant ${tile.id}`}
-            position={tile.plant ? beside(placeOf(cell), 0.38, -0.36) : layout.plant(Number(tile.id.split("-")[1]))}
+            position={tile.plant ? beside(placeOf(cell), 0.38, -0.36) : layout.plant(variantOf(tile.id))}
+            solid={{ radius: 0.2, height: 0.5 }}
           >
-            <Sprout rich={tile.plant && worth(tiles, cell) > 1} />
+            <Grow to={tile.plant ? GROWN[season] : GROWN.spring}>
+              <Sprout rich={tile.plant && worth(tiles, cell) > 1} />
+            </Grow>
           </Piece>
         ) : null,
       )}
@@ -450,6 +468,9 @@ function Everything({ view, me, canAct, act, draft, setDraft, look }: Props & Lo
         const buy = () => act({ type: "buy", color, idol: wanted! });
         return (
           <group key={color}>
+            {(["lesser", "greater"] as const).map((idol, i) => (
+              <IdolLight key={idol} color={color} great={idol === "greater"} owned={view.idols[color][idol]} position={[x + (i * 2 - 1) * layout.apart, y, z]} />
+            ))}
             {(["lesser", "greater"] as const).map((idol, i) => (
               <Piece
                 key={idol}
@@ -562,7 +583,7 @@ function Everything({ view, me, canAct, act, draft, setDraft, look }: Props & Lo
       )}
       <Dice shown={shown} places={layout.dice} />
       {view.calamities.length === 0 && (
-        <Label text={phase.name === "market" ? `End of year ${view.year}` : `${NAMES[season]}, year ${view.year}`} width={4.2} height={0.85} color="#fff6dc" position={beside(layout.season, 0, 0)} />
+        <Label text={phase.name === "market" ? `End of year ${view.year}` : `${NAMES[season]}, year ${view.year}`} width={3.3} height={0.85} color="#fff6dc" position={beside(layout.season, 0, 0)} />
       )}
 
       {me && (
@@ -641,32 +662,6 @@ function Sprout({ rich }: { rich: boolean }) {
   );
 }
 
-/** A carved post with its symbol on top. It is bare wood until it is bought. */
-function Idol({ color, great, owned }: { color: Color; great: boolean; owned: boolean }) {
-  const paint = owned ? WOOD[color] : RAW_WOOD;
-  const trim = owned ? (great ? GOLD : "#f2e2bd") : "#d9c9ab";
-  const height = great ? 0.75 : 0.35;
-  const width = great ? 0.36 : 0.3;
-  return (
-    <group>
-      <mesh position={[0, 0.06, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[width + 0.04, width + 0.08, 0.12, 6]} />
-        <meshStandardMaterial color={trim} roughness={0.6} />
-      </mesh>
-      <mesh position={[0, 0.12 + height / 2, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[width, width * 0.72, height, 6]} />
-        <meshStandardMaterial color={paint} roughness={0.7} />
-      </mesh>
-      <Cutout icon={ICONS[color]} size={width * 1.15} thickness={0.08} color={owned ? trim : "#5d4d38"} position={[0, 0.12 + height, 0]} />
-      {great && (
-        <group position={[0, 0.12 + height * 0.55, width * 0.86]} rotation={[Math.PI / 2, 0, 0]}>
-          <Cutout icon={faCrown} size={0.3} thickness={0.06} color={owned ? trim : "#5d4d38"} />
-        </group>
-      )}
-    </group>
-  );
-}
-
 const COIN = { radius: 0.155, height: 0.05 };
 /** The player's health and gold, and the coins still in the bank. */
 function Purse({ view, layout, spending }: { view: View; layout: Layout; spending: boolean }) {
@@ -680,7 +675,7 @@ function Purse({ view, layout, spending }: { view: View; layout: Layout; spendin
         </Piece>
       ))}
       {[purse, bank].map(({ mat }, i) => (
-        <Slab key={i} {...mat} thickness={0.015} radius={0.1} color={i === 0 ? "#5b3a22" : "#33291f"} shadow={false} />
+        <Slab key={i} {...mat} thickness={0.015} radius={0.1} color={i === 0 ? "#3f2918" : "#33291f"} shadow={false} />
       ))}
       <Label text={`Your gold: ${view.gold}`} width={1.8} height={0.25} position={purse.label} color="#fff6dc" />
       <Label text="Bank" width={1.8} height={0.25} position={bank.label} color="#fff6dc" />

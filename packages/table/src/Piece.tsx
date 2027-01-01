@@ -2,9 +2,9 @@ import { playSound, type Sound } from "@bored/ui";
 import { useFrame } from "@react-three/fiber";
 import { CylinderCollider, RigidBody, type RapierRigidBody } from "@react-three/rapier";
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
-import { Euler, MathUtils, Quaternion, Vector3, type MeshBasicMaterial } from "three";
+import { Euler, MathUtils, Quaternion, Vector3 } from "three";
 import { useDrag } from "./drag.js";
-import { useFace, type Face } from "./face.js";
+import { Glow } from "./glow.js";
 import { easeOut, type Vec3 } from "./pose.js";
 import { useTable, type Zone } from "./store.js";
 
@@ -26,35 +26,6 @@ const ARRIVE_SECONDS = 0.05;
 /** Softer bumps, such as a piece settling, are silent. */
 const HEARD_SPEED = 1.2;
 const UPRIGHT = new Quaternion();
-const HALO = 1.5;
-
-const haloFace: Face = {
-  key: "halo",
-  pixels: 128,
-  draw: (c, w, h) => {
-    const glow = c.createRadialGradient(w / 2, h / 2, w * 0.12, w / 2, h / 2, w / 2);
-    glow.addColorStop(0, "rgba(255, 215, 106, 1)");
-    glow.addColorStop(0.45, "rgba(255, 205, 90, 0.55)");
-    glow.addColorStop(1, "rgba(255, 200, 80, 0)");
-    c.fillStyle = glow;
-    c.fillRect(0, 0, w, h);
-  },
-};
-
-/** A glow around its feet. It is painted, because a real light that appears makes the whole table freeze for a moment. */
-function Halo() {
-  const map = useFace(haloFace);
-  const material = useRef<MeshBasicMaterial>(null);
-  useFrame(({ clock }) => {
-    if (material.current) material.current.opacity = 0.8 + Math.sin(clock.elapsedTime * 3.5) * 0.2;
-  });
-  return (
-    <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
-      <planeGeometry args={[HALO, HALO]} />
-      <meshBasicMaterial ref={material} map={map} transparent depthWrite={false} />
-    </mesh>
-  );
-}
 
 export interface PieceProps {
   id: string;
@@ -244,7 +215,7 @@ export function Piece({ id, position, kind = "piece", data, grab = true, onTap, 
     >
       {solid && <CylinderCollider args={[solid.height / 2, solid.radius]} position={[0, solid.height / 2, 0]} />}
       <group onPointerDown={drag.onPointerDown}>{children}</group>
-      {highlight && <Halo />}
+      {highlight && <Glow />}
     </RigidBody>
   );
 }

@@ -64,7 +64,8 @@ function Printed({ face, width, height, radius, y, down = false, glow }: {
   const own = glow ?? print;
   return (
     <mesh geometry={flat(width, height, radius)} position={[0, y, 0]} rotation={[0, 0, down ? Math.PI : 0]} receiveShadow>
-      <meshStandardMaterial map={map} roughness={0.75} {...(own > 0 && { emissive: "#ffffff", emissiveMap: map, emissiveIntensity: own })} />
+      {/* A new material, as one that is already in use ignores a new emissiveMap. */}
+      <meshStandardMaterial key={`${own > 0}`} map={map} roughness={0.75} {...(own > 0 && { emissive: "#ffffff", emissiveMap: map, emissiveIntensity: own })} />
     </mesh>
   );
 }
@@ -108,7 +109,7 @@ export function Sheet({ size: [width, height], face, position }: { size: [width:
   const { print } = useContext(LightContext);
   return (
     <mesh geometry={flat(width, height, 0)} position={position} receiveShadow>
-      <meshStandardMaterial map={map} roughness={0.85} transparent depthWrite={false} {...(print > 0 && { emissive: "#ffffff", emissiveMap: map, emissiveIntensity: print })} />
+      <meshStandardMaterial key={`${print > 0}`} map={map} roughness={0.85} transparent depthWrite={false} {...(print > 0 && { emissive: "#ffffff", emissiveMap: map, emissiveIntensity: print })} />
     </mesh>
   );
 }

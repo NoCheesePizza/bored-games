@@ -1,5 +1,6 @@
-import { useMemo } from "react";
-import { ExtrudeGeometry, Shape, ShapeGeometry, type BufferGeometry } from "three";
+import { useFrame } from "@react-three/fiber";
+import { useMemo, useRef } from "react";
+import { ExtrudeGeometry, MathUtils, Shape, ShapeGeometry, type BufferGeometry, type Mesh, type MeshStandardMaterial } from "three";
 import { useFace, type Face } from "./face.js";
 import type { Vec3 } from "./pose.js";
 
@@ -59,10 +60,12 @@ export interface HexTileProps {
   /** Printed on top. It is drawn on a rectangle as wide as the tile, and the corners are cut off. */
   face?: Face;
   position?: Vec3;
+  /** Lies over all of it, such as snow, and fades in and out with `shown`. Draw it with transparent parts. */
+  cover?: { face: Face; shown: boolean };
 }
 
 /** A thick wooden tile with six sides. Put it in a Thing if it can move. */
-export function HexTile({ radius, thickness = 0.3, color, face, position = [0, 0, 0] }: HexTileProps) {
+export function HexTile({ radius, thickness = 0.3, color, face, cover, position = [0, 0, 0] }: HexTileProps) {
   const { body, top } = useMemo(() => hexGeometry(radius, thickness), [radius, thickness]);
   return (
     <group position={position}>
@@ -70,6 +73,7 @@ export function HexTile({ radius, thickness = 0.3, color, face, position = [0, 0
         <meshStandardMaterial color={color} roughness={0.75} />
       </mesh>
       {face && <HexFace face={face} geometry={top} y={thickness + 0.004} />}
+      {cover && <HexCover {...cover} geometry={top} y={thickness + 0.009} />}
     </group>
   );
 }
@@ -79,6 +83,22 @@ function HexFace({ face, geometry, y }: { face: Face; geometry: BufferGeometry; 
   return (
     <mesh geometry={geometry} position={[0, y, 0]} receiveShadow>
       <meshStandardMaterial map={map} roughness={0.8} />
+    </mesh>
+  );
+}
+
+function HexCover({ face, shown, geometry, y }: { face: Face; shown: boolean; geometry: BufferGeometry; y: number }) {
+  const map = useFace(face, 1 / HEIGHT);
+  const mesh = useRef<Mesh<BufferGeometry, MeshStandardMaterial>>(null);
+  useFrame((_, delta) => {
+    if (!mesh.current) return;
+    const { material } = mesh.current;
+    material.opacity = MathUtils.damp(material.opacity, shown ? 1 : 0, 1.6, delta);
+    mesh.current.visible = material.opacity > 0.01;
+  });
+  return (
+    <mesh ref={mesh} geometry={geometry} position={[0, y, 0]} receiveShadow>
+      <meshStandardMaterial map={map} roughness={0.9} transparent opacity={0} depthWrite={false} />
     </mesh>
   );
 }

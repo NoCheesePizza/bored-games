@@ -46,6 +46,8 @@ export interface Layout {
   /** The player's gold. */
   purse: Coins;
   bank: Coins;
+  /** Wooden decks in the water, under everything that is not on the island. */
+  docks: Flat[];
   /** Plants that are not on the island. */
   plant: (index: number) => Vec3;
 }
@@ -59,6 +61,8 @@ const coins = (x: number, z: number, pitch: number, labelAbove = false): Coins =
   label: [x, 0.02, z + (labelAbove ? -1 : 1) * ((ROWS / 2) * pitch + 0.16)],
 });
 const plants = (x: number, z: number) => (index: number): Vec3 => [x + ((index % 3) - 1) * 0.6, 0, z + (index < 3 ? -0.3 : 0.3)];
+
+const dock = (left: number, right: number, far: number, near: number): Flat => ({ position: [(left + right) / 2, 0, (far + near) / 2], size: [right - left, near - far] });
 
 const ROW = -5.55;
 const tall: Layout = {
@@ -79,6 +83,7 @@ const tall: Layout = {
   purse: coins(3.55, 3.5, 0.36),
   bank: coins(3.55, -3.55, 0.36, true),
   plant: plants(-3.5, 3.5),
+  docks: [dock(-4.75, 4.75, -6.95, -4.5), dock(-4.6, -2.6, -4.1, -2.75), dock(2.5, 4.65, -4.4, -2.9), dock(-4.75, 4.75, 4.5, 6.35), dock(2.5, 4.65, 2.85, 4.4), dock(-4.5, -2.55, 2.85, 4.15)],
 };
 const LEFT = -5.75;
 const wide: Layout = {
@@ -90,7 +95,7 @@ const wide: Layout = {
   past: { at: [6.65, 0, 2.9], scale: 0.9 },
   decks: { summer: { at: [3.2, 0, -3.55], scale: 0.65 }, winter: { at: [4.15, 0, -3.55], scale: 0.65 } },
   dice: { direction: [8.5, 0, -3], tile: [8.5, 0, -1.9] },
-  season: [6, 0.02, -1.7],
+  season: [6.4, 0.02, -1.7],
   shelf: { position: [LEFT, 0, -1.72], size: [2.2, 5.6] },
   pair: (color) => [LEFT, SHELF_HEIGHT, (COLORS.indexOf(color) - 1) * 1.86 - 1.95],
   apart: 0.46,
@@ -99,5 +104,6 @@ const wide: Layout = {
   purse: coins(LEFT, 3, 0.42),
   bank: coins(-3.55, 3.55, 0.36),
   plant: plants(3.5, 3.6),
+  docks: [dock(-7.1, -4.55, -5, 4.5), dock(4.72, 9.3, -4.75, 4.4), dock(2.72, 4.64, -4.3, -2.85), dock(-4.47, -2.62, 2.85, 4.5), dock(2.55, 4.64, 2.95, 4.25)],
 };
 export const makeLayout = (isWide: boolean) => (isWide ? wide : tall);

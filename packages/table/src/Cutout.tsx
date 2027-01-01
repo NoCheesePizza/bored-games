@@ -30,14 +30,16 @@ export interface CutoutProps {
   position?: Vec3;
   /** In radians, seen from above. */
   turn?: number;
+  /** How much it shines by itself, from 0 to 1. */
+  glow?: number;
 }
 
 /** A flat wooden token in the shape of any Font Awesome icon. Put it in a Piece or Thing. */
-export function Cutout({ icon, size = 0.6, thickness = 0.12, color, position = [0, 0, 0], turn = 0 }: CutoutProps) {
+export function Cutout({ icon, size = 0.6, thickness = 0.12, color, position = [0, 0, 0], turn = 0, glow = 0 }: CutoutProps) {
   const geometry = useMemo(() => solid(icon), [icon]);
   return (
     <mesh geometry={geometry} position={position} rotation={[0, turn, 0]} scale={[size, thickness, size]} castShadow receiveShadow>
-      <meshStandardMaterial color={color} roughness={0.6} />
+      <meshStandardMaterial color={color} emissive={color} emissiveIntensity={glow} roughness={0.6} />
     </mesh>
   );
 }

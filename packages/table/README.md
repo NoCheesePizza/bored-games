@@ -8,7 +8,7 @@ is in [AGENTS.md](../../AGENTS.md). `games/lostcities` is a complete example.
 
 | Name | Use it for |
 |---|---|
-| `Table` | The table, light and camera. `home` is the area that must fit on screen, and `places` adds buttons that look at other areas. The table ends just past them, and players cannot zoom out further. If something lies outside, say how much table there is with `field`. `closeUp` floats one card in front of the player, who can turn it in the light, with your buttons to use it under it. `overlay` is flat UI on top. `light` sets the mood, such as a dark night, `surface` prints wood or cloth on the table, and `tilt` leans the camera. |
+| `Table` | The table, light and camera. `home` is the area that must fit on screen, and `places` adds buttons that look at other areas. The table ends just past them, and players cannot zoom out further. If something lies outside, say how much table there is with `field`. `closeUp` floats one card in front of the player, who can turn it in the light, with your buttons to use it under it. `overlay` is flat UI on top. `light` sets the mood, such as a dark night, and fades when it changes, `surface` prints wood or cloth on the table, `sea` turns it into water with an island and slow waves (`Sea` and `Sky` draw these), and `tilt` leans the camera. |
 | `Hand` | The player's cards along the bottom of the screen. Players can sort them, and drag them to a drop zone. The one under the mouse grows until it can be read. In `onTap`, show the card with the table's `closeUp`. Give cards a `tag` if their value is hard to see once they overlap. |
 | `Pile` | A deck or discard pile that gets thinner. The top card can be dragged off or tapped, or only played with if it is a `toy`. |
 | `OtherHand` | Another player's cards, face down in a row. They hop under the mouse, and nothing else. Say where a card they took comes from with `arriving`. |
@@ -18,9 +18,14 @@ is in [AGENTS.md](../../AGENTS.md). `games/lostcities` is a complete example.
 | `Piece` | A solid piece that can be thrown and knocked over. It returns to its place by itself. |
 | `Thing` | Anything else that should glide when its position changes. `sound` plays when it sets off. |
 | `Lamp` | A light that flickers like a flame, and can swing. Only one lamp should have a `shadow`. |
+| `Glow` | A soft pool of light under something, such as a piece to use now. It is only painted, so it can come and go. Real lights must not: the whole table freezes for a moment when their number changes. |
+| `Beacons` | A row of small lamps, such as along a runway. They are always there, and `on` lights them. |
 | `Motes` | Things always in the air over an area: fireflies, sparks, snow, bubbles, blowing sand or smoke. |
 | `Burst` | A puff, splash or shower of sparks each time its `when` changes. |
 | `Sheet` | A thin sheet of any outline, such as a torn map. |
+| `Grow` | Slowly changes the size of what is in it, such as a plant. |
+| `Flyer` | Something that flies along a path, nose first, and leans into its turns. |
+| `Dial` | A round gauge with a needle that swings to its value. |
 | `Still` | Wrap it around a model made of many shapes that never change, so that phones can draw it quickly. |
 | `Pawn` | The body of a standing piece. Goes inside a `Piece`. |
 | `CardBody` | The body of a card, for use inside a `Thing`. |

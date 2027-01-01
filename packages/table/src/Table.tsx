@@ -8,7 +8,8 @@ import { Box3, Vector3, type PerspectiveCamera } from "three";
 import { CARD_WIDTH, CardWidthContext, Slab } from "./parts.js";
 import { CloseUpScreen, FloatingCard, type CloseUpProps } from "./CloseUp.js";
 import { around, fitArea, type Area } from "./layout.js";
-import { DAYLIGHT, LightContext, type TableLight } from "./light.js";
+import { DAYLIGHT, LightContext, Sky, type TableLight } from "./light.js";
+import { Sea, type SeaLook } from "./Sea.js";
 import type { Face } from "./face.js";
 import { TableContext, TableStore, useTable, useTableState } from "./store.js";
 
@@ -25,9 +26,11 @@ export interface TableProps {
   /** How far the camera leans back at first, in radians. 0 looks straight down. */
   tilt?: number | ((wide: boolean) => number);
   color?: string;
-  /** Printed on the table, such as wood. */
-  surface?: Face;
-  /** The mood, for example a dark night with lamps. Only what differs from daylight. */
+  /** Printed on the table, such as wood. It may depend on the layout, and is stretched over `area`. */
+  surface?: Face | ((wide: boolean, area: Area) => Face);
+  /** Water instead of a table top. It changes slowly when its look does. */
+  sea?: SeaLook;
+  /** The mood, for example a dark night with lamps. Only what differs from daylight. Fades when it changes. */
   light?: Partial<TableLight>;
   /** Everything on the table. */
   children: ReactNode;
@@ -58,7 +61,7 @@ const styles = {
  * A table seen from above. Drag it to look around, pinch or scroll to zoom, and use two fingers or
  * the right mouse button to turn it.
  */
-export function Table({ home, places, field, tilt = 0.32, color = "#16302a", surface, light, children, overlay, tray, closeUp, cardWidth = CARD_WIDTH }: TableProps) {
+export function Table({ home, places, field, tilt = 0.32, color = "#16302a", surface, sea, light, children, overlay, tray, closeUp, cardWidth = CARD_WIDTH }: TableProps) {
   const store = useMemo(() => new TableStore(), []);
   const { simpleGraphics } = usePrefs();
   const mood = { ...DAYLIGHT, ...light };
@@ -76,7 +79,7 @@ export function Table({ home, places, field, tilt = 0.32, color = "#16302a", sur
           // Tapping bare table puts back whatever was picked.
           onPointerMissed={() => store.letGo()}
         >
-          <Scene home={home} field={field ?? ((wide) => around([home(wide), ...(places?.(wide).map((p) => p.area) ?? [])], EDGE))} tilt={typeof tilt === "number" ? () => tilt : tilt} color={color} surface={surface} light={mood}>
+          <Scene home={home} field={field ?? ((wide) => around([home(wide), ...(places?.(wide).map((p) => p.area) ?? [])], EDGE))} tilt={typeof tilt === "number" ? () => tilt : tilt} color={color} surface={surface} sea={sea} light={mood}>
             <LightContext value={mood}>
             <CardWidthContext value={cardWidth}>
               {children}
@@ -104,7 +107,7 @@ export function Table({ home, places, field, tilt = 0.32, color = "#16302a", sur
 const EDGE = 0.7;
 const isWide = ({ width, height }: { width: number; height: number }) => width > height * 1.1;
 
-function Scene({ home, field, tilt, color, surface, light, children }: Pick<TableProps, "home" | "children"> & { field: (wide: boolean) => Area; tilt: (wide: boolean) => number; color: string; surface: Face | undefined; light: TableLight }) {
+function Scene({ home, field, tilt, color, surface, sea, light, children }: Pick<TableProps, "home" | "children"> & { field: (wide: boolean) => Area; tilt: (wide: boolean) => number; color: string; surface: TableProps["surface"]; sea: SeaLook | undefined; light: TableLight }) {
   const table = useTable();
   const size = useThree((s) => s.size);
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
@@ -174,32 +177,19 @@ function Scene({ home, field, tilt, color, surface, light, children }: Pick<Tabl
     };
   }, [table, element]);
 
+  const printed = typeof surface === "function" ? surface(wide, ground) : surface;
+  const top = sea ? (sea.level ?? 0) - 0.02 : -0.005;
   return (
     <WideContext value={wide}>
       <CameraControls ref={controls} />
-      <color attach="background" args={[light.background]} />
-      <hemisphereLight args={[light.above, light.below, light.ambient]} />
-      <directionalLight
-        position={light.sun.from}
-        color={light.sun.color}
-        intensity={light.sun.intensity}
-        castShadow
-        shadow-mapSize={[2048, 2048]}
-        shadow-camera-left={-18}
-        shadow-camera-right={18}
-        shadow-camera-top={18}
-        shadow-camera-bottom={-18}
-        shadow-camera-near={0.5}
-        shadow-camera-far={45}
-        shadow-bias={-0.0004}
-        shadow-normalBias={0.03}
-      />
+      <Sky light={light} />
       <Physics gravity={[0, -22, 0]}>
         {/* Pieces thrown over the edge fall off, and then come back. */}
         <RigidBody key={Object.values(ground).join()} type="fixed" colliders={false}>
           <CuboidCollider args={[across / 2, 1, deep / 2]} position={[middle[0], -1, middle[1]]} />
         </RigidBody>
-        <Slab size={[across, deep]} thickness={0.5} radius={0.6} color={color} position={[middle[0], -0.505, middle[1]]} {...(surface && { face: surface })} />
+        <Slab size={[across, deep]} thickness={0.5} radius={0.6} color={color} position={[middle[0], top - 0.5, middle[1]]} {...(printed && { face: printed })} />
+        {sea && <Sea area={ground} look={sea} />}
         {children}
       </Physics>
     </WideContext>

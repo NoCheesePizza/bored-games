@@ -56,6 +56,24 @@ const SOUNDS = {
     { from: 900, to: 90, seconds: 0.7, volume: 0.6, shape: "noise" },
     { from: 180, to: 40, seconds: 0.5, volume: 0.4, shape: "triangle" },
   ],
+  /** Something heavy made of stone moves, deep down. */
+  rumble: [
+    { from: 62, to: 41, seconds: 1.5, volume: 0.5, shape: "triangle" },
+    { from: 47, to: 70, at: 0.15, seconds: 1.1, volume: 0.35, shape: "triangle" },
+    { from: 190, to: 110, seconds: 1.3, volume: 0.45, shape: "noise" },
+    { from: 330, to: 220, at: 0.9, seconds: 0.8, volume: 0.1 },
+  ],
+  /** Something flies off. */
+  takeoff: [
+    { from: 260, to: 1500, seconds: 1.5, volume: 0.28, shape: "noise" },
+    { from: 1400, to: 420, at: 1.1, seconds: 1.5, volume: 0.2, shape: "noise" },
+    { from: 75, to: 150, seconds: 1.3, volume: 0.12, shape: "triangle" },
+  ],
+  /** A rubber stamp on paper. */
+  stamp: [
+    { from: 150, to: 70, seconds: 0.12, volume: 0.6 },
+    { from: 900, to: 500, seconds: 0.05, volume: 0.35, shape: "noise" },
+  ],
   /** It is your turn. */
   turn: melody([523, 784], 0.13, 0.28, 0.2),
   /** Someone joined. */
