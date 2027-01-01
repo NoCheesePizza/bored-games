@@ -184,6 +184,22 @@ function Everything(props: Props & { others: PlayerInfo[]; look: (card: Card) =>
       ))}
 
       <Label
+        text={`Crossings: ${view.crossings.length}/${CROSSINGS_TO_END}`}
+        note="An explorer crosses the bridge by stepping onto the 30. Everyone's crossings count. The fifth ends the game at once, without picking up what lies there."
+        width={2.9}
+        height={0.36}
+        position={layout.crossingsLabel}
+      />
+      {me && (
+        <Label
+          text={`Artifacts: ${view.seats[me]!.artifacts.length}`}
+          note="The statues you have found. At the end, none costs you 20 points and one costs 15. Two are worth 10, three 15, four 30, and five or more 50."
+          width={2.5}
+          height={0.36}
+          position={layout.artifactsLabel}
+        />
+      )}
+      <Label
         text={`Deck: ${view.deck}`}
         note="Draw a card from here, or from a discard pile, to finish your turn. The game ends when the deck runs out."
         width={1.6}
@@ -279,7 +295,7 @@ function Scenery({ layout, playing, found }: { layout: Layout; playing: boolean;
           </group>
         );
       })}
-      <Label text="Discard piles" note="Shared by everyone. Put a card here if you do not want to play one. Anyone can draw the top card of a pile." width={5} height={0.36} position={layout.discardLabel} />
+      <Label text="Discard piles" note="Shared by everyone. Put a card here if you do not want to play one. Anyone can draw the top card of a pile." width={2.7} height={0.36} position={layout.discardLabel} />
       {Array.from({ length: CROSSINGS_TO_END }, (_, i) => (
         <Disc key={i} radius={0.17} height={0.05} color="#8b8f88" position={layout.peg(i)} />
       ))}

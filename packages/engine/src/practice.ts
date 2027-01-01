@@ -5,7 +5,7 @@ import { RuleError, type GameDefinition, type GameSnapshot, type PlayerId } from
 /** One thing to learn. Players go on by making the right move, or with a button if there is no move to make. */
 export interface Lesson<Action = any, View = any> {
   title: string;
-  /** What to do and why, in a sentence or three. It has to fit on a phone. */
+  /** What to do and why, in a sentence or three. It has to fit on a phone, in 195 characters. */
   text: string;
   /** What to light up, by the ids of things and drop zones on the table, or `data-lesson` in a flat game. */
   focus?: readonly string[];
@@ -153,6 +153,9 @@ export class Practice {
   }
 }
 
+/** More does not fit on a phone without scrolling. */
+const LONGEST = 195;
+
 /** Goes through everything with the example moves, and throws if any of it does not work. For tests. */
 export function rehearse(walkthrough: Walkthrough, me: PlayerId = "me"): GameSnapshot[] {
   return walkthrough.chapters(me).map(({ title }, chapter) => {
@@ -160,6 +163,7 @@ export function rehearse(walkthrough: Walkthrough, me: PlayerId = "me"): GameSna
     while (practice.lesson) {
       const { lesson, at } = practice;
       try {
+        if (lesson.text.length > LONGEST) throw new Error(`${lesson.text.length} characters are too many for a phone. Use up to ${LONGEST}`);
         while (practice.watching) practice.playOther();
         if (practice.reading) practice.read();
         else {

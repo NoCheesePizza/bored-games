@@ -70,11 +70,13 @@ export function makeLayout(wide: boolean) {
       wide ? [END + 2.85, 0.01, (across(color) / PITCH) * 2] : [(COLORS.indexOf(color) - 1.5) * 1.6, 0.01, 5.8],
     deck: (wide ? [END + 4.45, 0.01, 0] : [-2.5 * 1.6, 0.01, 5.8]) as Vec3,
     discardLabel: (wide ? [END + 2.85, 0.01, 5.05] : [0.8, 0.01, 6.72]) as Vec3,
+    crossingsLabel: (wide ? [RIVER, 0.01, EDGE + 0.1] : [-2.4, 0.01, 7.32]) as Vec3,
+    artifactsLabel: (wide ? [END + 0.2, 0.01, EDGE + 0.1] : [2.4, 0.01, 7.32]) as Vec3,
     lantern: (wide ? [-1.6, 0, EDGE] : [-EDGE, 0, 1.6]) as Vec3,
     areaCentre,
     home: (wide
       ? { left: -4.5, right: END + 5.25, far: -EDGE - 0.5, near: EDGE + 0.5 }
-      : { left: -EDGE - 0.5, right: EDGE + 0.5, far: -END - 2.6, near: 7.1 }) as Area,
+      : { left: -EDGE - 0.5, right: EDGE + 0.5, far: -END - 2.6, near: 7.6 }) as Area,
     area: (index: number, count: number): Area => {
       const [x, , z] = areaCentre(index, count);
       return { left: x - 3.2, right: x + 3.2, far: z - 2.3, near: z + 2.3 };

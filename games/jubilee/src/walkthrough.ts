@@ -74,6 +74,10 @@ export const walkthrough = defineWalkthrough({
           hint: "Use a green card, and end on a leaf tile without a plant",
         },
         {
+          title: "Finding your way",
+          text: "The tiles you can step on light up. You can never walk on the camp, or on the same tile twice in one walk. If you change your mind halfway, press Undo.",
+        },
+        {
           title: "Save some cards",
           text: "Each card works only once a year, so keep enough for the other seasons. You can go on whenever you like. Press Go to summer.",
           moves: [{ type: "nextSeason" }],
@@ -101,8 +105,13 @@ export const walkthrough = defineWalkthrough({
       lessons: [
         {
           title: "Locusts!",
-          text: "Summer has five calamities, one after each turn. This one moves all locusts along the arrows, and they eat the plants marked in red. Stepping on a locust kills it, so walk over one.",
+          text: "Summer has five calamities, one after each turn. This one moves all locusts along the arrows. They eat every plant they fly over or land on, so those have a red warning sign.",
           focus: ["calamity-1", ...tiles(LOCUSTS)],
+        },
+        {
+          title: "Fight back",
+          text: "Stepping on a locust kills it. One that flies into you dies too, so the plant you stand on is safe. Use any card to walk over a locust.",
+          focus: tiles(LOCUSTS),
           ...lesson(({ path }, view) => path.some((cell) => view.tiles[cell]!.locust)),
           hint: "Step on a locust along the way",
         },
@@ -115,7 +124,7 @@ export const walkthrough = defineWalkthrough({
         },
         {
           title: "Three more to go",
-          text: "You would now face the other three the same way, and summer ends after the fifth. Let's skip ahead to autumn, and say that your plants made it.",
+          text: "You would face the others the same way. Some last all summer, and one brings two more. After the last one, summer ends. Let's skip ahead to autumn, and say that your plants made it.",
           focus: ["calamity-3", "calamity-4", "calamity-5"],
         },
       ],
@@ -172,21 +181,21 @@ export const walkthrough = defineWalkthrough({
         },
         {
           title: "Spend your gold",
-          text: "You made it, and the market opens at the end of the year. A lesser idol lets you end a walk on any colour of its cards. Drag a coin to the lesser leaf idol, or use the button.",
+          text: "You made it! Now the market opens. With the lesser leaf idol, your leaf cards, which have a green flag tile, can end on any of their colours. Drag a coin to it, or use the button.",
           focus: ["idol leaf lesser", "buy leaf", "coin 0", "coin 1", "coin 2", "coin 3", "coin 4"],
           moves: [{ type: "buy", color: "leaf", idol: "lesser" }],
           hint: "Good choice too, but buy the lesser leaf idol this time",
         },
         {
           title: "Wake the greater idol",
-          text: "The greater idol unlocks the powers on your cards of that colour. They cost 3 gold, and you have just enough. Buy the greater leaf idol.",
+          text: "The greater idol unlocks the powers of your leaf cards. They happen when you walk with the card, or have their own button if they say instead of moving. Buy it with your last 3 gold.",
           focus: ["idol leaf greater", "buy leaf", "coin 0", "coin 1", "coin 2"],
           moves: [{ type: "buy", color: "leaf", idol: "greater" }],
           hint: "Buy the greater leaf idol first",
         },
         {
           title: "Two to go",
-          text: "Do the same for sun and water before the sixth year ends, and you win. Every spring you get all your cards back, and your plants are gone. Good luck!",
+          text: "Do the same for sun and water before the sixth year ends, and you win. In spring all your cards come back. You keep your gold and idols, but lost hearts stay lost. Good luck!",
           focus: idols("greater"),
         },
       ],

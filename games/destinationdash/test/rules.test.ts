@@ -293,6 +293,11 @@ it("handles cards that have little or nothing to work on", () => {
   const garbage = table({ hand: ["garbage-collector", "fuel-1"], scrapyard: ["sabotaged"] });
   garbage.act({ type: "play", card: "garbage-collector" });
   expect(garbage.state).toMatchObject({ hand: ["fuel-1"], actions: 1, phase: { name: "action" } });
+  for (const card of ["garbage-collector", "crystal-ball", "good-riddance", "2020-vision"]) {
+    const wasted = table({ hand: [card, "fuel-1"], boneyard: [] }, true);
+    wasted.act({ type: "play", card });
+    expect(wasted.state.news.join()).toContain("nothing happened");
+  }
 
   const karen = facing(["attack-on-karen"]);
   karen.act({ type: "face" });

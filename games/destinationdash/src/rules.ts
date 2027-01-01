@@ -299,22 +299,26 @@ function playFortune(state: State, id: string, ctx: Ctx): void {
     endFortune(state, id, lasts);
     afterAction(state);
   };
+  const nothing = (why: string) => {
+    state.news.push(`${why}, so nothing happened.`);
+    done();
+  };
   switch (id) {
     case "crisis-averted":
       throw new RuleError("Crisis Averted can only be played against a crisis");
     case "good-riddance":
-      return state.passengers > 0 ? ask() : done();
+      return state.passengers > 0 ? ask() : nothing("Your plane was empty");
     case "reroute":
       if (state.map.length > 0) return ask();
       emptyPlane(state);
       state.news.push("The Map is empty, so you lost your fuel and passengers.");
       return done();
     case "garbage-collector":
-      return state.scrapyard.some(canister) ? ask() : done();
+      return state.scrapyard.some(canister) ? ask() : nothing("There was no fuel in the Scrapyard");
     case "crystal-ball":
-      return state.boneyard.length > 0 ? ask() : done();
+      return state.boneyard.length > 0 ? ask() : nothing("The Boneyard was empty");
     case "2020-vision":
-      if (state.boneyard.length === 0) return done();
+      if (state.boneyard.length === 0) return nothing("The Boneyard was empty");
       // Known from now on, even if the player leaves them in this order.
       state.faceUp = Math.max(state.faceUp, Math.min(SEEN_AHEAD, state.boneyard.length));
       return ask();

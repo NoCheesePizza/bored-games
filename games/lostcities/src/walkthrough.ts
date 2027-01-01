@@ -63,11 +63,11 @@ export const walkthrough = defineWalkthrough({
       lessons: [
         {
           title: "Your goal",
-          text: "Send explorers down the five paths. Each stone shows what it is worth at the end. The first three cost you points, so only set off on a path you can follow far.",
+          text: "Send explorers down the five paths. At the end, each one scores the stone it stands on. The first three cost you points, so only start a path you can follow far. The others cost nothing.",
         },
         {
           title: "Start a path",
-          text: "Cards on a path must stay the same or go up, so start low. Drag your blue 2 onto the blue Play space, or tap it and choose Play.",
+          text: "Cards go from 0 to 10. On each path, yours have to stay the same or go up, so start low. Drag your blue 2 onto the blue Play space, or tap it and choose Play.",
           focus: ["blue-2a", "lane-blue"],
           moves: [{ type: "play", card: "blue-2a" }],
         },
@@ -96,7 +96,7 @@ export const walkthrough = defineWalkthrough({
         },
         {
           title: "You found an artifact!",
-          text: "The first to reach one keeps it. Without any you lose 20 points, but five are worth 50. Now draw again: that blue 6 fits your path, and anyone may take the top of a discard pile.",
+          text: "The first to reach a statue keeps it. Ending without any costs 20 points, but five are worth 50. Now draw again: that blue 6 fits your path, and anyone may take the top of a discard pile.",
           focus: ["blue-6a"],
           moves: [{ type: "draw", from: "blue" }],
           hint: "The deck would work too, but take the blue 6 this time",
@@ -126,14 +126,14 @@ export const walkthrough = defineWalkthrough({
         },
         {
           title: "A free step",
-          text: "An arrow moves any one of your explorers a step for free. There are coins waiting for your yellow explorer, so tap it.",
+          text: "A red arrow moves any one of your explorers a step for free, and it gets whatever is there, even another arrow. There are coins waiting for your yellow explorer, so tap it.",
           focus: [`${me}-1`, "yellow-4"],
           moves: [{ type: "move", explorer: `${me}-1` }],
           hint: "Your researcher is next to the bridge. Move your yellow explorer this time",
         },
         {
           title: "Coins!",
-          text: "Coins are points you keep right away. Unlike artifacts, they stay on the path for everyone who comes after you. Draw a card to end your turn.",
+          text: "The blue numbers are coins: points you keep right away. Unlike artifacts, they stay on the path for everyone who comes after you. Draw a card to end your turn.",
           focus: ["deck"],
           moves: [{ type: "draw", from: "deck" }],
         },
@@ -175,13 +175,17 @@ export const walkthrough = defineWalkthrough({
       lessons: [
         {
           title: "The last bridge",
-          text: "Each path has a bridge, and the flags count who has crossed one. The fifth crossing ends the game, and so does an empty deck. Four are done, so finish it: play your blue 9!",
+          text: "Stepping onto the 30 crosses a bridge. The fifth crossing, no matter whose, ends the game before anyone picks up what lies there. So does an empty deck. Four are done, so play your blue 9!",
           focus: ["blue-9a", "lane-blue", `${me}-0`],
           moves: [{ type: "play", card: "blue-9a" }],
         },
         {
           title: "Count your points",
-          text: "Your researcher stands on 30, which counts double. Add your other explorers, your coins and your artifacts, and the most points wins. That is all you need. Good luck!",
+          text: "Your researcher stands on 30, which counts double. Add your other explorers, your coins and your artifacts, and the most points wins.",
+        },
+        {
+          title: "You are ready",
+          text: "One last thing: when an explorer is already at the end of a path, more cards of that colour move another one instead. Tap a question mark on the table if you forget something. Good luck!",
         },
       ],
     },

@@ -41,7 +41,7 @@ export const walkthrough = defineWalkthrough({
       lessons: [
         {
           title: "Your goal",
-          text: "Visit all eight destinations before you lose your three planes. Each card shows how much fuel a flight needs, and how many passengers must be on board.",
+          text: "Visit all eight destinations before you lose your three planes. The three open ones are your Itinerary. Each shows how much fuel a flight needs, and how many passengers must be on board.",
           focus: ["fly lonely-hills", "fly mount-ignis", "fly blackheart-moor", "plane 0", "plane 1", "plane 2"],
         },
         {
@@ -58,7 +58,7 @@ export const walkthrough = defineWalkthrough({
         },
         {
           title: "Time to board",
-          text: "After your actions, passengers get on. You cannot choose how many: the die decides. Press Roll.",
+          text: "Every turn ends with 1 to 6 passengers getting on, whether you want them or not. The die decides how many. Press Roll.",
           focus: ["die 0"],
           allow: ({ type }) => type === "roll" || type === "keep",
           until: ({ turn }) => turn > 1,
@@ -66,13 +66,13 @@ export const walkthrough = defineWalkthrough({
         },
         {
           title: "Take off!",
-          text: "3 passengers got on, and Lonely Hills wants 1 to 4. You also drew back up to five cards. The runway lights are on, so drag your plane to Lonely Hills, or press the button.",
+          text: "3 passengers got on, and Lonely Hills wants 1 to 4. Fewer or more could not fly. The runway lights are on, so drag your plane to Lonely Hills, or press the button.",
           focus: ["fly lonely-hills", "plane 0"],
           moves: [{ type: "fly", destination: "lonely-hills" }],
         },
         {
           title: "One down, seven to go",
-          text: "Flying uses an action, all of your fuel and every passenger, even if you had too much fuel. The card goes to the Log, and a new destination opens.",
+          text: "Flying uses an action, all of your fuel and every passenger. If you cannot fly yet, they stay on board for your next turns, so you can prepare a long flight bit by bit.",
         },
       ],
     },
@@ -93,15 +93,20 @@ export const walkthrough = defineWalkthrough({
       },
       lessons: [
         {
+          title: "A few turns later",
+          text: "Each turn starts with drawing back up to five cards. Any crises among them come first, one by one, before you can do anything else. You just drew two!",
+          focus: ["attack-on-karen", "misguided-bird"],
+        },
+        {
           title: "Crisis!",
-          text: "A few turns later, you draw a crisis, and have to deal with it first. This one doubles your passengers. More than 16 would destroy the plane, but you have only 5. Press Face it.",
+          text: "This one doubles your passengers. More than 16 would destroy the plane, but you have only 5. Press Face it.",
           focus: ["attack-on-karen"],
           moves: [{ type: "face" }],
           hint: "Save Crisis Averted for something worse, and face this one",
         },
         {
           title: "This one is serious",
-          text: "Another crisis, and a Misguided Bird costs you a plane. Luckily you hold Crisis Averted, which cancels any crisis. Play it!",
+          text: "The other one is a Misguided Bird, which costs you a plane, with all of its fuel and passengers. Luckily you hold Crisis Averted, which cancels any crisis without using an action. Play it!",
           focus: ["misguided-bird", "crisis-averted", "play"],
           moves: [{ type: "avert" }],
           hint: "That would cost you a plane. Use Crisis Averted",
@@ -127,8 +132,13 @@ export const walkthrough = defineWalkthrough({
           moves: [{ type: "fly", destination: "sunset-island" }],
         },
         {
+          title: "Where cards go",
+          text: "Used cards go to the Scrapyard. When the Boneyard, your draw pile, is empty, they are shuffled and come back. Each place has a small question mark that tells you what it is for.",
+          focus: ["scrapyard"],
+        },
+        {
           title: "You are ready",
-          text: "Plan for the crises, and save a good fortune for when you need it. If you do nothing in a turn, you have to discard a card. Tap any card to read what it does. Good luck, captain!",
+          text: "Your first turn is always safe from crises. If you do nothing in a turn, you have to discard a card. Tap any card to read what it does. Good luck, captain!",
         },
       ],
     },

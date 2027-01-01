@@ -1,5 +1,5 @@
 import { defineWalkthrough, type Chapter } from "@bored/engine";
-import { problem } from "./answers.js";
+import { problem, type Sheet } from "./answers.js";
 import { scattergories, type Action, type View } from "./rules.js";
 
 type State = ReturnType<typeof scattergories.setup>;
@@ -7,14 +7,15 @@ type State = ReturnType<typeof scattergories.setup>;
 const ROBIN = "practice-robin";
 const SAM = "practice-sam";
 
-const sheet = { task: "starts" as const, letter: "S", questions: ["An animal", "Something cold", "Something in a kitchen"] };
+const sheet: Sheet = { task: "starts", letter: "S", questions: ["An animal", "Something cold", "Something in a kitchen"] };
+const inside: Sheet = { task: "inside", letter: "A", questions: ["A fruit", "An animal"] };
 
 /** Once the player has written a good answer and gone on to something else. */
-const answered = (question: number) => ({
+const answered = (question: number, on = sheet) => ({
   focus: [`question ${question}`],
   allow: (action: Action) => action.type === "write",
   until: ({ answers }: View, action: Action) =>
-    action.type === "write" && action.editing !== question && !!answers[question] && !problem(sheet, answers, question),
+    action.type === "write" && action.editing !== question && !!answers[question] && !problem(on, answers, question),
 });
 const write = (question: number, text: string) => (): Action[] => [{ type: "write", answers: { [question]: text }, editing: null, done: false }];
 
@@ -43,9 +44,24 @@ export const walkthrough = defineWalkthrough({
           ...answered(1),
           example: write(1, "Snow"),
         },
+      ],
+    },
+    {
+      title: "The other rule",
+      prepare: (state) => {
+        state.sheet = inside;
+        state.answers = { [ROBIN]: ["Pear", ""], [SAM]: ["Grape", "Cat"] };
+      },
+      lessons: [
+        {
+          title: "Not at the start",
+          text: "Some rounds, like your first real one, have another rule: answers must contain the letter, but not start with it. The top of the sheet says which. Write a fruit with an A in it, not an apple.",
+          ...answered(0, inside),
+          example: write(0, "Banana"),
+        },
         {
           title: "Time is up",
-          text: "Writing stops for everyone at once when the time runs out, and then you look at the answers together. Sometimes the letter goes inside the word instead: the top of the sheet always says.",
+          text: "Everyone stops when the time runs out. Until then, you can change your answers. One in red breaks a rule and will not count. The dots next to each name show which questions they have filled in.",
         },
       ],
     },
@@ -86,7 +102,7 @@ export const walkthrough = defineWalkthrough({
         },
         {
           title: "Who gets a point?",
-          text: "An answer earns one point if its votes add up to more than 0. You can change your votes until the host goes on. This time that is you, so press Next.",
+          text: "An answer earns one point if its votes add up to more than 0, as shown next to it. You can change your votes until the host goes on. This time that is you, so press Next.",
           focus: ["next"],
           moves: [{ type: "next", question: 0 }],
           hint: "You can still change your votes in a real game, but press Next now",

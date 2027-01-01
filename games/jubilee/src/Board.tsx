@@ -733,7 +733,7 @@ function Purse({ view, layout, spending }: { view: View; layout: Layout; spendin
         <Slab key={i} {...mat} thickness={0.015} radius={0.1} color={i === 0 ? "#3f2918" : "#33291f"} shadow={false} />
       ))}
       <Label text={`Your gold: ${view.gold}`} note="Harvest plants in autumn to get gold, and spend it on idols at the end of the year." width={1.8} height={0.25} position={purse.label} color="#fff6dc" />
-      <Label text="Bank" note={`The gold you do not have yet. You can hold up to ${MOST_GOLD}.`} width={1.8} height={0.25} position={bank.label} color="#fff6dc" />
+      <Label text="Bank" note={`Gold you can still earn. You can hold up to ${MOST_GOLD}.`} width={1.8} height={0.25} position={bank.label} color="#fff6dc" />
       {Array.from({ length: MOST_GOLD }, (_, i) => {
         const mine = i < view.gold;
         return (
