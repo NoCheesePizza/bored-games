@@ -203,10 +203,3 @@ export function Thing(props: ThingProps) {
     </group>
   );
 }
-
-/** Gives anything drawn on the table an id, so that a walkthrough can light it. Things, pieces and drop zones have one already. */
-export function Named({ id, children }: { id: string; children: ReactNode }) {
-  const group = useRef<Group>(null);
-  useNamed(id, group);
-  return <group ref={group}>{children}</group>;
-}

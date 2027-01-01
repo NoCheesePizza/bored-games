@@ -1,6 +1,6 @@
 import {
-  Block, CARD_HEIGHT, CARD_THICKNESS, CardThing, Cutout, Dial, Die, DropZone, FACE_DOWN, Hand, Label, Named, Pawn, Piece, Pile, Slab,
-  Spotlight, Table, useWide, type CloseUpProps, type Face, type Item, type LitArea, type TableLight, type Vec3,
+  Block, CARD_HEIGHT, CARD_THICKNESS, CardThing, Cutout, Dial, Die, DropZone, FACE_DOWN, Hand, Label, Pawn, Piece, Pile, Slab,
+  Highlight, Table, useWide, type CloseUpProps, type Face, type Item, type LitArea, type TableLight, type Vec3,
 } from "@bored/table";
 import { Button, Dialog, PictureGrid, Tray, useSoundWhen, type BoardProps } from "@bored/ui";
 import {
@@ -370,26 +370,19 @@ function Everything({ view, me, canAct, act, lookAt, trip, onLanded, onDropped }
     if (!canAct) return null;
     switch (phase.name) {
       case "crisis":
-        return [named(play.at, play.width, CARD_HEIGHT * play.scale)];
+        return [around(play.at, play.width, CARD_HEIGHT * play.scale)];
       case "draw":
-        return [named(boneyard.at, CARD_WIDTH * boneyard.scale, CARD_HEIGHT * boneyard.scale, view.boneyard.count * CARD_THICKNESS * boneyard.scale)];
+        return [onTop(boneyard.at, boneyard.scale, view.boneyard.count)];
       case "leak":
       case "board":
-        return [
-          ...Array.from({ length: Math.max(1, phase.dice.length) }, (_, i): LitArea => ({ position: layout.die(i), size: [0.8, 0.8], tall: 0.5 })),
-          named(layout.plane, CABIN.width + 0.3, CABIN.depth, 0.45),
-        ];
+        return Array.from({ length: Math.max(1, phase.dice.length) }, (_, i): LitArea => ({ position: layout.die(i), size: [0.95, 0.95], shape: "round" }));
       case "drain":
-        return [named(tank.at, tank.width, CARD_HEIGHT)];
+        return [around(tank.at, tank.width, CARD_HEIGHT)];
       case "trim":
       case "discard":
-        return [named(scrapyard.at, CARD_WIDTH * scrapyard.scale, CARD_HEIGHT * scrapyard.scale, scrapHeight)];
+        return [onTop(scrapyard.at, scrapyard.scale, view.scrapyard.length)];
       case "fortune":
-        return rerouting ? view.itinerary.flatMap((s, i): LitArea[] => {
-              const [x, y, z] = layout.itinerary(i);
-              // Down to what it needs, written underneath.
-              return s ? [{ position: [x, y, z + 0.25], size: [CARD_WIDTH + 0.2, CARD_HEIGHT + 0.75] }] : [];
-            }) : null;
+        return rerouting ? view.itinerary.flatMap((s, i) => (s ? [around(layout.itinerary(i), CARD_WIDTH, CARD_HEIGHT)] : [])) : null;
       default:
         return null;
     }
@@ -406,7 +399,7 @@ function Everything({ view, me, canAct, act, lookAt, trip, onLanded, onDropped }
     <>
       <Scenery layout={layout} view={view} />
       <RunwayLights layout={layout} on={!!trip || flights(view).length > 0} />
-      <Spotlight areas={lit()} hand={discarding || can("crisis") || can("draw")} />
+      <Highlight areas={lit()} />
 
       {view.itinerary.map((slot, i) => {
         if (!slot) return null;
@@ -593,11 +586,10 @@ function Everything({ view, me, canAct, act, lookAt, trip, onLanded, onDropped }
 const FONT = "ui-rounded, 'Segoe UI', system-ui, sans-serif";
 const Words = (props: ComponentProps<typeof Label>) => <Label font={FONT} {...props} />;
 
-/** Lights a place together with its name underneath. */
-const named = ([x, y, z]: Vec3, width: number, height: number, tall = 0): LitArea => ({
-  position: [x, y, z + 0.13],
-  size: [width + 0.1, height + 0.36],
-  tall,
+const around = (position: Vec3, width: number, height: number): LitArea => ({ position, size: [width + 0.1, height + 0.1] });
+const onTop = ([x, y, z]: Vec3, scale: number, count: number): LitArea => ({
+  position: [x, y + count * CARD_THICKNESS * scale, z],
+  size: [CARD_WIDTH * scale + 0.1, CARD_HEIGHT * scale + 0.1],
 });
 const newest = (ids: readonly string[], face = faceOf): { id: string; face: Face } | null => {
   const id = ids.at(-1);
@@ -628,10 +620,8 @@ function Destination({ id, closed, at: [x, y, z], view, stamped, onTap, children
         onTap={onTap}
       />
       {stamped && <Stamp position={[x, y + CARD_THICKNESS + 0.012, z]} width={CARD_WIDTH} />}
-      <Named id={`needs ${id}`}>
-        <Words text={`${fuel} fuel`} width={CARD_WIDTH} height={0.27} color={view.fuel >= fuel ? GOOD : CREAM} position={[x, 0.02, z + 1.03]} />
-        <Words text={`${least}-${most} people`} width={CARD_WIDTH} height={0.27} color={enough ? GOOD : CREAM} position={[x, 0.02, z + 1.28]} />
-      </Named>
+      <Words text={`${fuel} fuel`} width={CARD_WIDTH} height={0.27} color={view.fuel >= fuel ? GOOD : CREAM} position={[x, 0.02, z + 1.03]} />
+      <Words text={`${least}-${most} people`} width={CARD_WIDTH} height={0.27} color={enough ? GOOD : CREAM} position={[x, 0.02, z + 1.28]} />
       {children}
     </>
   );

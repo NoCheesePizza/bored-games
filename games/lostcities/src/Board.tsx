@@ -1,6 +1,6 @@
 import {
   CardThing, cluster, Disc, DropZone, Hand, Label, Lamp, OtherHand, Piece, Pile, Sheet, Slab, Table, Thing, useWide,
-  CARD_HEIGHT, CARD_THICKNESS, CARD_WIDTH, Spotlight, type CloseUpProps, type LitArea, type Face, type Item, type TableLight, type Vec3,
+  CARD_HEIGHT, CARD_THICKNESS, CARD_WIDTH, Highlight, type CloseUpProps, type LitArea, type Face, type Item, type TableLight, type Vec3,
 } from "@bored/table";
 import { faBan, faHatCowboy, faPersonHiking, faPlay, faTrash } from "@fortawesome/free-solid-svg-icons";
 import { Button, Prompt, useColor, useSoundWhen, type BoardProps, type PlayerInfo } from "@bored/ui";
@@ -31,7 +31,6 @@ const STONE_TOP = 0.13;
 const COLUMN_SCALE = 0.96;
 /** Discard piles are smaller than the cards on your paths. */
 const DISCARD_SCALE = 0.74;
-const EXPLORER_HEIGHT = 0.7;
 
 export default function Board(props: Props) {
   const { view, canAct, act, me, players } = props;
@@ -145,38 +144,20 @@ function Everything(props: Props & { others: PlayerInfo[]; look: (card: Card) =>
   const lastActor = phase.name === "play" ? view.order.at((view.turn - 1) % view.order.length)! : turn;
   const isDraw = (item: Item) => item.kind === "draw";
 
-  /** What the player can use now. */
-  const lit = (): LitArea[] | null => {
-    if (!canAct || phase.name === "play") return null;
-    if (phase.name === "draw") {
-      return [
-        // Down to the number of cards left, written underneath.
-        { position: [layout.deck[0], layout.deck[1], layout.deck[2] + 0.15], size: [CARD_WIDTH + 0.2, CARD_HEIGHT + 0.4], tall: view.deck * CARD_THICKNESS },
-        ...COLORS.filter((c) => view.discards[c].top).map((c): LitArea => ({
-          position: layout.discard(c),
-          size: [CARD_WIDTH * DISCARD_SCALE + 0.1, CARD_HEIGHT * DISCARD_SCALE + 0.1],
-          tall: view.discards[c].count * CARD_THICKNESS * DISCARD_SCALE,
-        })),
-      ];
-    }
-    const mine = view.explorers.filter((e) => e.owner === me);
-    if (phase.name === "start") {
-      return [
-        ...mine.flatMap((e, i): LitArea[] => (e.color ? [] : [{ position: layout.reserve(i), size: [0.7, 0.7], tall: EXPLORER_HEIGHT }])),
-        { position: layout.stone(phase.color, 1), size: [1, 1], tall: EXPLORER_HEIGHT },
-      ];
-    }
-    return mine.flatMap((e): LitArea[] =>
-      e.color && e.stone < LAST_STONE
-        ? [e.stone, e.stone + 1].map((stone) => ({ position: layout.stone(e.color!, stone), size: [1, 1], tall: EXPLORER_HEIGHT }))
-        : [],
-    );
+  /** Where the player can draw from. Explorers that can move glow by themselves. */
+  const lit = (): LitArea[] => {
+    if (!canAct || phase.name !== "draw") return [];
+    const onTop = ([x, y, z]: Vec3, count: number, scale = 1): LitArea => ({
+      position: [x, y + count * CARD_THICKNESS * scale, z],
+      size: [CARD_WIDTH * scale + 0.1, CARD_HEIGHT * scale + 0.1],
+    });
+    return [onTop(layout.deck, view.deck), ...COLORS.filter((c) => view.discards[c].top).map((c) => onTop(layout.discard(c), view.discards[c].count, DISCARD_SCALE))];
   };
 
   return (
     <>
       <Scenery layout={layout} playing={me !== null} found={new Set(view.explorers.flatMap((e) => (e.color && e.stone === LAST_STONE ? [e.color] : [])))} />
-      <Spotlight areas={lit()} hand={phase.name === "draw"} delay={1.6} />
+      <Highlight areas={lit()} />
 
       {view.tiles.map(({ id, color, stone, tile }) => (
         <Thing key={id} id={id} position={layout.tile(color, stone, 0.11)}>

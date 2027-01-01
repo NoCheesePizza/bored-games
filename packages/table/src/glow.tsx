@@ -30,6 +30,9 @@ export interface GlowProps {
   breathing?: number;
 }
 
+/** Painted after printed cloth and paper, which would cover it otherwise. */
+export const GLOW_ORDER = 1;
+
 /** A soft pool of light lying flat under something. */
 export function Glow({ color = "#ffd76a", size = 1.5, position = [0, 0.02, 0], strength = 1, breathing = 0.3 }: GlowProps) {
   const map = useFace(glowFace);
@@ -42,7 +45,7 @@ export function Glow({ color = "#ffd76a", size = 1.5, position = [0, 0.02, 0], s
     material.current.visible = material.current.opacity > 0.01;
   });
   return (
-    <mesh position={position} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
+    <mesh position={position} rotation={[-Math.PI / 2, 0, 0]} renderOrder={GLOW_ORDER} raycast={() => null}>
       <planeGeometry args={[size, size]} />
       <meshBasicMaterial ref={material} map={map} color={color} transparent depthWrite={false} />
     </mesh>

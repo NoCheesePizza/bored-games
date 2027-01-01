@@ -10,7 +10,7 @@ import { CloseUpScreen, FloatingCard, type CloseUpProps } from "./CloseUp.js";
 import { around, fitArea, type Area } from "./layout.js";
 import { DAYLIGHT, LightContext, Sky, type TableLight } from "./light.js";
 import { Sea, type SeaLook } from "./Sea.js";
-import { LessonLight } from "./Spotlight.js";
+import { LessonHighlight } from "./Highlight.js";
 import type { Face } from "./face.js";
 import { TableContext, TableStore, useTable, useTableState } from "./store.js";
 
@@ -84,7 +84,7 @@ export function Table({ home, places, field, tilt = 0.32, color = "#16302a", sur
             <LightContext value={mood}>
             <CardWidthContext value={cardWidth}>
               {children}
-              <LessonLight />
+              <LessonHighlight />
               {closeUp && <FloatingCard key={closeUp.id} id={closeUp.id} face={closeUp.face} back={closeUp.back} />}
             </CardWidthContext>
             </LightContext>

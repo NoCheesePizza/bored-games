@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { Euler, MathUtils, Quaternion, Vector3, type Group } from "three";
 import { useDrag } from "./drag.js";
 import { Glow } from "./glow.js";
+import { Ring } from "./Highlight.js";
 import { easeOut, type Vec3 } from "./pose.js";
 import { useNamed, useTable, type Zone } from "./store.js";
 
@@ -218,6 +219,7 @@ export function Piece({ id, position, kind = "piece", data, grab = true, onTap, 
       {solid && <CylinderCollider args={[solid.height / 2, solid.radius]} position={[0, solid.height / 2, 0]} />}
       <group ref={shape} onPointerDown={drag.onPointerDown}>{children}</group>
       {highlight && <Glow />}
+      {highlight && <Ring size={(solid?.radius ?? 0.3) * 2 + 0.36} />}
     </RigidBody>
   );
 }

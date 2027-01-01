@@ -42,12 +42,12 @@ export const walkthrough = defineWalkthrough({
         {
           title: "Your goal",
           text: "Visit all eight destinations before you lose your three planes. Each card shows how much fuel a flight needs, and how many passengers must be on board.",
-          focus: ["fly lonely-hills", "needs lonely-hills", "fly mount-ignis", "needs mount-ignis", "fly blackheart-moor", "needs blackheart-moor", "plane 0", "plane 1", "plane 2"],
+          focus: ["fly lonely-hills", "fly mount-ignis", "fly blackheart-moor", "plane 0", "plane 1", "plane 2"],
         },
         {
           title: "Fill her up",
           text: "Lonely Hills needs 7 fuel. Drag your 5 fuel to the Fuel Tank, or tap it and choose Add fuel.",
-          focus: ["fuel-5", "tank", "fly lonely-hills", "needs lonely-hills"],
+          focus: ["fuel-5", "tank", "fly lonely-hills"],
           moves: [{ type: "fuel", card: "fuel-5" }],
         },
         {
@@ -67,7 +67,7 @@ export const walkthrough = defineWalkthrough({
         {
           title: "Take off!",
           text: "3 passengers got on, and Lonely Hills wants 1 to 4. You also drew back up to five cards. The runway lights are on, so drag your plane to Lonely Hills, or press the button.",
-          focus: ["fly lonely-hills", "needs lonely-hills", "plane 0"],
+          focus: ["fly lonely-hills", "plane 0"],
           moves: [{ type: "fly", destination: "lonely-hills" }],
         },
         {
@@ -109,13 +109,13 @@ export const walkthrough = defineWalkthrough({
         {
           title: "Play a fortune",
           text: "You have 10 passengers now, and Sunset Island takes only 6 to 9. Good Riddance gets rid of some. Drag it to the Play space, or tap it and choose Play.",
-          focus: ["good-riddance", "play", "fly sunset-island", "needs sunset-island"],
+          focus: ["good-riddance", "play", "fly sunset-island"],
           moves: [{ type: "play", card: "good-riddance" }],
         },
         {
           title: "Who has to go?",
           text: "Choose how many passengers leave, so that 6 to 9 stay on board.",
-          focus: ["fly sunset-island", "needs sunset-island"],
+          focus: ["fly sunset-island"],
           allow: (action) => action.type === "passengers" && action.count >= 1 && action.count <= 4,
           example: () => [{ type: "passengers", count: 2 }],
           hint: "Sunset Island takes 6 to 9 passengers, so 1 to 4 have to go",
@@ -123,7 +123,7 @@ export const walkthrough = defineWalkthrough({
         {
           title: "Fly again",
           text: "Playing a fortune was your first action. You have 3 fuel, which is just enough, so use the second one to fly to Sunset Island.",
-          focus: ["fly sunset-island", "needs sunset-island", "plane 0"],
+          focus: ["fly sunset-island", "plane 0"],
           moves: [{ type: "fly", destination: "sunset-island" }],
         },
         {

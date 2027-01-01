@@ -1,9 +1,10 @@
+import type { LitArea } from "./Highlight.js";
 import { playSound } from "@bored/ui";
 import type { CameraControls } from "@react-three/drei";
 import { createContext, useContext, useEffect, useSyncExternalStore, type RefObject } from "react";
 import { Plane, Raycaster, Vector2, Vector3, type Camera, type Object3D } from "three";
 import type { Area } from "./layout.js";
-import { copyPose, type Pose, type Vec3 } from "./pose.js";
+import { copyPose, type Pose } from "./pose.js";
 import { facingPlayer, type Turning } from "./turning.js";
 
 /** Something being held, or picked by tapping it. */
@@ -31,8 +32,8 @@ export interface Zone {
   onDrop: (item: Item) => Promise<boolean> | boolean | void;
   /** Distance from the middle if the point is inside, otherwise null. */
   reach: (pointer: Pointer, ground: Vector3) => number | null;
-  /** The part to light up while something it accepts is picked. */
-  area?: () => { position: Vec3; size: [number, number]; tall?: number };
+  /** The part that glows, for a walkthrough that points at it. */
+  area?: () => LitArea;
   /** Where a dropped item waits until the game has answered. */
   restingPose: (item: Item) => Pose | null;
 }

@@ -14,9 +14,9 @@ is in [AGENTS.md](../../AGENTS.md). `games/lostcities` is a complete example.
 | `OtherHand` | Another player's cards, face down in a row. They hop under the mouse, and nothing else. Say where a card they took comes from with `arriving`. |
 | `CardThing` | One card on the table. Under the mouse it grows until it can be read, or only hops with `hover="hop"`, for cards that are just a number. |
 | `DropZone` | A place that accepts things. `accepts` returns true, false, or the reason why not, which the player sees. Give it a `label` such as "Discard". |
-| `Spotlight` | Darkens everything except what the player can use now. While something is picked, it lights the places that accept it. Say how `tall` the things in an area are, or their tops stay dark. |
-| `LessonLight` | `Table` draws it. In a walkthrough it lights the things, pieces and drop zones whose ids are in the lesson's `focus` (cards in the hand rise), and `Spotlight` stays out of the way. |
-| `Named` | Gives anything else drawn on the table, such as a caption, an id for a walkthrough to light |
+| `Highlight` | Makes what the player can use now glow, with a bright edge, and leaves the rest of the table as it is. Give each area's place and size, on top of any pile, and its `shape` if it is round or a hexagon. While something is picked, the places that accept it glow instead. |
+| `Ring` | The same around the foot of a piece. `highlight` on a `Piece` draws it. |
+| `LessonHighlight` | `Table` draws it. In a walkthrough, the things, pieces and drop zones whose ids are in the lesson's `focus` glow (cards in the hand rise), and `Highlight` stays out of the way. |
 | `Piece` | A solid piece that can be thrown and knocked over. It returns to its place by itself. |
 | `Thing` | Anything else that should glide when its position changes. `sound` plays when it sets off. |
 | `Lamp` | A light that flickers like a flame, and can swing. Only one lamp should have a `shadow`. |

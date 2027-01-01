@@ -132,8 +132,6 @@ export function Motes({ area, heights = [0.3, 2.2], count, color = "#ffd98a", si
   return <points geometry={geometry} material={material} frustumCulled={false} />;
 }
 
-/** Something worth celebrating stays bright when the `Spotlight` darkens the table. */
-const ABOVE_DARKNESS = 1001;
 
 const burstShader = `
 attribute float luck;
@@ -206,5 +204,5 @@ export function Burst({ position, when, delay = 0, count = 24, color = "#ffd98a"
     material.uniforms.screen!.value = gl.domElement.height;
   });
   if (simpleGraphics) return null;
-  return <points ref={points} renderOrder={ABOVE_DARKNESS} visible={false} position={position} geometry={geometry} material={material} frustumCulled={false} />;
+  return <points ref={points} visible={false} position={position} geometry={geometry} material={material} frustumCulled={false} />;
 }

@@ -1,13 +1,16 @@
 import { defineWalkthrough, type Chapter } from "@bored/engine";
 import { cardOf, COLORS, type CalamityId, type Color, type Kind } from "./cards.js";
-import { CELLS, harmful, jubilee, walks, type Action, type View } from "./rules.js";
+import { harmful, jubilee, MIDDLE, neighbours, walks, type Action, type View } from "./rules.js";
 
 type State = ReturnType<typeof jubilee.setup>;
 
 /** The island, column by column. Every walk in the lessons has been checked on this one. */
 const MAP = "GYYGYYGBBCYGBGGBBYB";
 const KINDS: Record<string, Kind> = { G: "leaf", Y: "sun", B: "water", C: "camp" };
-const ISLAND = CELLS.map((_, cell) => `cell ${cell}`);
+/** Ready for the summer. One of them is next to three water tiles. */
+const PLANTS = [13, 0, 3, 6];
+const LOCUSTS = [8, 18, 7];
+const tiles = (cells: readonly number[]) => cells.map((cell) => `cell ${cell}`);
 
 function lay(state: State, plants: readonly number[]): void {
   const made: Partial<Record<Kind, number>> = {};
@@ -56,7 +59,7 @@ export const walkthrough = defineWalkthrough({
         {
           title: "Walk with a card",
           text: "Tap Reap What You Sow and choose Walk with this. Its left edge shows the tiles to step on. The order is up to you, but end on the one with the flag. Then press Walk.",
-          focus: ["reap", ...ISLAND],
+          focus: ["reap"],
           cards: ["reap"],
           ...lesson(({ card }) => card === "reap"),
           hint: "Any card would work, but try Reap What You Sow first",
@@ -64,7 +67,7 @@ export const walkthrough = defineWalkthrough({
         {
           title: "Your first seed",
           text: "Ending on a leaf tile in spring plants a seed there. Plant one more: pick any card with a green edge, and end on another leaf tile. A star is a step on any colour.",
-          focus: ["fountain", "growth", "wild-leaf", ...ISLAND],
+          focus: ["fountain", "growth", "wild-leaf"],
           cards: ["fountain", "growth", "wild-leaf"],
           ...lesson(({ card, path }, view) => green(card) && !view.tiles[path.at(-1)!]!.plant),
           until: (view) => plants(view) >= 2,
@@ -81,18 +84,18 @@ export const walkthrough = defineWalkthrough({
     {
       title: "Summer",
       prepare: (state) => {
-        lay(state, [13, 0, 3, 6]);
+        lay(state, PLANTS);
         state.season = "summer";
         state.at = 9;
         use(state, "fountain", "reap", "growth");
-        for (const [i, cell] of [8, 18, 7].entries()) state.tiles[cell]!.locust = `locust-${i}`;
+        for (const [i, cell] of LOCUSTS.entries()) state.tiles[cell]!.locust = `locust-${i}`;
         state.calamities = [calamity("calamity-2", "everlasting", null, false), calamity("calamity-1", "advance", 2)];
       },
       lessons: [
         {
           title: "Locusts!",
           text: "A calamity happens after every turn in summer. This one moves all locusts along their arrows, and they eat the plants marked in red. Stepping on a locust kills it, so walk over one.",
-          focus: ["hand", "calamity-1", ...ISLAND],
+          focus: ["calamity-1", ...tiles(LOCUSTS)],
           ...lesson(({ path }, view) => path.some((cell) => view.tiles[cell]!.locust)),
           hint: "Step on a locust along the way",
         },
@@ -108,7 +111,7 @@ export const walkthrough = defineWalkthrough({
     {
       title: "Autumn",
       prepare: (state) => {
-        lay(state, [13, 0, 3, 6]);
+        lay(state, PLANTS);
         state.season = "autumn";
         state.at = 9;
         state.gold = 3;
@@ -118,7 +121,7 @@ export const walkthrough = defineWalkthrough({
         {
           title: "Harvest time",
           text: "Plants that survived the summer are ready. Walk over at least one with any card to earn its gold. Plants with a yellow flower stand next to three water tiles, and give two.",
-          focus: ["hand", ...ISLAND],
+          focus: tiles(PLANTS),
           ...lesson(({ path }, view) => path.some((cell) => view.tiles[cell]!.plant)),
           hint: "Step on a tile with a plant",
         },
@@ -144,7 +147,7 @@ export const walkthrough = defineWalkthrough({
         {
           title: "Find shelter",
           text: "Winter calamities hurt you, and losing all three hearts ends the game. This one strikes every tile with a red edge. Use a card to walk somewhere safe.",
-          focus: ["hand", "calamity-1", ...ISLAND],
+          focus: ["calamity-1", ...tiles([MIDDLE, ...neighbours(MIDDLE)])],
           ...lesson(({ path }, view) => !harmful(view.tiles, "home", null).includes(path.at(-1)!)),
           hint: "You would still get hurt there. End on a tile without a red edge",
         },

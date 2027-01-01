@@ -1,6 +1,7 @@
 import { useLessonRefusal } from "@bored/ui";
 import { useEffect, useRef } from "react";
 import { flat, Label, rim } from "./parts.js";
+import { GLOW_ORDER } from "./glow.js";
 import { HexGlow } from "./Hex.js";
 import { makePose, type Vec3 } from "./pose.js";
 import { useTable, useTableState, type Item, type Verdict } from "./store.js";
@@ -40,15 +41,18 @@ export function DropZone({ id, position, size, glow = { position, size }, accept
     const verdict = judge(item);
     return (verdict === true && item.kind === "card" && refuse(item.id)) || verdict;
   };
-  const latest = useRef({ accepts, onDrop, position, size, rest, glow });
-  latest.current = { accepts, onDrop, position, size, rest, glow };
+  const latest = useRef({ accepts, onDrop, position, size, rest, glow, hex });
+  latest.current = { accepts, onDrop, position, size, rest, glow, hex };
 
   useEffect(() => {
     table.zones.set(id, {
       id,
       accepts: (item) => latest.current.accepts(item),
       onDrop: (item) => latest.current.onDrop(item),
-      area: () => latest.current.glow,
+      area: () => {
+        const { glow, hex } = latest.current;
+        return hex ? { position: glow.position, size: [hex * 2, hex * Math.sqrt(3)], shape: "hex" } : glow;
+      },
       restingPose: () => makePose(latest.current.rest),
       reach: (pointer, ground) => {
         if (table.inHand(pointer)) return null;
@@ -82,11 +86,12 @@ export function DropZone({ id, position, size, glow = { position, size }, accept
     <>
       {/* Hangs over the far edge, above any cards that are there already. */}
       {label && <Label text={label} width={tag} height={TAG} radius={TAG / 2} color="#2a2410" background={GLOW} position={[x, y + 0.42, z - height / 2 + TAG / 2]} {...(font && { font })} />}
-      <mesh geometry={rim([width + RIM * 2, height + RIM * 2], CORNER + RIM, RIM)} position={[x, y + 0.03, z]}>
+      <mesh geometry={rim([width + RIM * 2, height + RIM * 2], CORNER + RIM, RIM)} renderOrder={GLOW_ORDER} position={[x, y + 0.03, z]}>
         <meshBasicMaterial color={GLOW} transparent opacity={0.95} depthWrite={false} />
       </mesh>
       <mesh
         geometry={flat(width, height, CORNER)}
+        renderOrder={GLOW_ORDER}
         position={[x, y + 0.03, z]}
         onClick={(event) => {
           if (dragging) return;

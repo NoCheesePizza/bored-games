@@ -29,7 +29,7 @@ physical where you can: drag cards and pieces, print values on them, and let pla
 of opening a panel. Fall back to flat UI over the table when that would be awkward.
 
 Never leave players guessing what to do. Every place that takes a card or piece is marked on the table
-and has a `label`. Whenever a player must do something specific, use `Spotlight` to darken the rest and
+and has a `label`. Whenever a player must do something specific, use `Highlight` to make it glow and
 `Prompt` to say what it is. Shared places must look different from a player's own.
 
 For each thing the board needs:
@@ -102,7 +102,7 @@ packages. A game only writes its lessons with `defineWalkthrough` from `@bored/e
 - Teach the goal and the common moves, not every case. Two to four chapters of two to six lessons is enough.
 - `prepare` sets up the state so that the lesson always works. It has to be a state that could really happen.
 - Keep `text` under 190 characters, or it does not fit on a phone.
-- `focus` lights things by id. Wrap anything without an id in `Named`. In a flat game, put `data-lesson` on the element.
+- `focus` makes things glow by id. Point at the few that matter, not at everything that can be used. In a flat game, put `data-lesson` on the element.
 - List the `cards` to use if players plan a move before sending it, so that a wrong card is refused right away.
 - Give a `hint` where another legal move is tempting, and say why not now.
 - Test it with `rehearse`, which plays every lesson with the real rules. If you change a rule, this tells you which lesson broke.
