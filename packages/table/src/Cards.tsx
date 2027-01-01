@@ -15,18 +15,13 @@ export interface CardThingProps extends Omit<ThingProps, "children" | "spring" |
   shadow?: boolean;
   /** A few letters on a tag at the left edge, for when other cards cover the rest. */
   tag?: { text: string; width: number };
-  /**
-   * What it does under the mouse: grow until its text can be read, or only hop a little. Cards that
-   * are face down always hop.
-   */
-  hover?: "read" | "hop" | "none";
 }
 
 const HOP = 0.22;
 const SHAKE = 0.09;
 
 /** The card itself, which does not react to the mouse. */
-function PlainCard({ face, back, shadow, tag, kind = "card", ...thing }: Omit<CardThingProps, "hover"> & Pick<ThingProps, "spring" | "shake">) {
+function PlainCard({ face, back, shadow, tag, kind = "card", ...thing }: CardThingProps & Pick<ThingProps, "spring" | "shake">) {
   const cardWidth = useCardWidth();
   return (
     <Thing kind={kind} sound="card" {...thing}>
@@ -46,31 +41,27 @@ function PlainCard({ face, back, shadow, tag, kind = "card", ...thing }: Omit<Ca
   );
 }
 
-/** One card on the table. */
-export function CardThing({ hover = "read", ...card }: CardThingProps) {
+/** One card on the table. It hops a little under the mouse. To let players read it, show it with the table's `closeUp` in `onTap`. */
+export function CardThing(card: CardThingProps) {
   const { id, position = [0, 0, 0], rotation = [0, 0, 0], scale = 1 } = card;
   const table = useTable();
   const cardWidth = useCardWidth();
   const hovered = useHovered(id);
-  const size = useThree((s) => s.size);
-  const camera = useThree((s) => s.camera) as PerspectiveCamera;
   const before = useRef(hovered);
   useEffect(() => void (before.current = hovered), [hovered]);
   const [x, y, z] = position;
-  const faceDown = Math.cos(rotation[2]) < 0;
 
   // Its place is what counts, wherever the card has moved to. Otherwise it would slip away from the mouse.
   const place = useRef({ position, rotation, scale, cardWidth });
   place.current = { position, rotation, scale, cardWidth };
   useEffect(() => {
-    if (hover === "none") return;
     table.hoverable.set(id, (pointer) => {
       const { position: at, rotation: turned, scale: large, cardWidth: wide } = place.current;
       const point = table.project(pointer, at[1]).sub(new Vector3(...at)).applyQuaternion(makePose(at, turned).quaternion.invert());
       return Math.abs(point.x) <= (wide * large) / 2 && Math.abs(point.z) <= (CARD_HEIGHT * large) / 2 ? at[1] : null;
     });
     return () => void table.hoverable.delete(id);
-  }, [table, id, hover]);
+  }, [table, id]);
 
   const moving = {
     spring: hovered || before.current,
@@ -78,19 +69,8 @@ export function CardThing({ hover = "read", ...card }: CardThingProps) {
     // It has a sound of its own.
     ...((hovered || before.current) && { sound: undefined }),
   };
-  if (!hovered || hover === "none") return <PlainCard {...card} {...moving} />;
-  if (hover === "hop" || faceDown) return <PlainCard {...card} {...moving} position={[x, y + HOP * scale, z]} scale={scale * 1.08} />;
-
-  /** Held up to the player, over its place. */
-  const held = () => {
-    const bottom = size.height - (table.hand?.height ?? 0);
-    const height = Math.min(readingHeight(size.height), bottom - 12);
-    const width = (height * cardWidth) / CARD_HEIGHT;
-    const at = table.onScreen(new Vector3(x, y, z));
-    const middle = { x: keepInside(at.x, width, 6, size.width - 6), y: keepInside(at.y, height, 6, bottom - 6) };
-    return facing(camera, size, { ...middle, height, unitHeight: CARD_HEIGHT, depth: 0.6, lean: leanTo(table.mouse, middle, width, height) });
-  };
-  return <PlainCard {...card} {...moving} shadow={false} pose={held} poseKey={`read ${size.width} ${size.height}`} />;
+  if (!hovered) return <PlainCard {...card} {...moving} />;
+  return <PlainCard {...card} {...moving} position={[x, y + HOP * scale, z]} scale={scale * 1.08} />;
 }
 
 /** Tips a card as if the mouse pressed on it. */
@@ -271,7 +251,6 @@ export function OtherHand({ player, count, position: [x, y, z], scale = 0.42, sp
       position={[x + i * spacing, y + CARD_THICKNESS * scale * (i + 1), z]}
       rotation={FACE_DOWN}
       scale={scale}
-      hover="hop"
       {...(back && { back })}
     />
   ));
@@ -295,17 +274,15 @@ export interface PileProps {
   onTap?: () => void;
   /** Where a newly placed top card comes from, if it was not on the table already. */
   from?: Vec3 | string;
-  /** See `CardThing`. */
-  hover?: "read" | "hop" | "none";
 }
 
 /** A stack of cards that gets thinner as it runs out. The top card can be dragged off. */
-export function Pile({ count, position: [x, y, z], scale = 1, top, topId = "pile", back, kind = "pile", data, grab = false, toy = false, onTap, from, hover = "read" }: PileProps) {
+export function Pile({ count, position: [x, y, z], scale = 1, top, topId = "pile", back, kind = "pile", data, grab = false, toy = false, onTap, from }: PileProps) {
   const cardWidth = useCardWidth();
   if (count === 0) return null;
   const under = count - 1;
   const height = under * CARD_THICKNESS * scale;
-  const shared = { hover, scale, kind, data, grab, toy, position: [x, y + height, z] as Vec3, ...(back && { back }), ...(grab && onTap && { onTap }) };
+  const shared = { scale, kind, data, grab, toy, position: [x, y + height, z] as Vec3, ...(back && { back }), ...(grab && onTap && { onTap }) };
   return (
     <>
       <Block size={[cardWidth * scale, CARD_HEIGHT * scale]} height={height + CARD_THICKNESS * scale} position={[x, y, z]} />

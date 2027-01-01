@@ -17,6 +17,8 @@ export { DAYLIGHT, Lamp, type LampProps, type TableLight } from "./light.js";
 export { Still } from "./Still.js";
 export { Burst, Motes, type BurstProps, type MotesProps } from "./particles.js";
 export { Piece, type PieceProps } from "./Piece.js";
+export type { CardFinish } from "./finish.js";
+export { Person, type PersonProps } from "./Person.js";
 export { Highlight, Ring, type HighlightProps, type LitArea } from "./Highlight.js";
 export { Table, useWide, type TableProps } from "./Table.js";
 export { Thing, type ThingProps } from "./Thing.js";

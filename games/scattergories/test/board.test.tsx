@@ -18,7 +18,7 @@ function show(game: GameSession, id: string | null) {
     const player = (p: string) => ({ id: p, name: p, color: "red", connected: true, isMe: p === id, team: null });
     return {
       view, canAct, active, result, player, me: id, config: scattergories.defaultConfig,
-      players: game.players.map(player), totals: null, hosts: id === "Ann", host: player("Ann"),
+      players: game.players.map(player), totals: null, looks: {}, hosts: id === "Ann", host: player("Ann"),
       act: async (action) => {
         game.act(id!, action);
         rerender(<Board {...props()} />);

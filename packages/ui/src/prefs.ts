@@ -8,12 +8,16 @@ export interface Prefs {
   simpleGraphics: boolean;
   /** The last game this person chose for a room. */
   game: string;
+  /** The looks they chose for each game. See `looks` in `GameUI`. */
+  looks: Record<string, Looks>;
 }
 
-const START: Prefs = { name: "", muted: false, simpleGraphics: false, game: "" };
+export type Looks = Record<string, string>;
+
+const START: Prefs = { name: "", muted: false, simpleGraphics: false, game: "", looks: {} };
 const keyOf = (key: keyof Prefs) => `bored-games:${key}`;
 const listeners = new Set<() => void>();
-let prefs: Prefs = { ...START, name: read("name") ?? "", muted: read("muted") === "yes", simpleGraphics: read("simpleGraphics") === "yes", game: read("game") ?? "" };
+let prefs: Prefs = { ...START, name: read("name") ?? "", muted: read("muted") === "yes", simpleGraphics: read("simpleGraphics") === "yes", game: read("game") ?? "", looks: readLooks() };
 
 function read(key: keyof Prefs): string | null {
   try {
@@ -23,12 +27,20 @@ function read(key: keyof Prefs): string | null {
   }
 }
 
+function readLooks(): Prefs["looks"] {
+  try {
+    return JSON.parse(read("looks") ?? "{}");
+  } catch {
+    return {};
+  }
+}
+
 export const getPrefs = (): Prefs => prefs;
 
 export function setPref<K extends keyof Prefs>(key: K, value: Prefs[K]): void {
   prefs = { ...prefs, [key]: value };
   try {
-    localStorage.setItem(keyOf(key), typeof value === "boolean" ? (value ? "yes" : "no") : value);
+    localStorage.setItem(keyOf(key), typeof value === "boolean" ? (value ? "yes" : "no") : typeof value === "string" ? value : JSON.stringify(value));
   } catch {
     // Not remembered, which is fine.
   }

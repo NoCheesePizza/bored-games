@@ -40,10 +40,12 @@ const race = defineGame({
 
 const raceUI = defineGameUI({
   id: "race",
-  Board: ({ view, canAct, act }: BoardProps<{ steps: number }, number, { goal: number }>) => {
+  looks: [{ key: "track", label: "Track", options: [{ value: "grass", label: "Grass" }, { value: "sand", label: "Sand" }] }],
+  Board: ({ view, canAct, act, looks }: BoardProps<{ steps: number }, number, { goal: number }>) => {
     return (
       <>
         <p>Steps: {view.steps}</p>
+        <p>Running on {looks.track}</p>
         <button disabled={!canAct} onClick={() => void act(1)}>
           Step
         </button>
@@ -90,6 +92,7 @@ const user = userEvent.setup();
 beforeEach(async () => {
   localStorage.clear();
   setPref("game", "");
+  setPref("looks", {});
   history.replaceState(null, "", "/");
   vi.stubGlobal("confirm", () => true);
   server = makeServer();
@@ -215,6 +218,16 @@ it("keeps personal settings", async () => {
   await user.click(ann.view.getByLabelText("Sound"));
   expect(localStorage.getItem("bored-games:muted")).toBe("yes");
   expect(await problems(ann.container)).toEqual([]);
+}, 15_000);
+
+it("lets each player choose how a game looks", async () => {
+  const { ann, bob } = await openRoom();
+  await bob.press("Your settings");
+  await user.selectOptions(bob.view.getByLabelText("Track"), "Sand");
+  expect(JSON.parse(localStorage.getItem("bored-games:looks")!)).toEqual({ race: { track: "sand" } });
+  await bob.press("Close");
+  await ann.press("Start game");
+  await bob.see("Running on sand");
 }, 15_000);
 
 it("shows why a move failed", async () => {

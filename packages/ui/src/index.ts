@@ -18,6 +18,7 @@ export {
   useClientState,
   type BoardProps,
   type GameUI,
+  type Look,
   type Setting,
   type SettingsProps,
 } from "./frame/context.js";

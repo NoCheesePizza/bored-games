@@ -10,6 +10,7 @@ import { CloseUpScreen, FloatingCard, type CloseUpProps } from "./CloseUp.js";
 import { around, fitArea, type Area } from "./layout.js";
 import { DAYLIGHT, LightContext, Sky, type TableLight } from "./light.js";
 import { Sea, type SeaLook } from "./Sea.js";
+import { FinishContext, type CardFinish } from "./finish.js";
 import { LessonHighlight } from "./Highlight.js";
 import type { Face } from "./face.js";
 import { TableContext, TableStore, useTable, useTableState } from "./store.js";
@@ -43,6 +44,8 @@ export interface TableProps {
   closeUp?: CloseUpProps | null;
   /** For cards of an unusual shape. They are always 1.76 tall. */
   cardWidth?: number;
+  /** What the cards feel like, usually a player's choice from the game's `looks`. */
+  finish?: CardFinish;
 }
 
 const WideContext = createContext(false);
@@ -62,7 +65,7 @@ const styles = {
  * A table seen from above. Drag it to look around, pinch or scroll to zoom, and use two fingers or
  * the right mouse button to turn it.
  */
-export function Table({ home, places, field, tilt = 0.32, color = "#16302a", surface, sea, light, children, overlay, tray, closeUp, cardWidth = CARD_WIDTH }: TableProps) {
+export function Table({ home, places, field, tilt = 0.32, color = "#16302a", surface, sea, light, children, overlay, tray, closeUp, cardWidth = CARD_WIDTH, finish = "smooth" }: TableProps) {
   const store = useMemo(() => new TableStore(), []);
   const { simpleGraphics } = usePrefs();
   const mood = { ...DAYLIGHT, ...light };
@@ -82,11 +85,13 @@ export function Table({ home, places, field, tilt = 0.32, color = "#16302a", sur
         >
           <Scene home={home} field={field ?? ((wide) => around([home(wide), ...(places?.(wide).map((p) => p.area) ?? [])], EDGE))} tilt={typeof tilt === "number" ? () => tilt : tilt} color={color} surface={surface} sea={sea} light={mood}>
             <LightContext value={mood}>
+            <FinishContext value={finish}>
             <CardWidthContext value={cardWidth}>
               {children}
               <LessonHighlight />
               {closeUp && <FloatingCard key={closeUp.id} id={closeUp.id} face={closeUp.face} back={closeUp.back} />}
             </CardWidthContext>
+            </FinishContext>
             </LightContext>
           </Scene>
         </Canvas>

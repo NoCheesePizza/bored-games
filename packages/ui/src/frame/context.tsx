@@ -11,6 +11,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
+import type { Looks, Prefs } from "../prefs.js";
 import { playSound } from "../sound.js";
 import { useToast } from "../blocks/basics.js";
 import { playerColor, type PlayerInfo } from "../blocks/players.js";
@@ -38,6 +39,8 @@ export interface BoardProps<View = any, Action = any, Config = any> {
   result: GameResult | null;
   /** Points added up since the host last reset them. Includes this game once it is over. */
   totals: Totals | null;
+  /** What this player chose from the game's `looks`. */
+  looks: Looks;
 }
 
 export interface SettingsProps<Config = any> {
@@ -59,6 +62,20 @@ export interface Setting<Config = any> {
   many?: boolean;
 }
 
+/** Something cosmetic that every player chooses for themselves, in their own settings. */
+export interface Look {
+  key: string;
+  label: string;
+  help?: string;
+  options: { value: string; label: string }[];
+}
+
+/** What a player sees: their choices, or else the first option of each. */
+export function looksOf(ui: GameUI, prefs: Prefs): Looks {
+  const chosen = prefs.looks[ui.id];
+  return Object.fromEntries((ui.looks ?? []).map(({ key, options }) => [key, (options.find((o) => o.value === chosen?.[key]) ?? options[0]!).value]));
+}
+
 /** The browser half of a game. Only `id` and `Board` are required. */
 export interface GameUI<View = any, Action = any, Config = any> {
   /** The same id as in the game's rules. */
@@ -70,6 +87,8 @@ export interface GameUI<View = any, Action = any, Config = any> {
   Board: ComponentType<BoardProps<View, Action, Config>>;
   /** Yes or no choices and drop-down lists, drawn by the library. */
   settings?: Setting<Config>[];
+  /** Choices that change only what one player sees, such as the texture of cards. Each starts with its first option. */
+  looks?: Look[];
   /** Your own form, shown below `settings`, for anything the library cannot draw. */
   Settings?: ComponentType<SettingsProps<Config>>;
   /** How to play, shown from the menu. */

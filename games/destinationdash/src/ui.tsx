@@ -29,6 +29,18 @@ export const destinationdashUI = defineGameUI<View, Action, Config>({
       help: "Adds 2 crises, 2 fortunes and 4 plane models, each with its own ability.",
     },
   ],
+  looks: [
+    {
+      key: "cards",
+      label: "Card texture",
+      options: [
+        { value: "smooth", label: "Smooth" },
+        { value: "linen", label: "Linen" },
+        { value: "worn", label: "Well travelled" },
+        { value: "foil", label: "Shiny foil" },
+      ],
+    },
+  ],
   edgeToEdge: true,
   theme: {
     colorScheme: "dark",

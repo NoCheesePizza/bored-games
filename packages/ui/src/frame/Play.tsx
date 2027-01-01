@@ -14,6 +14,7 @@ import {
   useClientState,
   type BoardProps,
   type GameUI,
+  looksOf,
 } from "./context.js";
 import { PersonalSettingsDialog } from "./PersonalSettings.js";
 import { SeatChoice } from "./SeatChoice.js";
@@ -56,6 +57,7 @@ export function Play({ room, ui, onClose }: { room: RoomSnapshot; ui: GameUI; on
     act: (action) => attempt(() => client.act(action)),
     result: game.result,
     totals: room.totals,
+    looks: looksOf(ui, usePrefs()),
   };
 
   useSoundWhen("turn", board.canAct, { atStart: true });
@@ -187,7 +189,7 @@ export function Play({ room, ui, onClose }: { room: RoomSnapshot; ui: GameUI; on
           {!ui.Summary && !room.totals && <p className="bg-muted">The total is back to 0.</p>}
         </Dialog>
       )}
-      {dialog === "settings" && <PersonalSettingsDialog onClose={() => setDialog(null)} />}
+      {dialog === "settings" && <PersonalSettingsDialog ui={ui} onClose={() => setDialog(null)} />}
       {dialog === "rules" && (
         <Dialog title="How to play" onClose={() => setDialog(null)}>
           {ui.howToPlay}

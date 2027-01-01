@@ -1,6 +1,7 @@
 import { CuboidCollider, CylinderCollider, RigidBody } from "@react-three/rapier";
 import { createContext, useContext, useMemo } from "react";
 import { ExtrudeGeometry, LatheGeometry, Shape, ShapeGeometry, Vector2, type BufferGeometry } from "three";
+import { Finish } from "./finish.js";
 import { LightContext } from "./light.js";
 import { printText, useFace, type Face } from "./face.js";
 import type { Vec3 } from "./pose.js";
@@ -150,7 +151,15 @@ export function CardBody({ face = plainBack, back = plainBack, shadow = true }: 
   face?: Face | undefined; back?: Face | undefined; shadow?: boolean | undefined;
 }) {
   const { cards } = useContext(LightContext);
-  return <Slab glow={cards} size={[useCardWidth(), CARD_HEIGHT]} thickness={CARD_THICKNESS} radius={CARD_RADIUS} color="#d8c9a4" face={face} back={back} shadow={shadow} />;
+  const width = useCardWidth();
+  const over = { geometry: flat(width, CARD_HEIGHT, CARD_RADIUS), shape: width / CARD_HEIGHT };
+  return (
+    <>
+      <Slab glow={cards} size={[width, CARD_HEIGHT]} thickness={CARD_THICKNESS} radius={CARD_RADIUS} color="#d8c9a4" face={face} back={back} shadow={shadow} />
+      <Finish {...over} y={CARD_THICKNESS + 0.0035} />
+      <Finish {...over} y={-0.0035} down />
+    </>
+  );
 }
 
 export interface DiscProps {

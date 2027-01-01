@@ -147,7 +147,7 @@ export function Lobby({ room, games }: { room: RoomSnapshot; games: GameUI[] }) 
           {problem && <p className="bg-muted">{problem}</p>}
         </section>
       </div>
-      {dialog === "settings" && <PersonalSettingsDialog onClose={() => setDialog(null)} />}
+      {dialog === "settings" && <PersonalSettingsDialog ui={ui} onClose={() => setDialog(null)} />}
       {dialog === "saves" && isHost && <SavedGames room={room} onClose={() => setDialog(null)} />}
       {dialog === "games" && (
         <GamePicker

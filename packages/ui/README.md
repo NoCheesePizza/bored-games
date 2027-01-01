@@ -58,6 +58,7 @@ saved games, status bar, pausing, game over and connection messages. A game plug
 | `cover` | A 16 by 10 picture of the game being played, about 640 pixels wide, shown when choosing a game |
 | `Board` | Draws the game. Its props are described by `BoardProps`. |
 | `settings` | Yes or no choices, drop-down lists (`options`) and toggles (`options` with `many`) for the game's config. The room draws them, the host changes them, everyone sees them. |
+| `looks` | Cosmetic choices that each player makes for themselves, such as the texture of cards. They appear in the player's own settings, and reach `Board` as `looks`. |
 | `Settings` | Your own form, shown below `settings`, for anything it cannot draw |
 | `howToPlay` | Shown in the room and during a game |
 | `walkthrough` | Loads the lessons that teach the game by playing it, made with `defineWalkthrough` from `@bored/engine`. The host starts them from the room. |
@@ -81,7 +82,7 @@ Teams are built in too. If a game's rules have `teams`, the room shows a team pi
 share a colour (`player.color`) and stand together in the player list, and `player.team` is the team's number.
 
 There are two kinds of settings. A game's rules are its `settings`, chosen by the host in the room. Personal
-choices, such as sound and simple graphics, are in `src/prefs.ts` and apply to every game on that device. Read
+choices for one game are its `looks`. Those for all games, such as sound and simple graphics, are in `src/prefs.ts`. Read
 them with `usePrefs()`, and add new ones there and in `PersonalSettings.tsx`.
 
 In a walkthrough, `Board` gets the same props but plays a practice game. Elements with a `data-lesson` that the lesson

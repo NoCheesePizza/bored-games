@@ -206,7 +206,6 @@ function Everything(props: Props & { others: PlayerInfo[]; look: (card: Card) =>
             position={layout.discard(color)}
             scale={DISCARD_SCALE}
             top={top && { id: top.id, face: cardFace(top) }}
-            hover="hop"
             kind="draw"
             data={{ from: color }}
             grab={drawing}
@@ -304,7 +303,6 @@ function Lane({ color, layout, view, me, canAct, act }: Props & { color: Color; 
           id={card.id}
           face={cardFace(card)}
           position={layout.column(color, i, column.length)}
-          hover="hop"
           scale={COLUMN_SCALE}
         />
       ))}
@@ -452,7 +450,6 @@ function OtherPlayer({ player, view, centre: [x, , z] }: { player: PlayerInfo; v
             id={card.id}
             face={cardFace(card)}
             from={[x + 1.5, 0.4, z - 1.75]}
-            hover="hop"
             scale={0.72}
             position={[
               x - 2.3 + column * 1.0,

@@ -1,9 +1,10 @@
 import { Dialog, Field } from "../blocks/basics.js";
 import { setPref, usePrefs } from "../prefs.js";
+import { looksOf, type GameUI } from "./context.js";
 import { SettingsForm } from "./SettingsForm.js";
 
 /** Choices for one person on one device. Add new ones here, so every game gets them. */
-export function PersonalSettingsDialog({ onClose }: { onClose: () => void }) {
+export function PersonalSettingsDialog({ ui, onClose }: { ui?: GameUI | undefined; onClose: () => void }) {
   const prefs = usePrefs();
   return (
     <Dialog title="Your settings" onClose={onClose}>
@@ -20,6 +21,14 @@ export function PersonalSettingsDialog({ onClose }: { onClose: () => void }) {
           if (simpleGraphics !== prefs.simpleGraphics) setPref("simpleGraphics", simpleGraphics);
         }}
       />
+      {ui?.looks && (
+        <SettingsForm
+          settings={ui.looks}
+          config={looksOf(ui, prefs)}
+          disabled={false}
+          onChange={(looks) => setPref("looks", { ...prefs.looks, [ui.id]: looks })}
+        />
+      )}
       <p className="bg-muted">These are only for you, on this device.</p>
     </Dialog>
   );

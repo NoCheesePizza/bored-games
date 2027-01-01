@@ -8,11 +8,11 @@ is in [AGENTS.md](../../AGENTS.md). `games/lostcities` is a complete example.
 
 | Name | Use it for |
 |---|---|
-| `Table` | The table, light and camera. `home` is the area that must fit on screen, and `places` adds buttons that look at other areas. The table ends just past them, and players cannot zoom out further. If something lies outside, say how much table there is with `field`. `closeUp` floats one card in front of the player, who can turn it in the light, with your buttons to use it under it. `overlay` is flat UI on top. `light` sets the mood, such as a dark night, and fades when it changes, `surface` prints wood or cloth on the table, `sea` turns it into water with an island and slow waves (`Sea` and `Sky` draw these), and `tilt` leans the camera. |
+| `Table` | The table, light and camera. `home` is the area that must fit on screen, and `places` adds buttons that look at other areas. The table ends just past them, and players cannot zoom out further. If something lies outside, say how much table there is with `field`. `closeUp` floats one card in front of the player, who can turn it in the light, with your buttons to use it under it. `overlay` is flat UI on top. `light` sets the mood, such as a dark night, and fades when it changes, `surface` prints wood or cloth on the table, `sea` turns it into water with an island and slow waves (`Sea` and `Sky` draw these), and `tilt` leans the camera. `finish` gives all cards a texture, such as linen or foil. |
 | `Hand` | The player's cards along the bottom of the screen. Players can sort them, and drag them to a drop zone. The one under the mouse grows until it can be read. In `onTap`, show the card with the table's `closeUp`. Give cards a `tag` if their value is hard to see once they overlap. |
 | `Pile` | A deck or discard pile that gets thinner. The top card can be dragged off or tapped, or only played with if it is a `toy`. |
 | `OtherHand` | Another player's cards, face down in a row. They hop under the mouse, and nothing else. Say where a card they took comes from with `arriving`. |
-| `CardThing` | One card on the table. Under the mouse it grows until it can be read, or only hops with `hover="hop"`, for cards that are just a number. |
+| `CardThing` | One card on the table. It hops a little under the mouse. If there is something to read, show it with the table's `closeUp` in `onTap`. |
 | `DropZone` | A place that accepts things. `accepts` returns true, false, or the reason why not, which the player sees. Give it a `label` such as "Discard". |
 | `Highlight` | Makes what the player can use now glow, with a bright edge, and leaves the rest of the table as it is. Give each area's place and size, on top of any pile, and its `shape` if it is round or a hexagon. While something is picked, the places that accept it glow instead. |
 | `Ring` | The same around the foot of a piece. `highlight` on a `Piece` draws it. |
@@ -30,6 +30,8 @@ is in [AGENTS.md](../../AGENTS.md). `games/lostcities` is a complete example.
 | `Dial` | A round gauge with a needle that swings to its value. |
 | `Still` | Wrap it around a model made of many shapes that never change, so that phones can draw it quickly. |
 | `Pawn` | The body of a standing piece. Goes inside a `Piece`. |
+| `Person` | A wooden figure of an ordinary person, with their own clothes, hair, hat and luggage. Goes inside a `Piece`. |
+| `Finish` | The texture over a card's print. `CardBody` draws it, as `finish` on the `Table` says. |
 | `CardBody` | The body of a card, for use inside a `Thing`. |
 | `Die` | A six-sided die, with pips or your own `faces`, that tumbles to the number the rules chose. Throwing it only counts while `onRoll` is set. |
 | `Cutout` | A flat wooden token in the shape of any Font Awesome icon. Goes inside a `Piece` or `Thing`. |

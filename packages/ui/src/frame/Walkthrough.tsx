@@ -7,7 +7,8 @@ import { Icon } from "../blocks/icon.js";
 import { LessonContext, type LessonHelp } from "../lesson.js";
 import { playerColor, PlayerBadge, type PlayerInfo } from "../blocks/players.js";
 import { playSound } from "../sound.js";
-import { playerInfo, themeStyle, useAttempt, useClient, useClientState, type BoardProps, type GameUI } from "./context.js";
+import { looksOf, playerInfo, themeStyle, useAttempt, useClient, useClientState, type BoardProps, type GameUI } from "./context.js";
+import { usePrefs } from "../prefs.js";
 import { BoardGuard, listNames, MuteButton } from "./Play.js";
 
 /** Long enough to see what each pretend player does. */
@@ -120,6 +121,7 @@ function ChapterBoard({ room, ui, lessons, me }: { room: RoomSnapshot; ui: GameU
       }),
     result: game.result,
     totals: null,
+    looks: looksOf(ui, usePrefs()),
   };
   const names = listNames(waitingFor.filter((id) => id !== me).map((id) => inRoom(id).name));
   const help = useMemo((): LessonHelp => {

@@ -1,6 +1,6 @@
 import {
-  Block, CARD_HEIGHT, CARD_THICKNESS, CardThing, Cutout, Dial, Die, DropZone, FACE_DOWN, Hand, Label, Pawn, Piece, Pile, Slab,
-  Highlight, Table, useWide, type CloseUpProps, type Face, type Item, type LitArea, type TableLight, type Vec3,
+  Block, CARD_HEIGHT, CARD_THICKNESS, CardThing, Cutout, Dial, Die, DropZone, FACE_DOWN, Hand, Label, Person, type PersonProps, Piece, Pile, Slab,
+  Highlight, Table, useWide, type CardFinish, type CloseUpProps, type Face, type Item, type LitArea, type TableLight, type Vec3,
 } from "@bored/table";
 import { Button, Dialog, PictureGrid, Tray, useSoundWhen, type BoardProps } from "@bored/ui";
 import {
@@ -27,7 +27,17 @@ interface Look {
 type LookAt = (title: string, ids: readonly string[]) => void;
 
 const CREAM = "#f4f1e4";
-const PEOPLE = "#6b93d6";
+/** Everyone on the trip. They are seen from above, so hats and hair tell them apart. */
+const PASSENGERS: readonly PersonProps[] = [
+  { clothes: "#6b93d6", skin: "#f0c8a0", hair: "#5a3a22", luggage: "#d9674f" },
+  { clothes: "#e0a63f", skin: "#8d5a3a", hair: "#2a1f1c", pillow: "#7fb8c9" },
+  { clothes: "#5fa58a", skin: "#e5b48a", hair: "#c9893f", hat: { shape: "sun", color: "#ecd9a0" }, luggage: "#4f6fa8" },
+  { clothes: "#d9785f", skin: "#c68d62", hair: "#33251f", hat: { shape: "cap", color: "#3f5f9a" } },
+  { clothes: "#8f7cc0", skin: "#f3d3b3", hair: "#d8d3cb", luggage: "#8a5a3c" },
+  { clothes: "#4f7fa8", skin: "#70452c", hair: "#1f1a1a", hat: { shape: "sun", color: "#d98b76" } },
+  { clothes: "#e6d3ac", skin: "#e0aa80", hair: "#8f3f26", pillow: "#c9638a" },
+  { clothes: "#7a9a55", skin: "#a8704a", hair: "#2f2420", hat: { shape: "cap", color: "#d9a53f" }, luggage: "#5f9a92" },
+];
 const TOKEN = "#3a3f42";
 const PARKED = "#868da3";
 const GOOD = "#c9f2b0";
@@ -107,12 +117,13 @@ export default function Board(real: Props) {
         surface={tarmacFace}
         light={DUSK}
         cardWidth={CARD_WIDTH}
+        finish={props.looks.cards as CardFinish}
         closeUp={look?.ids.length === 1 ? closeUpOf({ ...props, id: look.ids[0]!, onClose: () => setLook(null) }) : null}
         tray={trip ? <Tray title={`${trip.stage === "flying" ? "Flying to" : "Welcome to"} ${DESTINATIONS[trip.id].name}`} text={trip.stage === "flying" ? "Fasten your seat belts." : "Mind the gap."} /> : <Controls {...props} onChoose={() => setChoosing(true)} />}
       >
         <Everything {...props} lookAt={lookAt} trip={trip} onLanded={next} onDropped={onDropped} />
       </Table>
-      {view.news.length > 0 && (
+      {view.news.length > 0 && !look && (
         <div
           className="bg-notice"
           role="status"
@@ -627,6 +638,8 @@ function Destination({ id, closed, at: [x, y, z], view, stamped, onTap, children
   );
 }
 
+const PERSON = 0.44;
+
 /** Passengers and planes. During a trip, they only get out once the plane has landed. */
 function Plane({ layout, view, grab, highlight, trip, onLanded }: {
   layout: Layout; view: View; grab: boolean; highlight: boolean; trip: Trip | null; onLanded: () => void;
@@ -641,10 +654,12 @@ function Plane({ layout, view, grab, highlight, trip, onLanded }: {
         <Piece
           key={i}
           id={`passenger ${i}`}
+          solid={{ radius: 0.3 * PERSON, height: PERSON }}
           position={i >= view.passengers ? layout.waiting(i) : trip?.stage === "landed" ? outside(i) : seatAt(layout.plane, i)}
         >
-          <group scale={0.44}>
-            <Pawn color={PEOPLE} />
+          {/* The seats face forward, away from the player. */}
+          <group scale={PERSON} rotation={[0, i < view.passengers && trip?.stage !== "landed" ? Math.PI : 0, 0]}>
+            <Person {...PASSENGERS[i % PASSENGERS.length]!} />
           </group>
         </Piece>
       ))}
