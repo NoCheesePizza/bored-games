@@ -1,11 +1,11 @@
-import { Lamp, Slab, Still, type Vec3 } from "@bored/table";
+import { Lamp, Moth, Slab, Still, type Vec3 } from "@bored/table";
 import { usePrefs } from "@bored/ui";
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef, type ReactNode } from "react";
 import { CatmullRomCurve3, DoubleSide, LatheGeometry, MathUtils, Shape, TubeGeometry, Vector2, Vector3, type Group, type MeshStandardMaterial } from "three";
 import { BRASS, crestFace, PAINT } from "./look.js";
 import type { Color } from "./rules.js";
-import { CityAir, Discovery } from "./weather.js";
+import { CityAir } from "./weather.js";
 
 /** Everything three-dimensional that belongs to the expedition, built from simple shapes. */
 const WOOD = "#7a5230";
@@ -204,7 +204,6 @@ export function City({ color, position: [x, y, z], found }: { color: Color; posi
         {!simpleGraphics && <Lamp position={[0, 0.7, 0.85]} color={light} intensity={5} distance={4} on={found} />}
       </group>
       <CityAir color={color} position={[x, y, z]} found={found} />
-      <Discovery color={color} position={[x, y, z]} when={found} />
     </>
   );
 }
@@ -366,6 +365,7 @@ export function Lantern() {
         <meshBasicMaterial color="#b57c2c" />
       </mesh>
       <Lamp position={[0, 1.15, 0]} color="#ffb150" intensity={34} distance={15} flicker={0.22} />
+      <Moth position={[0, 0.75, 0]} />
     </>
   );
 }

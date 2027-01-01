@@ -11,7 +11,7 @@ is in [AGENTS.md](../../AGENTS.md). `games/lostcities` is a complete example.
 | `Table` | The table, light and camera. `home` is the area that must fit on screen, and `places` adds buttons that look at other areas. The table ends just past them, and players cannot zoom out further. If something lies outside, say how much table there is with `field`. `closeUp` floats one card in front of the player, who can turn it in the light, with your buttons to use it under it. `overlay` is flat UI on top. `light` sets the mood, such as a dark night, `surface` prints wood or cloth on the table, and `tilt` leans the camera. |
 | `Hand` | The player's cards along the bottom of the screen. Players can sort them, and drag them to a drop zone. The one under the mouse grows until it can be read. In `onTap`, show the card with the table's `closeUp`. Give cards a `tag` if their value is hard to see once they overlap. |
 | `Pile` | A deck or discard pile that gets thinner. The top card can be dragged off or tapped, or only played with if it is a `toy`. |
-| `OtherHand` | Another player's cards, face down in a row. They hop under the mouse, and nothing else. |
+| `OtherHand` | Another player's cards, face down in a row. They hop under the mouse, and nothing else. Say where a card they took comes from with `arriving`. |
 | `CardThing` | One card on the table. Under the mouse it grows until it can be read, or only hops with `hover="hop"`, for cards that are just a number. |
 | `DropZone` | A place that accepts things. `accepts` returns true, false, or the reason why not, which the player sees. Give it a `label` such as "Discard". |
 | `Spotlight` | Darkens everything except what the player can use now. While something is picked, it lights the places that accept it. Say how `tall` the things in an area are, or their tops stay dark. |
@@ -19,6 +19,7 @@ is in [AGENTS.md](../../AGENTS.md). `games/lostcities` is a complete example.
 | `Thing` | Anything else that should glide when its position changes. `sound` plays when it sets off. |
 | `Lamp` | A light that flickers like a flame, and can swing. Only one lamp should have a `shadow`. |
 | `Motes` | Things always in the air over an area: fireflies, sparks, snow, bubbles, blowing sand or smoke. |
+| `Moth`, `BirdShadow` | Visitors that come now and then: a moth around a light, and the shadow of a bird crossing the table. |
 | `Burst` | A puff, splash or shower of sparks each time its `when` changes. |
 | `Sheet` | A thin sheet of any outline, such as a torn map. |
 | `Still` | Wrap it around a model made of many shapes that never change, so that phones can draw it quickly. |

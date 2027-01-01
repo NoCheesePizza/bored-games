@@ -1,4 +1,4 @@
-import { Burst, Motes, type Area, type Vec3 } from "@bored/table";
+import { Motes, type Area, type Vec3 } from "@bored/table";
 import type { ReactNode } from "react";
 import type { Color } from "./rules.js";
 
@@ -34,38 +34,4 @@ const AIR: Record<Color, (city: Vec3, more: number) => ReactNode> = {
 
 export function CityAir({ color, position, found }: { color: Color; position: Vec3; found: boolean }) {
   return AIR[color](position, found ? 2 : 1);
-}
-
-/** Dust, spray or snow thrown up by landing somewhere. */
-const DUST: Record<Color, string> = { blue: "#b5ecff", yellow: "#eabf7c", green: "#a9c777", white: "#ffffff", red: "#c98a72" };
-const SPARK: Record<Color, string> = { blue: "#8ff0ff", yellow: "#ffd35c", green: "#d8ff70", white: "#dff4ff", red: "#ff8a3a" };
-
-/** Kicked up when an explorer arrives on a stone. */
-export function Landing({ position, color, when }: { position: Vec3; color: Color; when: string }) {
-  return <Burst position={position} when={when} delay={0.36} count={16} color={DUST[color]} look="soft" size={0.14} out={1.7} up={0.7} fall={0.8} seconds={1.3} strength={0.55} />;
-}
-
-/** Water flying up where a flag is planted. */
-export function Splash({ position, when }: { position: Vec3; when: boolean }) {
-  return <Burst position={position} when={when} delay={0.3} count={34} color="#d4f7ff" look="soft" size={0.085} out={1.5} up={4.6} fall={6} seconds={1.4} strength={0.7} />;
-}
-
-/** For the first explorer who finds a city. */
-export function Discovery({ color, position: [x, y, z], when }: { color: Color; position: Vec3; when: boolean }) {
-  return (
-    <>
-      <Burst position={[x, y + 0.9, z]} when={when} delay={0.5} count={60} color={SPARK[color]} size={0.085} out={3} up={5.5} fall={2} seconds={3.2} strength={0.8} />
-      <Burst position={[x, y + 0.9, z]} when={when} delay={0.8} count={30} color="#fff3c4" size={0.06} out={4} up={3.5} fall={1.4} seconds={2.8} strength={0.8} />
-    </>
-  );
-}
-
-/** Around a card that was just played on a path. */
-export function CardMagic({ position, color, when }: { position: Vec3; color: Color; when: number }) {
-  return <Burst position={position} when={when} delay={0.3} count={18} color={SPARK[color]} size={0.055} out={2.8} up={1.2} fall={0.3} seconds={1.5} strength={0.7} />;
-}
-
-/** Around treasure that was just won. */
-export function Sparkle({ position, when }: { position: Vec3; when: number }) {
-  return <Burst position={position} when={when} delay={0.4} count={16} color="#ffe07a" size={0.065} out={1.1} up={2.3} fall={1.2} seconds={1.9} strength={0.75} />;
 }

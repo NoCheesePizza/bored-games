@@ -246,14 +246,25 @@ export interface OtherHandProps {
   /** From one card to the next. */
   spacing?: number;
   back?: Face;
+  /** Where a card that they just took comes from, and what is on it if everyone saw it. */
+  arriving?: Pick<HandCard, "from"> & { face?: Face };
 }
 
-/** Another player's cards, face down in a row. They only stir under the mouse. */
-export function OtherHand({ player, count, position: [x, y, z], scale = 0.42, spacing = 0.32, back }: OtherHandProps) {
-  return Array.from({ length: count }, (_, i) => (
+/** Slow enough to see where a card goes. */
+const TAKE_SECONDS = 0.9;
+
+/** Another player's cards, face down in a row. New ones slide in, and they stir under the mouse. */
+export function OtherHand({ player, count, position: [x, y, z], scale = 0.42, spacing = 0.32, back, arriving }: OtherHandProps) {
+  const held = useRef<{ made: number; cards: { id: string; from?: Vec3 | string; face?: Face }[] }>({ made: 0, cards: [] });
+  const { cards } = held.current;
+  // Nobody knows which one was played, so the last one goes.
+  cards.length = Math.min(cards.length, count);
+  while (cards.length < count) cards.push({ id: `hand of ${player} ${held.current.made++}`, ...arriving });
+  return cards.map((card, i) => (
     <CardThing
-      key={i}
-      id={`hand of ${player} ${i}`}
+      key={card.id}
+      {...card}
+      seconds={TAKE_SECONDS}
       position={[x + i * spacing, y + CARD_THICKNESS * scale * (i + 1), z]}
       rotation={FACE_DOWN}
       scale={scale}

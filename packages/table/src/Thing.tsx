@@ -35,6 +35,8 @@ export interface ThingProps {
   grab?: boolean;
   /** Only for fun: it can be picked up, and twirls when tapped, but no drop zone gets to see it. */
   toy?: boolean;
+  /** How long it takes to get to its next place. */
+  seconds?: number;
   /** Goes to its next place quickly and with a bounce. */
   spring?: boolean;
   /** Wobbles whenever `key` changes, unless that is null. `strength` is in radians and `delay` in seconds. */
@@ -169,7 +171,7 @@ export function Thing(props: ThingProps) {
       group.current.rotateX(MathUtils.clamp(lean.z, -0.35, 0.35));
     } else {
       const goal = target();
-      m.progress = Math.min(1, m.progress + delta / (m.spring ? SPRING_SECONDS : MOVE_SECONDS));
+      m.progress = Math.min(1, m.progress + delta / (m.spring ? SPRING_SECONDS : (props.seconds ?? MOVE_SECONDS)));
       const t = m.spring ? springOut(m.progress) : easeOut(m.progress);
       m.now.position.lerpVectors(m.start.position, goal.position, t);
       m.now.quaternion.slerpQuaternions(m.start.quaternion, goal.quaternion, Math.min(1, t));

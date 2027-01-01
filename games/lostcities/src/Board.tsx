@@ -1,15 +1,14 @@
 import {
-  CardThing, cluster, Disc, DropZone, Hand, Label, Lamp, OtherHand, Piece, Pile, Sheet, Slab, Table, Thing, useWide,
-  CARD_HEIGHT, CARD_THICKNESS, CARD_WIDTH, Spotlight, type CloseUpProps, type LitArea, type Item, type TableLight, type Vec3,
+  BirdShadow, CardThing, cluster, Disc, DropZone, Hand, Label, Lamp, OtherHand, Piece, Pile, Sheet, Slab, Table, Thing, useWide,
+  CARD_HEIGHT, CARD_THICKNESS, CARD_WIDTH, Spotlight, type CloseUpProps, type LitArea, type Face, type Item, type TableLight, type Vec3,
 } from "@bored/table";
 import { faBan, faHatCowboy, faPersonHiking, faPlay, faTrash } from "@fortawesome/free-solid-svg-icons";
 import { Button, Prompt, useColor, useSoundWhen, type BoardProps, type PlayerInfo } from "@bored/ui";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { makeLayout, type Layout } from "./layout.js";
 import { BRASS, cardFace, coinFace, INK, PAINT, PARCHMENT, slotFace, stoneFace, tileFace } from "./look.js";
 import { mapFace, planksFace } from "./map.js";
 import { City, EXPLORER, ExplorerBody, Flag, LANTERN, Lantern, RopeBridge } from "./models.js";
-import { CardMagic, Landing, Sparkle, Splash } from "./weather.js";
 import {
   COLORS, CROSSINGS_TO_END, LAST_STONE, refusal, STONES,
   type Action, type Card, type Color, type Config, type Explorer, type View,
@@ -184,9 +183,6 @@ function Everything(props: Props & { others: PlayerInfo[]; look: (card: Card) =>
           <Slab size={[0.56, 0.56]} thickness={0.05} color={PARCHMENT} face={tileFace(tile)} />
         </Thing>
       ))}
-      {Array.from({ length: CROSSINGS_TO_END }, (_, i) => (
-        <Splash key={i} position={layout.peg(i)} when={i < view.crossings.length} />
-      ))}
       {view.crossings.map((id, i) => (
         <Crossing key={i} position={layout.peg(i)} player={props.player(id)} />
       ))}
@@ -258,11 +254,14 @@ function Everything(props: Props & { others: PlayerInfo[]; look: (card: Card) =>
 /** Everything that never changes during a game. */
 function Scenery({ layout, playing, found }: { layout: Layout; playing: boolean; found: Set<Color> }) {
   const map = useMemo(() => mapFace(layout), [layout.wide]);
+  const { position: [mx, , mz], size: [width, depth] } = layout.map;
+  const lamp: Vec3 = [mx - 2, 4.6, mz - 2];
   return (
     <>
       <Sheet size={layout.map.size} position={layout.map.position} face={map} />
       {/* A lamp swinging over the map, out of sight. It throws all the long shadows. */}
-      <Lamp position={[layout.map.position[0] - 2, 4.6, layout.map.position[2] - 2]} color="#ffdcb0" intensity={34} distance={19} flicker={0.06} swing={0.7} shadow />
+      <Lamp position={lamp} color="#ffdcb0" intensity={34} distance={19} flicker={0.06} swing={0.7} shadow />
+      <BirdShadow lamp={lamp} area={{ left: mx - width / 2, right: mx + width / 2, far: mz - depth / 2, near: mz + depth / 2 }} />
       {COLORS.map((color) => {
         const [dx, , dz] = layout.discard(color);
         return (
@@ -331,7 +330,6 @@ function Lane({ color, layout, view, me, canAct, act }: Props & { color: Color; 
           scale={COLUMN_SCALE}
         />
       ))}
-      <CardMagic position={layout.column(color, Math.max(0, column.length - 1), column.length)} color={color} when={column.length} />
       <DropZone
         id={`lane-${color}`}
         {...layout.lane(color)}
@@ -412,10 +410,6 @@ function Explorers({ view, me, canAct, act, player, layout, others }: Props & { 
           onDrop={(item) => act({ type: "move", explorer: item.id })}
         />
       ))}
-      {view.explorers.map((e) => {
-        const [x, y, z] = place(e);
-        return e.color && <Landing key={e.id} position={[x, y + 0.03, z]} color={e.color} when={`${e.color} ${e.stone}`} />;
-      })}
       {view.explorers.map((e) => (
         <Piece
           key={e.id}
@@ -439,10 +433,8 @@ function Explorers({ view, me, canAct, act, player, layout, others }: Props & { 
 
 /** Coins and artifacts, in the order they were won. */
 function Treasure({ seat, place }: { layout?: Layout; seat: View["seats"][string]; place: (index: number) => Vec3 }) {
-  const count = seat.artifacts.length + seat.points.length;
   return (
     <>
-      <Sparkle position={place(Math.max(0, count - 1))} when={count} />
       {seat.artifacts.map((id, i) => (
         <Thing key={id} id={id} sound="chime" position={place(i)}>
           <Slab size={[0.56, 0.56]} thickness={0.05} color={PARCHMENT} face={tileFace({ kind: "artifact" })} />
@@ -457,15 +449,24 @@ function Treasure({ seat, place }: { layout?: Layout; seat: View["seats"][string
   );
 }
 
+/** The pile somebody just took a card from, and the card if it lay face up. */
+function drawnFrom(before: View, now: View): { from: string; face?: Face } {
+  const pile = COLORS.find((c) => now.discards[c].count < before.discards[c].count);
+  const card = pile && before.discards[pile].top;
+  return card ? { from: card.id, face: cardFace(card) } : { from: "deck" };
+}
+
 /** Another player's side of the table: their cards, explorers waiting to set off, and treasure. */
 function OtherPlayer({ player, view, centre: [x, , z] }: { player: PlayerInfo; view: View; centre: Vec3 }) {
   const seat = view.seats[player.id]!;
   const color = useColor(player.color);
+  const before = useRef(view);
+  useEffect(() => void (before.current = view), [view]);
   return (
     <>
       <Slab size={[6.2, 4.4]} thickness={0.02} radius={0.3} color="#3a2418" position={[x, 0, z]} />
       <Label text={player.name} width={2.4} height={0.5} color={INK} background={color} position={[x - 1.7, 0.04, z - 1.8]} />
-      <OtherHand player={player.id} count={seat.cards} position={[x + 0.2, 0.03, z - 1.75]} />
+      <OtherHand player={player.id} count={seat.cards} position={[x + 0.2, 0.03, z - 1.75]} arriving={drawnFrom(before.current, view)} />
       {COLORS.flatMap((path, column) =>
         seat.columns[path].map((card, i, all) => (
           <CardThing
