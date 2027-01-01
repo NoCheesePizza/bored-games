@@ -51,7 +51,7 @@ export interface Layout {
 }
 
 const COLUMNS = 5;
-const ROWS = 4;
+const ROWS = 3;
 /** Coins around a middle, with a name above or below. */
 const coins = (x: number, z: number, pitch: number, labelAbove = false): Coins => ({
   at: (index) => [x + ((index % COLUMNS) - (COLUMNS - 1) / 2) * pitch, 0.02, z + (Math.floor(index / COLUMNS) - (ROWS - 1) / 2) * pitch],

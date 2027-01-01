@@ -220,21 +220,22 @@ function Controls({ view, canAct, act, result, draft, setDraft, onChoose }: Prop
   if (phase.name === "market") {
     const wanted = COLORS.flatMap((color) => {
       const idol = nextIdol(view, color);
-      return idol ? [{ color, idol } as const] : [];
+      return idol && view.gold >= IDOL_COST[idol] ? [{ color, idol } as const] : [];
     });
+    const prices = `Lesser idols cost ${IDOL_COST.lesser} and greater ones ${IDOL_COST.greater}`;
+    const last = view.year >= YEARS;
     return (
       <Tray
         title={`The end of year ${view.year}`}
-        text={view.gold >= IDOL_COST ? `You have ${view.gold} gold. Idols cost ${IDOL_COST}: drag a coin to one, or choose here.` : `You have ${view.gold} gold, and idols cost ${IDOL_COST}.`}
+        text={`You have ${view.gold} gold. ${prices}${wanted.length > 0 ? ": drag a coin to one, or choose here" : ""}.`}
       >
-        {view.gold >= IDOL_COST &&
-          wanted.map(({ color, idol }) => (
-            <Button key={color} small icon={ICONS[color]} onClick={() => void act({ type: "buy", color, idol })}>
-              {`${idol === "lesser" ? "Lesser" : "Greater"} ${color}`}
-            </Button>
-          ))}
-        <Button kind="primary" icon={view.year === YEARS ? faFlagCheckered : faArrowRight} onClick={() => void act({ type: "nextYear" })}>
-          {view.year === YEARS ? "Finish" : `Start year ${view.year + 1}`}
+        {wanted.map(({ color, idol }) => (
+          <Button key={color} small icon={ICONS[color]} onClick={() => void act({ type: "buy", color, idol })}>
+            {`${idol === "lesser" ? "Lesser" : "Greater"} ${color}`}
+          </Button>
+        ))}
+        <Button kind="primary" icon={last ? faFlagCheckered : faArrowRight} onClick={() => void act({ type: "nextYear" })}>
+          {last ? "Finish" : `Start year ${view.year + 1}`}
         </Button>
       </Tray>
     );
@@ -445,7 +446,7 @@ function Everything({ view, me, canAct, act, draft, setDraft, look }: Props & Lo
         const [x, y, z] = layout.pair(color);
         const [width, height] = layout.pairSize;
         const wanted = nextIdol(view, color);
-        const affordable = shopping && view.gold >= IDOL_COST && !!wanted;
+        const affordable = shopping && !!wanted && view.gold >= IDOL_COST[wanted];
         const buy = () => act({ type: "buy", color, idol: wanted! });
         return (
           <group key={color}>
@@ -459,7 +460,7 @@ function Everything({ view, me, canAct, act, draft, setDraft, look }: Props & Lo
                 <Idol color={color} great={idol === "greater"} owned={view.idols[color][idol]} />
               </Piece>
             ))}
-            <Label text={wanted ? `${capital(wanted)} ${color}: ${IDOL_COST} gold` : `${capital(color)} complete`} width={width * 0.96} height={0.25} position={[x, y + 0.01, z + 0.62]} color="#fff6dc" />
+            <Label text={wanted ? `${capital(wanted)} ${color}: ${IDOL_COST[wanted]} gold` : `${capital(color)} complete`} width={width * 0.96} height={0.25} position={[x, y + 0.01, z + 0.62]} color="#fff6dc" />
             <DropZone
               id={`buy ${color}`}
               position={[x, y, z + 0.1]}

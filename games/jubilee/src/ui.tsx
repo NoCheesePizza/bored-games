@@ -47,7 +47,7 @@ export const jubileeUI = defineGameUI<View, Action, Config>({
   },
   howToPlay: (
     <>
-      <p>Own all 3 greater idols within 7 years. You have 3 health for the whole game, and lose if it runs out.</p>
+      <p>Own all 3 greater idols within {YEARS} years, because the seventh year is for rest. You have 3 health for the whole game, and lose if it runs out.</p>
       <p>
         <strong>Moving.</strong> Your 12 cards have to last all year. A card is a walk of 4 steps over the colours it
         shows, in any order, but you must end on its last colour. A star is any colour. You cannot use a tile twice in
@@ -71,7 +71,8 @@ export const jubileeUI = defineGameUI<View, Action, Config>({
         happens.
       </p>
       <p>
-        <strong>Idols</strong> cost {IDOL_COST} gold each at the end of the year. With a colour's lesser idol, its cards can end on
+        <strong>Idols</strong> are sold at the end of the year: {IDOL_COST.lesser} gold for a lesser one, then{" "}
+        {IDOL_COST.greater} for the greater one of its colour. With a colour's lesser idol, its cards can end on
         any of their colours. Its greater idol unlocks the powers written on its cards.
       </p>
       <p>Each year the tiles go back to where they were and you get all of your cards back. You keep your gold and idols.</p>

@@ -2,11 +2,12 @@ import { defineGame, hexagon, hexDistance, hexNeighbours, hexStep, RuleError, ty
 import { z } from "zod";
 import { calamityOf, CARD_IDS, cardOf, COLORS, SUMMER, WINTER, type CalamityId, type Card, type Color, type Kind, type Step } from "./cards.js";
 
-export const YEARS = 7;
+/** The seventh is the year of rest. */
+export const YEARS = 6;
 export const HEALTH = 3;
-export const IDOL_COST = 3;
+export const IDOL_COST = { lesser: 2, greater: 3 };
 /** There are only this many coins, which is what every idol costs together. */
-export const MOST_GOLD = 18;
+export const MOST_GOLD = 15;
 const CALAMITIES = 4;
 const MORE_CALAMITIES = 2;
 /** A plant next to this many water tiles gives extra gold. */
@@ -487,15 +488,16 @@ function act(state: State, action: Action, ctx: Ctx): void {
       const idols = state.idols[action.color];
       if (idols[action.idol]) throw new RuleError("You already have that idol");
       if (action.idol === "greater" && !idols.lesser) throw new RuleError("Buy the lesser idol first");
-      if (state.gold < IDOL_COST) throw new RuleError(`An idol costs ${IDOL_COST} gold`);
-      state.gold -= IDOL_COST;
+      const cost = IDOL_COST[action.idol];
+      if (state.gold < cost) throw new RuleError(`A ${action.idol} idol costs ${cost} gold`);
+      state.gold -= cost;
       idols[action.idol] = true;
       if (COLORS.every((c) => state.idols[c].greater)) state.phase = { name: "over", won: true };
       return;
     }
     case "nextYear":
       during("market");
-      if (state.year === YEARS) state.phase = { name: "over", won: false };
+      if (state.year >= YEARS) state.phase = { name: "over", won: false };
       else startYear(state, ctx);
   }
 }
@@ -565,7 +567,7 @@ export const jubilee = defineGame({
   result: ({ phase, player, health, year }) => {
     if (phase.name !== "over") return null;
     if (phase.won) return { winners: [player], reason: `All three greater idols are yours in year ${year}` };
-    return { winners: [], reason: health <= 0 ? `You did not survive the winter of year ${year}` : "Seven years have passed" };
+    return { winners: [], reason: health <= 0 ? `You did not survive the winter of year ${year}` : "Six years have passed, and the seventh is for rest" };
   },
 });
 

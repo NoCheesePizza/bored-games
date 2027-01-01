@@ -162,10 +162,12 @@ describe("the seasons", () => {
     g.act({ type: "buy", color: "sun", idol: "lesser" });
     expect(() => g.act({ type: "buy", color: "sun", idol: "lesser" })).toThrow("already");
     g.act({ type: "buy", color: "sun", idol: "greater" });
-    expect(() => g.act({ type: "buy", color: "leaf", idol: "lesser" })).toThrow("costs 3 gold");
+    g.act({ type: "buy", color: "leaf", idol: "lesser" });
+    expect(() => g.act({ type: "buy", color: "leaf", idol: "greater" })).toThrow("A greater idol costs 3 gold");
+    expect(() => g.act({ type: "buy", color: "water", idol: "lesser" })).toThrow("A lesser idol costs 2 gold");
     const layout = (decode(g.session.save().state) as State).layout.map((t) => t.id);
     g.act({ type: "nextYear" });
-    expect(g.see()).toMatchObject({ year: 2, season: "spring", at: MIDDLE, gold: 1, health: 2, used: [], idols: { sun: { greater: true } } });
+    expect(g.see()).toMatchObject({ year: 2, season: "spring", at: MIDDLE, gold: 0, health: 2, used: [], idols: { sun: { greater: true } } });
     expect(g.see().hand).toHaveLength(12);
     expect(g.see().tiles.map((t) => t.id)).toEqual(layout);
     expect(g.see().tiles.some((t) => t.plant)).toBe(false);
@@ -392,16 +394,16 @@ describe("powers", () => {
     expect(g.see().gold).toBe((2 + 1) * 2);
   });
 
-  it("never gives more than 18 gold", () => {
+  it("never gives more than 15 gold", () => {
     const g = game((s) => {
       pave(s, "reap", "leaf");
       s.season = "autumn";
-      s.gold = 17;
+      s.gold = 14;
       s.tiles[at(1, 0)]!.plant = s.tiles[at(0, 1)]!.plant = true;
     });
     g.act(walk("reap"));
-    expect(g.see().gold).toBe(18);
-    expect(g.see().news.join(" ")).toContain("harvested 1 gold. You cannot hold more than 18.");
+    expect(g.see().gold).toBe(15);
+    expect(g.see().news.join(" ")).toContain("harvested 1 gold. You cannot hold more than 15.");
   });
 
   it("remembers the calamities of this season", () => {
@@ -489,15 +491,16 @@ describe("powers", () => {
 
 describe("the end", () => {
   const market = (s: State) => ((s.phase = { name: "market" }), own(s, "leaf", "sun"), (s.idols.water.lesser = true), (s.gold = 3));
-  it("is won with the third greater idol, even at the end of year 7", () => {
-    const g = game((s) => (market(s), (s.year = 7)));
+  it("is won with the third greater idol, even at the end of year 6", () => {
+    const g = game((s) => (market(s), (s.year = 6)));
     g.act({ type: "buy", color: "water", idol: "greater" });
+    expect(g.see().gold).toBe(0);
     expect(g.session.result!.winners).toEqual(["a"]);
   });
-  it("is lost after 7 years", () => {
-    const g = game((s) => (market(s), (s.year = 7)));
+  it("is lost after 6 years", () => {
+    const g = game((s) => (market(s), (s.year = 6)));
     g.act({ type: "nextYear" });
-    expect(g.session.result).toEqual({ winners: [], reason: "Seven years have passed" });
+    expect(g.session.result).toEqual({ winners: [], reason: "Six years have passed, and the seventh is for rest" });
   });
   it("does not show what is face down", () => {
     const g = game((s) => season(s, "winter", "slope", "blizzard", "toxic"));
