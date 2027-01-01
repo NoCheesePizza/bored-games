@@ -9,13 +9,15 @@ export interface GameInfo {
   canSkip: boolean;
   /** Whether the game carries on when someone leaves, as long as `minPlayers` are left. */
   canLeave: boolean;
+  /** Difficulties the host can choose for bots, easiest first. Empty if the game has no bots. */
+  bots: { id: string; name: string }[];
 }
 
 export interface RoomMember {
   id: PlayerId;
   name: string;
   connected: boolean;
-  /** Disconnected for long enough that someone else may take their place. */
+  /** Someone else may take their place: they have been disconnected for long enough, or are a bot. */
   seatOpen: boolean;
   /** Chose to watch instead of play. */
   spectating: boolean;
@@ -23,6 +25,8 @@ export interface RoomMember {
   team: number;
   /** Which player colour they have. Stays the same when others leave. */
   color: number;
+  /** The difficulty of a bot. Left out for people. Bots always count as connected. */
+  bot?: string;
 }
 
 /** For each game id, ids of things its players have had, such as questions. Longest ago first. */
@@ -90,7 +94,7 @@ export interface RoomListing {
   gameName: string;
   status: RoomStatus;
   host: string;
-  /** Everyone's names, with the host's first. */
+  /** Everyone's names apart from bots, with the host's first. */
   members: string[];
   /** How many of them are connected. */
   connected: number;
@@ -119,7 +123,7 @@ export interface RoomSave {
   notice: string | null;
   session: SessionSave | null;
   /** A game that stopped early, with the names of its players. */
-  stopped: { session: SessionSave; names: [PlayerId, string][] } | null;
+  stopped: { session: SessionSave; names: [PlayerId, string][]; bots?: Record<PlayerId, string> } | null;
   /** By game id. */
   totals?: Record<string, Totals>;
   /** The chapter of the walkthrough they were in, if any. */
@@ -151,7 +155,7 @@ export type Request =
   | { type: "leaveRoom" }
   /** Anyone can close any room, to free the server's memory. Players keep their saves. */
   | { type: "closeRoom"; code: string }
-  /** Take the place of someone who is disconnected, for good. */
+  /** Take the place of a bot, or of someone who is disconnected, for good. */
   | { type: "takeSeat"; playerId: PlayerId }
   | { type: "rename"; name: string }
   | { type: "setSpectating"; spectating: boolean }
@@ -181,6 +185,9 @@ export type Request =
   | { type: "backToLobby" }
   | { type: "resetTotals" }
   | { type: "skipTurn"; playerId: PlayerId }
+  | { type: "addBot"; level: string }
+  /** Removing one is done with `kick`. */
+  | { type: "setBotLevel"; playerId: PlayerId; level: string }
   | { type: "kick"; playerId: PlayerId }
   | { type: "makeHost"; playerId: PlayerId };
 

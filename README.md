@@ -140,7 +140,7 @@ updated after each change. Games get this for free, and `packages/ui` already ha
 | The host is in a room with no game going, for example after a server restart | "Load" for each save where `hasGame` is true | `loadSave(uid)` |
 | `room.game.paused` | Who is missing, and "Carry on" | `setPaused(false)` |
 | `room.canContinue`, after someone left by accident or a bug ended the game | "Continue last game" | `continueGame()` |
-| Someone without a seat is in a room with a game going | "Take over" for each disconnected player, or watch | `takeSeat(playerId)` |
+| Someone without a seat is in a room with a game going | "Take over" for each bot and disconnected player, or watch | `takeSeat(playerId)` |
 | Moving a save between devices | Export and import | `exportSave(uid)`, `importSave(text)` |
 
 Saves are loaded from inside a room, and only by its host. The room becomes the saved one but keeps its
@@ -177,6 +177,36 @@ The host calls `startWalkthrough()` between games. `room.walkthrough` then has t
 the host passes `everyone`. Use `skipWalkthrough(true)` to leave it, and `false` to join in again. The lessons run in the
 browser with `Practice` from `@bored/engine`, so the server only knows the chapter. Learners call `shareSteps` with what they did, and people who chose to watch get
 it in `steps`, to repeat it on their own screen.
+
+## Bots
+
+A game can have computer players, in one or more difficulties. Write them in `src/bots.ts` and add them with `withBots`, then
+register the result with the server instead of the plain rules:
+
+```ts
+export const nimWithBots = withBots(nim, [
+  {
+    id: "easy",
+    name: "Easy",
+    *choose({ view, me, config, random }) {
+      return { take: 1 + random.int(Math.min(3, view.left)) };
+    },
+  },
+]);
+```
+
+A bot only gets the `view` of its own seat, so it cannot know more than a person would. It returns an action, or null to wait
+until something changes. One that thinks for longer has to `yield` every few milliseconds, because the server runs every
+room in between, and should answer once `hurry` is true (after 4 seconds). Everything else is taken care of:
+
+- The host adds bots in the room (`addBot(level)`), changes how good they are (`setBotLevel(playerId, level)`) and removes them (`kick`).
+  `gameInfo.bots` lists the levels, and `member.bot` is the level of a bot.
+- They wait a moment before each move (`botPauseMs`), and stop while the game is paused or nobody is there.
+- They are saved with the room, and never become the host. Someone who joins during a game can take over from one.
+- If the host only watches, bots can play among themselves.
+- A bot with a bug in it has its turn skipped, or ends the game if turns cannot be skipped.
+
+`decide(level, seat)` runs one until it has an answer, to play difficulties against each other in a test.
 
 ## Totals
 

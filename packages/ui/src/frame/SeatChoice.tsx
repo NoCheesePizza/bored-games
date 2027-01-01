@@ -12,8 +12,9 @@ export function SeatChoice({ room }: { room: RoomSnapshot }) {
   const attempt = useAttempt();
   const game = room.game!;
   const seated = game.players.includes(playerId!);
-  const gone = game.players.map(playerInfo(room, playerId)).filter((p) => !p.connected);
-  const free = gone.filter((p) => room.members.find((m) => m.id === p.id)?.seatOpen);
+  const seats = game.players.map(playerInfo(room, playerId));
+  const gone = seats.filter((p) => !p.connected);
+  const free = seats.filter((p) => room.members.find((m) => m.id === p.id)?.seatOpen);
   const [wasSeated, setWasSeated] = useState(seated);
   const [choosing, setChoosing] = useState(!seated && free.length > 0);
   if (seated !== wasSeated) {
@@ -39,7 +40,7 @@ export function SeatChoice({ room }: { room: RoomSnapshot }) {
         <Dialog title="This game has already started" onClose={() => setChoosing(false)}>
           <p>
             {free.length > 0
-              ? "You can take over from someone who is disconnected, with everything they have. They cannot get their seat back while you have it."
+              ? "You can take over from a bot, or from someone who is disconnected, with everything they have. They cannot get their seat back while you have it."
               : "Every seat is taken, so you can only watch for now."}
           </p>
           <ul className="bg-list">

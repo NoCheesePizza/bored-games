@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { GameClient } from "@bored/client";
-import { defineGame, defineWalkthrough } from "@bored/engine";
+import { defineGame, defineWalkthrough, withBots } from "@bored/engine";
 import { createGameServer } from "@bored/server";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { setPref } from "../src/prefs.js";
@@ -38,8 +38,11 @@ const race = defineGame({
   result: (s) => (s.steps >= s.goal ? { winners: [s.players[(s.turn - 1) % s.players.length]!] } : null),
 });
 
+const withRobots = withBots(race, ["Slow", "Fast"].map((name) => ({ id: name.toLowerCase(), name, *choose() { return name === "Fast" ? 1 : null; } })));
+
 const raceUI = defineGameUI({
   id: "race",
+  settings: [{ key: "goal", label: "Finish line", range: (players) => [1, players * 2] }],
   looks: [{ key: "track", label: "Track", options: [{ value: "grass", label: "Grass" }, { value: "sand", label: "Sand" }] }],
   Board: ({ view, canAct, act, looks }: BoardProps<{ steps: number }, number, { goal: number }>) => {
     return (
@@ -82,7 +85,7 @@ const problems = async (container: HTMLElement) =>
   );
 
 const makeServer = () =>
-  createGameServer({ games: [race, { ...race, id: "table", name: "Table" }], origins: "*", pingIntervalMs: 100, pingTimeoutMs: 300, saveIntervalMs: 10, seatHoldMs: 300, logError: () => {} });
+  createGameServer({ games: [withRobots, { ...race, id: "table", name: "Table" }], origins: "*", pingIntervalMs: 100, pingTimeoutMs: 300, saveIntervalMs: 10, seatHoldMs: 300, botPauseMs: 10, logError: () => {} });
 
 let server: ReturnType<typeof makeServer>;
 let port: number;
@@ -393,3 +396,23 @@ it("teaches everyone at the same time, each on their own board", async () => {
   await ann.press("Start game");
   await ann.see("Your turn");
 }, 15_000);
+
+it("lets the host add bots and say how good they are", async () => {
+  const ann = open("ann");
+  await ann.type("Your name", "Ann");
+  await ann.press("Create room");
+  const line = await ann.view.findByLabelText<HTMLSelectElement>("Finish line");
+  expect([...line.options].map((o) => o.value)).toEqual(["1", "2", "3", "4"]);
+  await ann.press("Add bot");
+  await ann.press("Add bot");
+  await waitFor(() => expect(line.options).toHaveLength(6));
+  expect((await ann.button("Add bot")).disabled).toBe(true);
+  const levels = ann.view.getAllByLabelText<HTMLSelectElement>(/^How good/);
+  expect(levels.map((l) => l.value)).toEqual(["slow", "slow"]);
+  expect(await problems(ann.container)).toEqual([]);
+  await user.selectOptions(levels[0]!, "fast");
+  await waitFor(() => expect(levels[0]!.value).toBe("fast"));
+  await ann.press(/Start game/);
+  await ann.press("Step");
+  await ann.see("Steps: 2");
+});

@@ -116,6 +116,7 @@ export async function setup(options: Partial<GameServerOptions> = {}) {
       pingTimeoutMs: 200,
       saveIntervalMs: 20,
       seatHoldMs: 50,
+      botPauseMs: 5,
       logError: (message) => errors.push(message),
       ...options,
       ...overrides,

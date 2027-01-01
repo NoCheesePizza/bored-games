@@ -1,7 +1,7 @@
 import { faCoins, faMap, faMonument } from "@fortawesome/free-solid-svg-icons";
 import { CARD_TEXTURE, defineGameUI, Icon, ScoreTable, type BoardProps } from "@bored/ui";
 import { lazy } from "react";
-import { COLORS, type Action, type Config, type View } from "./rules.js";
+import { COLORS, CROSSINGS_TO_END, mostCrossings, type Action, type Config, type View } from "./rules.js";
 
 function Status({ view, canAct, active, player }: BoardProps<View, Action, Config>) {
   const { phase } = view;
@@ -65,6 +65,12 @@ export const lostcitiesUI = defineGameUI<View, Action, Config>({
   },
   settings: [
     {
+      key: "crossings",
+      label: "Bridge crossings that end the game",
+      help: `Everyone's explorers count, and each player has five. Normally ${CROSSINGS_TO_END}. The game also ends when the deck runs out.`,
+      range: (players) => [1, mostCrossings(players)],
+    },
+    {
       key: "descending",
       label: "Paths can go down as well as up",
       help: "The second different card on a path decides which way it goes from then on.",
@@ -113,7 +119,7 @@ export const lostcitiesUI = defineGameUI<View, Action, Config>({
       </p>
       <p>
         Once an explorer reaches its city, more cards for that path move any other explorer. The game ends when the
-        fifth explorer crosses a bridge, or the deck runs out.
+        fifth explorer crosses a bridge, or the deck runs out. The host can change how many have to cross.
       </p>
     </>
   ),

@@ -124,6 +124,10 @@ export class GameSession<State extends object = any, Action = any, View = any, C
     return this.#current.players;
   }
 
+  get config(): Config {
+    return structuredClone(this.#options.config);
+  }
+
   get result(): GameResult | null {
     return this.#current.result;
   }

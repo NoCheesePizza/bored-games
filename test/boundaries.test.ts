@@ -22,7 +22,7 @@ const NOT_IN_RULES: [RegExp, string][] = [
 it.each(folders)("%s keeps to its rules and board", (name) => {
   for (const file of globSync(`games/${name}/src/**/*.{ts,tsx}`)) {
     const source = readFileSync(file, "utf8");
-    const checks = file.endsWith("rules.ts") ? [...NOT_IN_GAMES, ...NOT_IN_RULES] : NOT_IN_GAMES;
+    const checks = /(rules|bots)\.ts$/.test(file) ? [...NOT_IN_GAMES, ...NOT_IN_RULES] : NOT_IN_GAMES;
     for (const [pattern, reason] of checks) expect(pattern.test(source), `${file}: ${reason}`).toBe(false);
   }
 });

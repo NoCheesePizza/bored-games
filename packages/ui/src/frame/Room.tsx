@@ -1,5 +1,5 @@
-import { faBookOpen, faChair, faCrown, faEye, faForwardStep, faFloppyDisk, faGear, faGraduationCap, faPlay, faRightFromBracket, faShareNodes, faTableCellsLarge, faUserXmark } from "@fortawesome/free-solid-svg-icons";
-import type { RoomSnapshot } from "@bored/client";
+import { faBookOpen, faChair, faCrown, faEye, faForwardStep, faFloppyDisk, faGear, faGraduationCap, faPlay, faRightFromBracket, faRobot, faShareNodes, faTableCellsLarge, faUserXmark } from "@fortawesome/free-solid-svg-icons";
+import type { RoomMember, RoomSnapshot } from "@bored/client";
 import { useState } from "react";
 import { Button, Dialog, useToast } from "../blocks/basics.js";
 import { Icon } from "../blocks/icon.js";
@@ -40,7 +40,7 @@ export function Lobby({ room, games }: { room: RoomSnapshot; games: GameUI[] }) 
   useSoundWhen("join", room.members.filter((m) => m.connected).length);
   const teams = new Set(room.members.filter((m) => m.connected && !m.spectating).map((m) => m.team)).size;
   const missing = room.members.filter((m) => !m.connected && !m.spectating).map((m) => m.name);
-  const learning = room.members.filter((m) => m.connected && !room.walkthrough?.skipped.includes(m.id)).map((m) => m.name);
+  const learning = room.members.filter((m) => m.connected && !m.bot && !room.walkthrough?.skipped.includes(m.id)).map((m) => m.name);
   const start = () => {
     const names = listNames(missing);
     const sure = `${names} ${missing.length === 1 ? "is" : "are"} disconnected and would miss this game. Start without them?`;
@@ -93,6 +93,9 @@ export function Lobby({ room, games }: { room: RoomSnapshot; games: GameUI[] }) 
             Players <small className="bg-muted">{playerCount(room.gameInfo)}</small>
           </h2>
           <MemberList room={room} />
+          {isHost && room.gameInfo.bots.length > 0 && (
+            <AddBotButton room={room} full={room.members.filter((m) => !m.spectating).length >= maxPlayers} />
+          )}
           <SpectateToggle room={room} />
           {room.teams && <TeamPicker room={room} />}
           <TotalsPanel room={room} />
@@ -128,7 +131,7 @@ export function Lobby({ room, games }: { room: RoomSnapshot; games: GameUI[] }) 
             <>
               <h2>Settings</h2>
               {!isHost && <p className="bg-muted">Only the host can change these.</p>}
-              {ui.settings && <SettingsForm settings={ui.settings} {...settings} />}
+              {ui.settings && <SettingsForm settings={ui.settings} players={Math.min(maxPlayers, Math.max(minPlayers, ready))} {...settings} />}
               {ui.Settings && <ui.Settings {...settings} />}
             </>
           )}
@@ -214,6 +217,19 @@ export function SkipButton({ player }: { player: { id: string; name: string } })
   );
 }
 
+function AddBotButton({ room, full }: { room: RoomSnapshot; full: boolean }) {
+  const client = useClient();
+  const attempt = useAttempt();
+  const levels = room.gameInfo.bots;
+  /** Like the last one, or else not too hard and not too easy. */
+  const level = room.members.findLast((m) => m.bot)?.bot ?? levels[(levels.length - 1) >> 1]!.id;
+  return (
+    <Button icon={faRobot} disabled={full} onClick={() => void attempt(() => client.addBot(level))}>
+      Add bot
+    </Button>
+  );
+}
+
 /** Everyone in the room, with the actions that apply to each. */
 export function MemberList({ room }: { room: RoomSnapshot }) {
   const client = useClient();
@@ -223,7 +239,8 @@ export function MemberList({ room }: { room: RoomSnapshot }) {
   const isHost = room.hostId === playerId;
   /** While playing, only people without a seat can take one, and only a seat in the game. */
   const playing = room.status === "playing" ? room.game!.players : null;
-  const canTake = (id: string) => !playing || (playing.includes(id) && !playing.includes(playerId!));
+  const canTake = ({ id, bot }: RoomMember) => (playing ? playing.includes(id) && !playing.includes(playerId!) : !bot);
+  const levels = room.gameInfo.bots;
 
   const canSkip = (id: string) => room.gameInfo.canSkip && !room.game?.paused && !!room.game?.active.includes(id);
 
@@ -236,11 +253,25 @@ export function MemberList({ room }: { room: RoomSnapshot }) {
             {member.spectating && <Icon icon={faEye} label="watching" />}
           </PlayerBadge>
           <span className="bg-row">
-            {member.seatOpen && canTake(member.id) && (
+            {member.bot && (!isHost || levels.length === 1) && <small>{levels.find((l) => l.id === member.bot)?.name}</small>}
+            {member.bot && isHost && levels.length > 1 && (
+              <select
+                aria-label={`How good ${member.name} is`}
+                value={member.bot}
+                onChange={(event) => void attempt(() => client.setBotLevel(member.id, event.target.value))}
+              >
+                {levels.map(({ id, name }) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            )}
+            {member.seatOpen && canTake(member) && (
               <Button
                 icon={faChair}
                 onClick={() => {
-                  if (confirm(`Take over from ${member.name}? They cannot get their place back while you have it.`)) {
+                  if (member.bot || confirm(`Take over from ${member.name}? They cannot get their place back while you have it.`)) {
                     void attempt(() => client.takeSeat(member.id));
                   }
                 }}
@@ -251,7 +282,7 @@ export function MemberList({ room }: { room: RoomSnapshot }) {
             {isHost && canSkip(member.id) && <SkipButton player={member} />}
             {isHost && member.id !== playerId && (
               <>
-                {member.connected && (
+                {member.connected && !member.bot && (
                   <Button icon={faCrown} onClick={() => void attempt(() => client.makeHost(member.id))}>
                     Make host
                   </Button>
@@ -261,7 +292,7 @@ export function MemberList({ room }: { room: RoomSnapshot }) {
                   icon={faUserXmark}
                   onClick={() => {
                     const ends = playing?.includes(member.id) && !survivesLeaving(room);
-                    if (confirm(`Remove ${member.name} from the room?${ends ? " This ends the game." : ""}`)) void attempt(() => client.kick(member.id));
+                    if ((member.bot && !ends) || confirm(`Remove ${member.name} from the room?${ends ? " This ends the game." : ""}`)) void attempt(() => client.kick(member.id));
                   }}
                 >
                   Remove

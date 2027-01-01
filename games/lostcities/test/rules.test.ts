@@ -14,8 +14,8 @@ const ARROW = { kind: "arrow" } as const;
 type State = ReturnType<typeof lostcities.setup>;
 
 /** A game with no event tiles, where a's hand is chosen by the test and a goes first. */
-function game(change: (state: State) => void = () => {}, { players = ["a", "b"], descending = false } = {}) {
-  const real = new GameSession(lostcities, { players, config: { descending }, random: seededRandom(1) });
+function game(change: (state: State) => void = () => {}, { players = ["a", "b"], descending = false, crossings = 5 } = {}) {
+  const real = new GameSession(lostcities, { players, config: { descending, crossings }, random: seededRandom(1) });
   const save = real.save();
   const state = decode(save.state) as State;
   state.order = players;
@@ -38,7 +38,7 @@ describe("setup", () => {
     [4, 110 - 32],
   ])("deals for %i players", (count, deck) => {
     const players = ["a", "b", "c", "d"].slice(0, count);
-    const g = new GameSession(lostcities, { players, config: { descending: false } });
+    const g = new GameSession(lostcities, { players, config: { descending: false, crossings: 5 } });
     const { view } = see(g);
     expect(view.deck).toBe(deck);
     expect(view.hand).toHaveLength(8);
@@ -226,6 +226,38 @@ describe("the end", () => {
     expect(g.result!.reason).toContain("bridge");
   });
 
+  it("comes after as many crossings as the host chose", () => {
+    const nearly = (crossings: number, before: string[]) => {
+      const g = game(
+        (s) => {
+          s.crossings = before;
+          s.seats.a!.hand = [card("red", 10)];
+          put(s, "a", 0, "red", 6);
+        },
+        { crossings },
+      );
+      g.act("a", { type: "play", card: "red-10a" });
+      return g;
+    };
+    expect(nearly(1, []).result!.reason).toBe("An explorer crossed a bridge");
+    expect(nearly(7, ["a", "a", "b", "b", "b"]).result).toBeNull();
+    expect(nearly(7, ["a", "a", "b", "b", "b", "b"]).result!.reason).toBe("7 explorers crossed a bridge");
+    // Two players only have ten explorers.
+    expect(see(game(() => {}, { crossings: 20 })).view.lastCrossing).toBe(10);
+  });
+
+  it("never needs more crossings than the players who are left can make", () => {
+    const g = game(() => {}, { players: ["a", "b", "c"], crossings: 14 });
+    expect(see(g).view.lastCrossing).toBe(14);
+    g.leave("c");
+    expect(see(g).view.lastCrossing).toBe(10);
+  });
+
+  it("comes at the fifth crossing in games saved before there was a choice", () => {
+    expect(see(game((s) => void delete s.lastCrossing)).view.lastCrossing).toBe(5);
+    expect(lostcities.config.parse({ descending: true })).toEqual({ descending: true, crossings: 5 });
+  });
+
   it("comes when the last card is drawn", () => {
     const g = game((s) => {
       s.deck = [card("blue", 1)];
@@ -271,7 +303,7 @@ it.each([2, 3, 4])("can be played to the end by %i random players", (count) => {
   for (let seed = 0; seed < 6; ++seed) {
     const random = seededRandom(seed * 10 + count);
     const players = ["a", "b", "c", "d"].slice(0, count);
-    const g = new GameSession(lostcities, { players, config: { descending: seed % 2 === 0 }, random });
+    const g = new GameSession(lostcities, { players, config: { descending: seed % 2 === 0, crossings: 1 + (seed % 20) }, random });
     let moves = 0;
     while (!g.result) {
       expect(++moves).toBeLessThan(5000);
@@ -304,7 +336,7 @@ it.each([2, 3, 4])("can be played to the end by %i random players", (count) => {
       expect(held).toBe(count === 2 ? 80 : 110);
     }
   }
-});
+}, 30_000);
 
 describe("someone is gone", () => {
   it("skips a turn that has not started", () => {

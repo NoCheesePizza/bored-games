@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./rules": "./src/rules.ts",
+    "./bots": "./src/bots.ts",
     "./ui": "./src/ui.tsx"
   },
   "dependencies": {

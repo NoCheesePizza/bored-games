@@ -29,6 +29,8 @@ export interface GameServerOptions {
   hostTimeoutMs?: number;
   /** How long a disconnected player's seat is kept before someone else may take it. */
   seatHoldMs?: number;
+  /** Bots take at least this long over each move, so that people can follow. */
+  botPauseMs?: number;
   /** Identifies the code this was built from. Websites built from anything else have to wait or reload. */
   version?: string;
   /** How long a room survives with nobody connected. */
@@ -77,6 +79,7 @@ export function createGameServer(options: GameServerOptions): GameServer {
     pingTimeoutMs = 4000,
     hostTimeoutMs = 60_000,
     seatHoldMs = 60_000,
+    botPauseMs = 1500,
     version,
     emptyRoomMs = 10 * 60_000,
     maxRooms = 500,
@@ -169,7 +172,7 @@ export function createGameServer(options: GameServerOptions): GameServer {
 
   function sendSaves(room: Room): void {
     const key = `${room.uid}.${room.saveKey}`;
-    const waiting = room.memberIds
+    const waiting = room.peopleIds
       .map((id) => players.get(id))
       .filter((player) => player?.socket && player.room === room && player.lastSave !== key) as Player[];
     if (waiting.length === 0) return;
@@ -202,7 +205,7 @@ export function createGameServer(options: GameServerOptions): GameServer {
       definition,
       {
         onChange: () => {
-          for (const id of room.memberIds) {
+          for (const id of room.peopleIds) {
             const member = players.get(id);
             if (member?.room === room) sendRoom(member);
           }
@@ -213,6 +216,7 @@ export function createGameServer(options: GameServerOptions): GameServer {
       },
       hostTimeoutMs,
       seatHoldMs,
+      botPauseMs,
     );
     rooms.set(code, room);
     return room;
@@ -237,7 +241,7 @@ export function createGameServer(options: GameServerOptions): GameServer {
 
   /** Shows people who are watching what a player is doing. */
   function passOn(room: Room, from: PlayerId, gesture: Gesture | null): void {
-    for (const id of room.memberIds) {
+    for (const id of room.peopleIds) {
       const watcher = players.get(id);
       if (watcher?.room === room && room.canWatch(id, from)) watcher.socket?.emit("gesture", from, gesture);
     }
@@ -247,8 +251,8 @@ export function createGameServer(options: GameServerOptions): GameServer {
   function checkEmpty(room: Room): void {
     clearTimeout(emptyTimers.get(room));
     emptyTimers.delete(room);
-    if (room.memberIds.length === 0) closeRoom(room);
-    else if (!room.hasConnectedMembers) emptyTimers.set(room, setTimeout(() => closeRoom(room), emptyRoomMs));
+    if (room.peopleIds.length === 0) closeRoom(room);
+    else if (!room.hasConnectedPeople) emptyTimers.set(room, setTimeout(() => closeRoom(room), emptyRoomMs));
   }
 
   function forgetIfGone(player: Player): void {
@@ -276,7 +280,7 @@ export function createGameServer(options: GameServerOptions): GameServer {
   function loadSave(player: Player, room: Room, save: RoomSave, stoppedAt: number): void {
     room.requireCanLoad(player.id);
     const other = [...rooms.values()].find((r) => r !== room && r.uid === save.uid);
-    if (other?.hasConnectedMembers) {
+    if (other?.hasConnectedPeople) {
       throw new RequestError("not_allowed", `That game is still going in room ${other.code}. Join it from the main menu.`);
     }
     loadInto(room, save, stoppedAt);
@@ -305,13 +309,13 @@ export function createGameServer(options: GameServerOptions): GameServer {
 
   /** Brings a loaded game's players into the room if they are in the main menu, and holds seats for the rest. */
   function bringBack(room: Room): void {
-    for (const id of room.memberIds) {
+    for (const id of room.peopleIds) {
       const member = getPlayer(id);
       if (member.room && member.room !== room) continue;
       member.room = room;
       if (member.socket) room.setConnected(id, true);
     }
-    for (const id of room.memberIds) {
+    for (const id of room.peopleIds) {
       const member = players.get(id);
       if (member?.room === room) sendRoom(member);
     }
@@ -382,7 +386,7 @@ export function createGameServer(options: GameServerOptions): GameServer {
         room.start(player.id);
         const { remembered } = room;
         if (!remembered) return;
-        for (const id of room.memberIds) {
+        for (const id of room.peopleIds) {
           const member = players.get(id);
           if (member?.room === room) member.socket?.emit("remembered", remembered);
         }
@@ -404,6 +408,10 @@ export function createGameServer(options: GameServerOptions): GameServer {
         return room.skipTurn(player.id, request.playerId);
       case "makeHost":
         return room.makeHost(player.id, request.playerId);
+      case "addBot":
+        return room.addBot(player.id, request.level);
+      case "setBotLevel":
+        return room.setBotLevel(player.id, request.playerId, request.level);
       case "kick": {
         room.kick(player.id, request.playerId);
         const kicked = players.get(request.playerId);

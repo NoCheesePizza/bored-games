@@ -7,9 +7,16 @@ export type Color = (typeof COLORS)[number];
 /** Points on each stone. The first is stone 1. */
 export const STONES = [-20, -15, -10, 5, 10, 15, 30, 35, 50];
 export const LAST_STONE = STONES.length;
+export const HAND_SIZE = 8;
+/** Cards left out of a game for two. */
+export const REMOVED_FOR_TWO = 30;
 /** The bridge is just before this stone. */
 export const BRIDGE_STONE = 7;
+/** How many crossings end the game, unless the host chooses otherwise. */
 export const CROSSINGS_TO_END = 5;
+export const EXPLORERS = 5;
+/** Everyone together cannot cross more often than this. */
+export const mostCrossings = (players: number) => EXPLORERS * players;
 /** What 0, 1, 2... artifacts are worth in the one-expedition game. More than 5 counts as 5. */
 export const ARTIFACT_TRACK = [-20, -15, 10, 15, 30, 50];
 
@@ -66,7 +73,7 @@ export type Phase =
   | { name: "city" }
   | { name: "draw" };
 
-interface Seat {
+export interface Seat {
   hand: Card[];
   columns: Record<Color, Card[]>;
   /** Ids of the tiles taken. */
@@ -75,7 +82,7 @@ interface Seat {
   points: { tile: string; value: number }[];
 }
 
-interface State {
+export interface State {
   order: PlayerId[];
   turn: number;
   phase: Phase;
@@ -87,10 +94,12 @@ interface State {
   tiles: PlacedTile[];
   /** Who crossed a bridge, in order. */
   crossings: PlayerId[];
+  /** How many crossings end the game. Missing in games saved before this could be chosen. */
+  lastCrossing?: number;
   ended: "bridge" | "deck" | null;
 }
 
-const byColor = <T>(make: (color: Color) => T) =>
+export const byColor = <T>(make: (color: Color) => T) =>
   Object.fromEntries(COLORS.map((color) => [color, make(color)])) as Record<Color, T>;
 
 /** Which cards may go on a column next. */
@@ -118,7 +127,7 @@ export interface Score {
   total: number;
 }
 
-function score(state: State, player: PlayerId): Score {
+export function score(state: State, player: PlayerId): Score {
   const seat = state.seats[player]!;
   const paths = state.explorers
     .filter((e) => e.owner === player && e.color)
@@ -134,14 +143,15 @@ function score(state: State, player: PlayerId): Score {
   return { paths, tiles, artifacts, total: Math.max(0, afterPaths + artifacts) };
 }
 
-const current = (state: State) => state.order[state.turn % state.order.length]!;
-const canStep = (e: Explorer) => e.color !== null && e.stone < LAST_STONE;
+export const lastCrossing = (state: State) => state.lastCrossing ?? CROSSINGS_TO_END;
+export const current = (state: State) => state.order[state.turn % state.order.length]!;
+export const canStep = (e: Explorer) => e.color !== null && e.stone < LAST_STONE;
 
 function step(state: State, explorer: Explorer): void {
   ++explorer.stone;
   if (explorer.stone === BRIDGE_STONE) {
     state.crossings.push(explorer.owner);
-    if (state.crossings.length >= CROSSINGS_TO_END) {
+    if (state.crossings.length >= lastCrossing(state)) {
       // The tile on this stone does not count.
       state.ended = "bridge";
       return;
@@ -202,8 +212,12 @@ export const lostcities = defineGame({
   name: "Lost Cities",
   minPlayers: 2,
   maxPlayers: 4,
-  defaultConfig: { descending: false },
-  config: z.object({ descending: z.boolean() }),
+  defaultConfig: { descending: false, crossings: CROSSINGS_TO_END },
+  config: z.object({
+    descending: z.boolean(),
+    /** More than the players can manage counts as the most they can. */
+    crossings: z.number().int().min(1).default(CROSSINGS_TO_END),
+  }),
   action: z.discriminatedUnion("type", [
     z.object({ type: z.literal("play"), card: z.string() }),
     z.object({ type: z.literal("discard"), card: z.string() }),
@@ -222,7 +236,7 @@ export const lostcities = defineGame({
         })),
       ),
     );
-    if (players.length === 2) deck.splice(0, 30);
+    if (players.length === 2) deck.splice(0, REMOVED_FOR_TWO);
     const first = random.int(players.length);
     const tiles = random.shuffle(TILES);
     return {
@@ -233,13 +247,13 @@ export const lostcities = defineGame({
       seats: Object.fromEntries(
         players.map((id): [PlayerId, Seat] => [
           id,
-          { hand: deck.splice(0, 8), columns: byColor(() => []), artifacts: [], points: [] },
+          { hand: deck.splice(0, HAND_SIZE), columns: byColor(() => []), artifacts: [], points: [] },
         ]),
       ),
       deck,
       discards: byColor(() => []),
       explorers: players.flatMap((owner) =>
-        Array.from({ length: 5 }, (_, i): Explorer => ({
+        Array.from({ length: EXPLORERS }, (_, i): Explorer => ({
           id: `${owner}-${i}`,
           owner,
           researcher: i === 0,
@@ -256,6 +270,7 @@ export const lostcities = defineGame({
         })),
       ),
       crossings: [],
+      lastCrossing: Math.min(config.crossings, mostCrossings(players.length)),
       ended: null,
     };
   },
@@ -354,6 +369,8 @@ export const lostcities = defineGame({
     delete state.seats[player];
     state.explorers = state.explorers.filter((e) => e.owner !== player);
     state.crossings = state.crossings.filter((id) => id !== player);
+    state.lastCrossing = Math.min(lastCrossing(state), mostCrossings(state.order.length));
+    if (state.crossings.length >= state.lastCrossing) state.ended = "bridge";
   },
 
   view: (state, viewer) => ({
@@ -374,6 +391,7 @@ export const lostcities = defineGame({
     explorers: state.explorers,
     tiles: state.tiles,
     crossings: state.crossings,
+    lastCrossing: lastCrossing(state),
   }),
 
   result: (state) => {
@@ -385,7 +403,7 @@ export const lostcities = defineGame({
     return {
       winners: tied.filter((id) => state.seats[id]!.artifacts.length === artifacts),
       scores,
-      reason: state.ended === "bridge" ? "The fifth explorer crossed a bridge" : "The deck ran out",
+      reason: state.ended === "bridge" ? lastCrossing(state) === 1 ? "An explorer crossed a bridge" : `${lastCrossing(state)} explorers crossed a bridge` : "The deck ran out",
     };
   },
 });

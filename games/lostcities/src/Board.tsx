@@ -10,7 +10,7 @@ import { BRASS, cardFace, coinFace, INK, PAINT, PARCHMENT, slotFace, stoneFace, 
 import { mapFace, planksFace } from "./map.js";
 import { City, EXPLORER, ExplorerBody, Flag, LANTERN, Lantern, RopeBridge } from "./models.js";
 import {
-  COLORS, CROSSINGS_TO_END, LAST_STONE, refusal, STONES,
+  COLORS, LAST_STONE, refusal, STONES,
   type Action, type Card, type Color, type Config, type Explorer, type View,
 } from "./rules.js";
 
@@ -168,7 +168,7 @@ function Everything(props: Props & { others: PlayerInfo[]; look: (card: Card) =>
 
   return (
     <>
-      <Scenery layout={layout} playing={me !== null} found={new Set(view.explorers.flatMap((e) => (e.color && e.stone === LAST_STONE ? [e.color] : [])))} />
+      <Scenery layout={layout} lastCrossing={view.lastCrossing} playing={me !== null} found={new Set(view.explorers.flatMap((e) => (e.color && e.stone === LAST_STONE ? [e.color] : [])))} />
       <Highlight areas={lit()} />
 
       {view.tiles.map(({ id, color, stone, tile }) => (
@@ -177,7 +177,7 @@ function Everything(props: Props & { others: PlayerInfo[]; look: (card: Card) =>
         </Thing>
       ))}
       {view.crossings.map((id, i) => (
-        <Crossing key={i} position={layout.peg(i)} player={props.player(id)} />
+        <Crossing key={i} position={layout.peg(i, view.lastCrossing)} player={props.player(id)} />
       ))}
 
       <Explorers {...props} layout={layout} />
@@ -195,8 +195,8 @@ function Everything(props: Props & { others: PlayerInfo[]; look: (card: Card) =>
       ))}
 
       <Label
-        text={`Crossings: ${view.crossings.length}/${CROSSINGS_TO_END}`}
-        note="An explorer crosses the bridge by stepping onto the 30. Everyone's crossings count. The fifth ends the game at once, without picking up what lies there."
+        text={`Crossings: ${view.crossings.length}/${view.lastCrossing}`}
+        note="An explorer crosses the bridge by stepping onto the 30. Everyone's crossings count. The last one ends the game at once, without picking up what lies there."
         width={2.9}
         height={0.36}
         position={layout.crossingsLabel}
@@ -261,7 +261,7 @@ function Everything(props: Props & { others: PlayerInfo[]; look: (card: Card) =>
 }
 
 /** Everything that never changes during a game. */
-function Scenery({ layout, playing, found }: { layout: Layout; playing: boolean; found: Set<Color> }) {
+function Scenery({ layout, playing, found, lastCrossing }: { layout: Layout; playing: boolean; lastCrossing: number; found: Set<Color> }) {
   const map = useMemo(() => mapFace(layout), [layout.wide]);
   return (
     <>
@@ -307,8 +307,8 @@ function Scenery({ layout, playing, found }: { layout: Layout; playing: boolean;
         );
       })}
       <Label text="Discard piles" note="Shared by everyone. Put a card here if you do not want to play one. Anyone can draw the top card of a pile." width={2.7} height={0.36} position={layout.discardLabel} />
-      {Array.from({ length: CROSSINGS_TO_END }, (_, i) => (
-        <Disc key={i} radius={0.17} height={0.05} color="#8b8f88" position={layout.peg(i)} />
+      {Array.from({ length: lastCrossing }, (_, i) => (
+        <Disc key={i} radius={lastCrossing > 5 ? 0.12 : 0.17} height={0.05} color="#8b8f88" position={layout.peg(i, lastCrossing)} />
       ))}
     </>
   );

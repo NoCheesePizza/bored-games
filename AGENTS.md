@@ -74,7 +74,9 @@ or `games/destinationdash` for a single-player one on the table with picture car
 5. **Write `src/walkthrough.ts`** so that people can learn it by playing. See "Teaching a game" below.
 6. **Play it** with `npm run dev`, in two tabs, the second with `?player=2`. Check a phone in portrait
    and landscape, and a desktop window. Take a picture of it for `cover`. Refresh one tab mid-game, and restart the server and load the save.
-7. **Run `npm run check`.**
+7. **Consider bots**, in `src/bots.ts`. See Bots in the README, and copy `games/lostcities/src/bots.ts`. Show that each
+   level beats the one below it by letting them play many games.
+8. **Run `npm run check`.**
 
 ### Rules to get right
 

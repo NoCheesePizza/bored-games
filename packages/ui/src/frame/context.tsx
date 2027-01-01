@@ -52,12 +52,14 @@ export interface SettingsProps<Config = any> {
 
 /** One thing the host can change about a game. The lobby draws it, and everyone can see it. */
 export interface Setting<Config = any> {
-  /** The name of a value in the game's config. It is yes or no, unless there are `options`. */
+  /** The name of a value in the game's config. It is yes or no, unless there are `options` or a `range`. */
   key: keyof Config & string;
   label: string;
   help?: string;
   /** The values to choose from. */
   options?: { value: string | number; label: string }[];
+  /** For a whole number: the lowest and highest, which can depend on how many are playing. */
+  range?: (players: number) => [lowest: number, highest: number];
   /** Any number of the options can be on. The value is a list of them. */
   many?: boolean;
 }
@@ -153,6 +155,7 @@ export function playerInfo(room: RoomSnapshot, me: PlayerId | null) {
       color: member ? playerColor(room.teams ? member.team : member.color) : "var(--bg-muted)",
       connected: member?.connected ?? false,
       isMe: id === me,
+      bot: !!member?.bot,
       team: room.teams && member ? member.team : null,
     };
   };

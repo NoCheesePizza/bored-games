@@ -54,7 +54,13 @@ export function makeLayout(wide: boolean, watching = false) {
     river: (side: number) => at(RIVER, side * (PITCH * 2.5 + 0.35)),
     bridge: (color: Color) => at(RIVER, across(color), 0.02),
     /** Stones in the river, one for each crossing. */
-    peg: (index: number) => at(RIVER, (index - 2) * PITCH + (wide ? 0.62 : -0.62), 0.012),
+    peg: (index: number, count: number): Vec3 => {
+      // One beside each bridge, or rows of them between the bridges.
+      if (count <= COLORS.length) return at(RIVER, (index - 2) * PITCH + (wide ? 0.62 : -0.62), 0.012);
+      const row = Math.ceil(count / (COLORS.length - 1));
+      const place = (index % row) - (row - 1) / 2;
+      return at(RIVER, (Math.floor(index / row) - 1.5) * PITCH + place * 0.27, 0.012);
+    },
     column: (color: Color, index: number, count: number): Vec3 => {
       const fan = index * Math.min(0.45, (wide ? 1.5 : 2) / Math.max(1, count - 1));
       const [x, , z] = at(0, across(color));

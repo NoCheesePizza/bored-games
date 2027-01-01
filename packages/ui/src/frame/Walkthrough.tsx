@@ -39,7 +39,7 @@ export function Walkthrough({ room, ui }: { room: RoomSnapshot; ui: GameUI }) {
 
   const spectating = room.members.find((m) => m.id === playerId)?.spectating ?? false;
   /** Who can be watched. */
-  const learners = spectating ? room.members.filter((m) => m.connected && !m.spectating && !room.walkthrough!.skipped.includes(m.id)) : [];
+  const learners = spectating ? room.members.filter((m) => m.connected && !m.bot && !m.spectating && !room.walkthrough!.skipped.includes(m.id)) : [];
   /** Someone watching may also try it. */
   const [choice, setChoice] = useState<string | null>(null);
   const now = learners.findIndex((m) => m.id === choice);

@@ -66,7 +66,7 @@ saved games, status bar, pausing, game over and connection messages. A game plug
 | `icon` | Shown beside the game's name in the list of rooms |
 | `cover` | A 16 by 10 picture of the game being played, about 640 pixels wide, shown when choosing a game |
 | `Board` | Draws the game. Its props are described by `BoardProps`. |
-| `settings` | Yes or no choices, drop-down lists (`options`) and toggles (`options` with `many`) for the game's config. The room draws them, the host changes them, everyone sees them. |
+| `settings` | Yes or no choices, drop-down lists (`options`), whole numbers (`range`, which can depend on how many are playing) and toggles (`options` with `many`) for the game's config. The room draws them, the host changes them, everyone sees them. |
 | `looks` | Cosmetic choices that each player makes for themselves, such as the texture of cards (`CARD_TEXTURE`, which every game with cards should offer). They appear in the player's own settings, and reach `Board` as `looks`. |
 | `Settings` | Your own form, shown below `settings`, for anything it cannot draw |
 | `howToPlay` | Shown in the room and during a game |

@@ -1,3 +1,4 @@
+import type { BotLevel } from "./bots.js";
 import type { Random } from "./random.js";
 
 export type PlayerId = string;
@@ -116,6 +117,9 @@ export interface GameDefinition<State extends object = any, Action = any, View =
 
   /** A player lost connection or came back. Their seat is kept, so most games can ignore this. */
   onPresence?(state: State, player: PlayerId, connected: boolean, ctx: GameContext<Config>): void;
+
+  /** Computer players the host can add, easiest first. Use `withBots` instead of setting this yourself. */
+  bots?: BotLevel<View, Action, Config>[];
 }
 
 /** Keeps the types of a game's rules linked together. */

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { GameSession, replaceInSave, type GameDefinition, type PlayerId, type PracticeStep, type SessionSave } from "@bored/engine";
+import { GameSession, replaceInSave, RuleError, secureRandom, type GameDefinition, type BotLevel, type BotSeat, type PlayerId, type PracticeStep, type SessionSave } from "@bored/engine";
 import type { GameInfo, Remembered, RoomListing, RoomMember, RoomSave, RoomSnapshot, RoomStatus, SaveUpdate, Totals } from "@bored/protocol";
 import { RequestError } from "./errors.js";
 
@@ -9,8 +9,8 @@ export interface RoomHooks {
   logError(message: string, error: unknown): void;
 }
 
-export function gameInfo({ id, name, minPlayers, maxPlayers, onSkip, onLeave }: GameDefinition): GameInfo {
-  return { id, name, minPlayers, maxPlayers, canSkip: !!onSkip, canLeave: !!onLeave };
+export function gameInfo({ id, name, minPlayers, maxPlayers, onSkip, onLeave, bots = [] }: GameDefinition): GameInfo {
+  return { id, name, minPlayers, maxPlayers, canSkip: !!onSkip, canLeave: !!onLeave, bots: bots.map(({ id, name }) => ({ id, name })) };
 }
 
 const inChapter = (chapter: number) => ({
@@ -23,6 +23,21 @@ const inChapter = (chapter: number) => ({
 
 type Member = Omit<RoomMember, "seatOpen">;
 
+const BOT_NAMES = ["Biscuit", "Pickle", "Noodle", "Waffle", "Dumpling", "Pretzel", "Radish", "Crumpet", "Gherkin", "Muffin"];
+/** A bot has to answer after thinking this long. */
+const THINK_MS = 4000;
+/** How long a bot thinks before the server gets to do something else. */
+const THINK_SLICE_MS = 10;
+const BOT_TRIES = 3;
+
+/** A bot working on its next move. */
+interface BotJob {
+  timer: ReturnType<typeof setTimeout> | undefined;
+  /** Something changed since it started. */
+  outdated: boolean;
+  tries: number;
+}
+
 /** People, seats and the host role around one game at a time. Knows nothing about sockets. */
 export class Room {
   /** In seat order. */
@@ -34,6 +49,7 @@ export class Room {
   /** Running for everyone who is disconnected, until someone else may take their place. */
   readonly #seatTimers = new Map<PlayerId, ReturnType<typeof setTimeout>>();
   readonly #openSeats = new Set<PlayerId>();
+  private readonly hooks: RoomHooks;
   #definition: GameDefinition;
   #config: unknown;
   #session: GameSession | null = null;
@@ -45,6 +61,7 @@ export class Room {
   #resumeWhen: "all" | "any" | null = null;
 
   #walkthrough: ReturnType<typeof inChapter> | null = null;
+  readonly #botJobs = new Map<PlayerId, BotJob>();
 
   /** By game id. */
   #totals: Record<string, Totals> = {};
@@ -60,10 +77,18 @@ export class Room {
   constructor(
     readonly code: string,
     definition: GameDefinition,
-    private readonly hooks: RoomHooks,
+    hooks: RoomHooks,
     private readonly hostTimeoutMs: number,
     private readonly seatHoldMs: number,
+    private readonly botPauseMs: number,
   ) {
+    this.hooks = {
+      ...hooks,
+      onChange: () => {
+        this.#wakeBots();
+        hooks.onChange();
+      },
+    };
     this.#definition = definition;
     this.#config = structuredClone(definition.defaultConfig);
   }
@@ -115,6 +140,7 @@ export class Room {
     const goingBack = save.uid === this.#uid && !this.isMissing(save);
 
     this.#session?.dispose();
+    this.#stopBots();
     this.#session = session;
     this.#resumeWhen = "all";
     this.#definition = definition;
@@ -126,13 +152,13 @@ export class Room {
 
     const here = new Map(this.#members);
     this.#members.clear();
-    for (const { id, name, spectating, team, color } of save.members) {
-      const { name: newName = name, connected = false } = here.get(id) ?? {};
-      this.#members.set(id, { id, name: newName, spectating, team, connected, color: this.#colorFor(color) });
+    for (const { id, name, spectating, team, color, bot } of save.members) {
+      const { name: newName = name, connected = !!bot } = here.get(id) ?? {};
+      this.#members.set(id, { id, name: newName, spectating, team, connected, color: this.#colorFor(color), bot });
       this.#teams.set(id, team);
     }
     for (const [id, member] of here) {
-      if (this.#members.has(id)) continue;
+      if (this.#members.has(id) || member.bot) continue;
       this.#members.set(id, { ...member, color: this.#colorFor(member.color) });
     }
 
@@ -147,6 +173,7 @@ export class Room {
       session!.setConnected(player, this.#members.get(player)?.connected ?? false);
     }
     this.#unpauseIfReady();
+    this.#wakeBots();
   }
 
   has(id: PlayerId): boolean {
@@ -158,12 +185,13 @@ export class Room {
     return this.#session.result ? "finished" : "playing";
   }
 
-  get memberIds(): PlayerId[] {
-    return [...this.#members.keys()];
+  /** Everyone but the bots. */
+  get peopleIds(): PlayerId[] {
+    return this.#people.map((member) => member.id);
   }
 
-  get hasConnectedMembers(): boolean {
-    return [...this.#members.values()].some((member) => member.connected);
+  get hasConnectedPeople(): boolean {
+    return this.#people.some((member) => member.connected);
   }
 
   /** Adds what someone who just arrived has had before. */
@@ -211,7 +239,7 @@ export class Room {
   }
 
   get listing(): RoomListing {
-    const members = [...this.#members.values()].sort(
+    const members = this.#people.sort(
       (a, b) => Number(b.id === this.#hostId) - Number(a.id === this.#hostId),
     );
     return {
@@ -242,7 +270,7 @@ export class Room {
       gameInfo: gameInfo(this.#definition),
       status: this.status,
       hostId: this.#hostId,
-      members: [...this.#members.values()].map((member) => ({ ...member, seatOpen: this.#openSeats.has(member.id) })),
+      members: [...this.#members.values()].map((member) => ({ ...member, seatOpen: this.#openSeats.has(member.id) || !!member.bot })),
       config: this.#config,
       teams: this.#hasTeams,
       game: this.#session?.snapshot(viewer) ?? null,
@@ -305,13 +333,13 @@ export class Room {
     this.hooks.onChange();
   }
 
-  /** Take the place of someone who is disconnected, for good. They come back as a newcomer. */
+  /** Take the place of a bot, or of someone who is disconnected, for good. They come back as a newcomer. */
   takeSeat(id: PlayerId, target: PlayerId): void {
     const me = this.#members.get(id)!;
     const seat = this.#members.get(target);
     if (!seat || id === target) throw new RequestError("bad_request", "That player is not in this room");
-    if (seat.connected) throw new RequestError("not_allowed", `${seat.name} is back, so their seat is taken`);
-    if (!this.#openSeats.has(target)) {
+    if (seat.connected && !seat.bot) throw new RequestError("not_allowed", `${seat.name} is back, so their seat is taken`);
+    if (!seat.bot && !this.#openSeats.has(target)) {
       throw new RequestError("not_allowed", `${seat.name} may still come back. Try again in a minute.`);
     }
     const session = this.#session;
@@ -321,15 +349,17 @@ export class Room {
     }
     if (session?.players.includes(target) && !session.players.includes(id)) session.replacePlayer(target, id);
     if (this.#stopped) {
-      const { session, names } = this.#stopped;
+      const { session, names, bots } = this.#stopped;
       if (session.players.includes(target) && !session.players.includes(id)) {
         this.#stopped = {
           session: replaceInSave(session, target, id),
           names: names.map((entry) => (entry[0] === target ? [id, me.name] : entry)),
+          bots,
         };
       }
     }
     for (const { players } of Object.values(this.#totals)) {
+      if (seat.bot) break; // it keeps what it won itself
       if (players.some((line) => line.id === id)) continue;
       const line = players.find((line) => line.id === target);
       if (line) Object.assign(line, { id, name: me.name });
@@ -343,7 +373,7 @@ export class Room {
     }
     this.#teams.set(id, seat.team);
     this.#teams.delete(target);
-    this.#replaced.set(target, seat.name);
+    if (!seat.bot) this.#replaced.set(target, seat.name);
     this.#holdSeat(target);
     if (this.#hostId === target) {
       clearTimeout(this.#hostTimer);
@@ -424,9 +454,12 @@ export class Room {
     const names = new Map(stopped.names);
     for (const id of session.players) {
       const member = this.#members.get(id);
-      if (!member) this.#members.set(id, { id, name: names.get(id) ?? "?", connected: false, spectating: false, team: this.#teamFor(id), color: this.#colorFor() });
+      const bot = stopped.bots?.[id];
+      if (!member) {
+        this.#members.set(id, { id, name: names.get(id) ?? "?", connected: !!bot, spectating: false, team: this.#teamFor(id), color: this.#colorFor(), bot });
+      }
       this.#holdSeat(id);
-      session.setConnected(id, member?.connected ?? false);
+      session.setConnected(id, member?.connected ?? !!bot);
     }
     this.#unpauseIfReady();
     this.hooks.onChange();
@@ -438,6 +471,12 @@ export class Room {
     this.#endSession(null);
     this.#definition = definition;
     this.#config = structuredClone(definition.defaultConfig);
+    const bots = [...this.#members.values()].filter((member) => member.bot);
+    if (!definition.bots?.length && bots.length > 0) {
+      for (const { id } of bots) this.#members.delete(id);
+      this.#notice = `The bots left, because they cannot play ${definition.name}`;
+    }
+    for (const member of bots) member.bot = this.#botLevel(member.bot!)?.id;
     this.hooks.onChange();
   }
 
@@ -471,6 +510,31 @@ export class Room {
     const latest = new Set(session.remember);
     const earlier = (this.#remembered.get(this.#definition.id) ?? []).filter((id) => !latest.has(id));
     this.#remembered.set(this.#definition.id, [...earlier, ...latest]);
+    this.hooks.onChange();
+  }
+
+  addBot(id: PlayerId, level: string): void {
+    this.#requireHost(id);
+    this.#requireNotPlaying();
+    this.#requireLevel(level);
+    const members = [...this.#members.values()];
+    if (members.filter((m) => !m.spectating).length >= this.#definition.maxPlayers) {
+      throw new RequestError("not_allowed", "There is no room for another player");
+    }
+    const botId = `bot-${randomUUID()}`;
+    const name = BOT_NAMES.find((name) => !members.some((m) => m.name === name)) ?? "Bot";
+    this.#members.set(botId, { id: botId, name, connected: true, spectating: false, team: this.#teamFor(botId), color: this.#colorFor(), bot: level });
+    this.#restoredFrom = null;
+    this.hooks.onChange();
+  }
+
+  setBotLevel(id: PlayerId, target: PlayerId, level: string): void {
+    this.#requireHost(id);
+    this.#requireLevel(level);
+    const member = this.#members.get(target);
+    if (!member?.bot) throw new RequestError("bad_request", "That bot is not in this room");
+    member.bot = level;
+    this.#restoredFrom = null;
     this.hooks.onChange();
   }
 
@@ -517,7 +581,7 @@ export class Room {
   /** Everyone the walkthrough still waits for. People who only watch can join in, but nobody waits for them. */
   get #learners(): PlayerId[] {
     const { done, skipped } = this.#walkthrough!;
-    const here = [...this.#members.values()].filter((m) => !this.#openSeats.has(m.id) && !skipped.has(m.id));
+    const here = this.#people.filter((m) => !this.#openSeats.has(m.id) && !skipped.has(m.id));
     const players = here.filter((m) => !m.spectating);
     return (players.length > 0 ? players : here).map((m) => m.id).filter((id) => !done.has(id));
   }
@@ -553,7 +617,8 @@ export class Room {
 
   makeHost(id: PlayerId, target: PlayerId): void {
     this.#requireHost(id);
-    if (!this.#members.get(target)?.connected) {
+    const member = this.#members.get(target);
+    if (!member?.connected || member.bot) {
       throw new RequestError("bad_request", "That player is not connected");
     }
     this.#hostId = target;
@@ -564,6 +629,10 @@ export class Room {
     clearTimeout(this.#hostTimer);
     for (const timer of this.#seatTimers.values()) clearTimeout(timer);
     this.#endSession(null);
+  }
+
+  get #people(): Member[] {
+    return [...this.#members.values()].filter((member) => !member.bot);
   }
 
   get #hasTeams(): boolean {
@@ -617,7 +686,7 @@ export class Room {
       gameName: this.#definition.name,
       gameVersion: this.#definition.saveVersion ?? 1,
       config: this.#config,
-      members: [...this.#members.values()].map(({ id, name, spectating, team, color }) => ({ id, name, spectating, team, color })),
+      members: [...this.#members.values()].map(({ connected, ...member }) => member),
       status: this.status,
       notice: this.#notice,
       session: this.#session?.save() ?? null,
@@ -637,8 +706,8 @@ export class Room {
   #unpauseIfReady(): void {
     const session = this.#session;
     if (!session?.paused || !this.#resumeWhen) return;
-    const isHere = (id: PlayerId) => this.#members.get(id)?.connected;
-    if (!(this.#resumeWhen === "all" ? session.players.every(isHere) : session.players.some(isHere))) return;
+    if (!this.#isAttended(session)) return;
+    if (this.#resumeWhen === "all" && !session.players.every((id) => this.#members.get(id)?.connected)) return;
     this.#resumeWhen = null;
     this.#guard("onPresence", () => session.unpause());
   }
@@ -647,9 +716,108 @@ export class Room {
   #pauseIfDeserted(): void {
     const session = this.#session;
     if (!session || session.paused || session.result) return;
-    if (session.players.some((id) => this.#members.get(id)?.connected)) return;
+    if (this.#isAttended(session)) return;
     session.pause();
     this.#resumeWhen = "any";
+  }
+
+  /** Whether anyone is there to play. If only bots are playing, whether anyone is there to see it. */
+  #isAttended(session: GameSession): boolean {
+    const people = this.#people;
+    const players = people.filter((m) => session.players.includes(m.id));
+    const gone = session.players.some((id) => !this.#members.has(id));
+    return (players.length > 0 || gone ? players : people).some((m) => m.connected);
+  }
+
+  /** The closest thing to a level that may come from another game or an older version. */
+  #botLevel(id: string): BotLevel | undefined {
+    const levels = this.#definition.bots ?? [];
+    return levels.find((level) => level.id === id) ?? levels[0];
+  }
+
+  #requireLevel(id: string): void {
+    if (this.#botLevel(id)?.id !== id) throw new RequestError("bad_request", "This game has no bots like that");
+  }
+
+  /** Makes every bot that can do something start on its next move, and stops the others. */
+  #wakeBots(): void {
+    const session = this.#session;
+    for (const { id, bot } of this.#members.values()) {
+      if (!bot) continue;
+      const job = this.#botJobs.get(id);
+      const canAct = !!session && !session.paused && session.players.includes(id) && session.snapshot(id).canAct;
+      if (!canAct) this.#stopBot(id);
+      else if (job) job.outdated = true;
+      else this.#startBot(session, id, 0);
+    }
+    for (const id of this.#botJobs.keys()) if (!this.#members.has(id)) this.#stopBot(id);
+  }
+
+  #stopBot(id: PlayerId): void {
+    clearTimeout(this.#botJobs.get(id)?.timer);
+    this.#botJobs.delete(id);
+  }
+
+  #stopBots(): void {
+    for (const id of this.#botJobs.keys()) this.#stopBot(id);
+  }
+
+  /** Thinks in small pieces, waits for people to catch up, and then moves. */
+  #startBot(session: GameSession, id: PlayerId, tries: number): void {
+    const job: BotJob = { timer: undefined, outdated: false, tries };
+    this.#botJobs.set(id, job);
+    const started = Date.now();
+    const { view, stamp } = session.snapshot(id);
+    const seat: BotSeat = {
+      me: id,
+      view,
+      config: session.config,
+      random: secureRandom,
+      get hurry() {
+        return Date.now() - started > THINK_MS;
+      },
+    };
+    const next = (run: () => void, ms: number) => {
+      job.timer = setTimeout(() => {
+        try {
+          run();
+        } catch (error) {
+          this.#botFailed(session, id, job, error);
+        }
+      }, ms);
+    };
+    const move = (action: unknown) => {
+      if (action === null) {
+        this.#stopBot(id);
+        // Otherwise the next change wakes it up.
+        if (job.outdated) this.#startBot(session, id, 0);
+        return;
+      }
+      session.act(id, action, stamp);
+      this.#stopBot(id);
+      this.#restoredFrom = null;
+      this.hooks.onChange();
+    };
+    let thinking: ReturnType<BotLevel["choose"]> | undefined;
+    const think = () => {
+      thinking ??= this.#botLevel(this.#members.get(id)!.bot!)!.choose(seat);
+      const until = Date.now() + THINK_SLICE_MS;
+      let step = thinking.next();
+      while (!step.done && Date.now() < until) step = thinking.next();
+      if (!step.done) return next(think, 0);
+      const action = step.value;
+      next(() => move(action), Math.max(0, started + this.botPauseMs - Date.now()));
+    };
+    next(think, 0);
+  }
+
+  /** The game may have changed while it was thinking, so it gets a few more tries before its turn is skipped. */
+  #botFailed(session: GameSession, id: PlayerId, { tries }: BotJob, error: unknown): void {
+    this.#stopBot(id);
+    if (error instanceof RuleError && tries + 1 < BOT_TRIES) return this.#startBot(session, id, tries + 1);
+    this.hooks.logError(`A bot for ${this.#definition.id} failed (room ${this.code})`, error);
+    this.#guard("onSkip", () => session.skip(id));
+    this.hooks.onChange();
   }
 
   /** Keeps the place of someone who is disconnected for a while. For anyone else, forgets that it was open. */
@@ -685,7 +853,7 @@ export class Room {
   #chooseHost(): void {
     clearTimeout(this.#hostTimer);
     this.#hostTimer = undefined;
-    const members = [...this.#members.values()];
+    const members = this.#people;
     const current = this.#members.get(this.#hostId);
     this.#hostId = (members.find((m) => m.connected) ?? current ?? members[0])?.id ?? "";
   }
@@ -723,11 +891,16 @@ export class Room {
       id,
       (this.#members.get(id) ?? (leaving?.id === id ? leaving : undefined))?.name ?? "?",
     ]);
-    this.#stopped = { session, names };
+    const bots = session.players.flatMap((id) => {
+      const bot = (leaving?.id === id ? leaving : this.#members.get(id))?.bot;
+      return bot ? [[id, bot]] : [];
+    });
+    this.#stopped = { session, names, bots: Object.fromEntries(bots) };
   }
 
   #endSession(notice: string | null): void {
     this.#session?.dispose();
+    this.#stopBots();
     this.#session = null;
     this.#notice = notice;
     this.#stopped = null;

@@ -2,9 +2,15 @@ import { ToggleChips } from "../blocks/choices.js";
 import type { Setting, SettingsProps } from "./context.js";
 
 /** Draws a game's list of settings. Add new kinds of setting here, not in a game. */
-export function SettingsForm({ settings, config, disabled, onChange }: SettingsProps & { settings: Setting[] }) {
-  return settings.map(({ key, label, help, options, many }) =>
-    options && many ? (
+export function SettingsForm({ settings, config, disabled, onChange, players = 0 }: SettingsProps & { settings: Setting[]; players?: number }) {
+  return settings.map(({ key, label, help, options: choices, range, many }) => {
+    const [lowest, highest] = range?.(players) ?? [0, 0];
+    const options = range
+      ? Array.from({ length: highest - lowest + 1 }, (_, i) => ({ value: lowest + i, label: String(lowest + i) }))
+      : choices;
+    // Too high a number stays as it is, in case more people join. The rules use the highest possible.
+    const value = range ? Math.min(config[key], highest) : config[key];
+    return options && many ? (
       <div key={key} className="bg-many">
         <strong>{label}</strong>
         {help && <small>{help}</small>}
@@ -20,7 +26,7 @@ export function SettingsForm({ settings, config, disabled, onChange }: SettingsP
       <label key={key} className="bg-select">
         {label}
         <select
-          value={String(config[key])}
+          value={String(value)}
           disabled={disabled}
           onChange={(event) =>
             onChange({ ...config, [key]: options.find((o) => String(o.value) === event.target.value)!.value })
@@ -45,6 +51,6 @@ export function SettingsForm({ settings, config, disabled, onChange }: SettingsP
         {label}
         {help && <small>{help}</small>}
       </label>
-    ),
-  );
+    );
+  });
 }

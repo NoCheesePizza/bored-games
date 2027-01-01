@@ -29,11 +29,11 @@ const save: z.ZodType<RoomSave> = z.object({
   gameName: z.string(),
   gameVersion: z.number(),
   config: z.unknown(),
-  members: z.array(z.object({ id, name, spectating: z.boolean(), team: z.number().default(0), color: z.number().default(-1) })).min(1),
+  members: z.array(z.object({ id, name, spectating: z.boolean(), team: z.number().default(0), color: z.number().default(-1), bot: id.optional() })).min(1),
   status: z.enum(["lobby", "playing", "finished"]),
   notice: z.string().nullable(),
   session: session.nullable(),
-  stopped: z.object({ session, names: z.array(z.tuple([id, name])) }).nullable(),
+  stopped: z.object({ session, names: z.array(z.tuple([id, name])), bots: z.record(id, id).optional() }).nullable(),
   totals: z
     .record(
       id,
@@ -79,6 +79,8 @@ export const requestSchema: z.ZodType<Request> = z.discriminatedUnion("type", [
   z.object({ type: z.literal("backToLobby") }),
   z.object({ type: z.literal("resetTotals") }),
   z.object({ type: z.literal("skipTurn"), playerId: id }),
+  z.object({ type: z.literal("addBot"), level: id }),
+  z.object({ type: z.literal("setBotLevel"), playerId: id, level: id }),
   z.object({ type: z.literal("kick"), playerId: id }),
   z.object({ type: z.literal("makeHost"), playerId: id }),
 ]);

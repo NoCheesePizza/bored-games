@@ -228,6 +228,9 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
   skipTurn = (playerId: PlayerId) => this.#request({ type: "skipTurn", playerId });
   /** Remove someone. The game carries on without them if `gameInfo.canLeave` is true and enough players are left. */
   kick = (playerId: PlayerId) => this.#request({ type: "kick", playerId });
+  /** Adds a computer player. `level` is the id of one of `gameInfo.bots`. Remove it again with `kick`. */
+  addBot = (level: string) => this.#request({ type: "addBot", level });
+  setBotLevel = (playerId: PlayerId, level: string) => this.#request({ type: "setBotLevel", playerId, level });
   makeHost = (playerId: PlayerId) => this.#request({ type: "makeHost", playerId });
 
   /** Stop or restart the clock. Anyone can do this, for example to carry on without a missing player. */
