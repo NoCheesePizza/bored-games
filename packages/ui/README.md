@@ -75,7 +75,7 @@ saved games, status bar, pausing, game over and connection messages. A game plug
 | `walkthrough` | Loads the lessons that teach the game by playing it, made with `defineWalkthrough` from `@bored/engine`. The host starts them from the room. |
 | `Status` | Replaces "Your turn" in the bar, for example "Round 2 of 5" |
 | `PlayerStatus` | Shown next to each player's name, such as their score |
-| `ending` | What to change about the screen that says how and why the game ended, which each player closes with a button: its `icon`, `title`, `text`, `sound`, `flurry` and `lights`. Without it, winners get a trophy and confetti. The `reason` comes from the rules. |
+| `ending` | What to change about the screen that says how and why the game ended, which each player closes with a button, to look at the final table or the scores: its `icon`, `title`, `text`, `sound`, `flurry` and `lights`. Without it, winners get a trophy and confetti. The `reason` comes from the rules. |
 | `Summary` | Score details, which open after that |
 | `theme` | Overrides for the `--bg-*` variables in `src/styles.css` |
 | `edgeToEdge` | Lets the board touch the edges, for a 3D table |

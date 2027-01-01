@@ -1,4 +1,4 @@
-import { faArrowLeft, faBars, faBookOpen, faGear, faPause, faPlay, faRankingStar, faStop, faVolumeHigh, faVolumeXmark } from "@fortawesome/free-solid-svg-icons";
+import { faArrowLeft, faBars, faBookOpen, faEye, faGear, faPause, faPlay, faRankingStar, faStop, faVolumeHigh, faVolumeXmark } from "@fortawesome/free-solid-svg-icons";
 import type { GameResult, RoomSnapshot } from "@bored/client";
 import { Component, Fragment, useState, type CSSProperties, type ReactNode } from "react";
 import { Button, Dialog } from "../blocks/basics.js";
@@ -160,10 +160,16 @@ export function Play({ room, ui, onClose }: { room: RoomSnapshot; ui: GameUI; on
         <EndingScreen
           ui={ui}
           board={board}
-          onDone={() => {
-            setEnding(false);
-            if (ui.Summary) setDialog("summary");
-          }}
+          onTable={() => setEnding(false)}
+          onScores={
+            ui.Summary
+              ? () => {
+                  setEnding(false);
+                  setDialog("summary");
+                }
+              : null
+          }
+          onLeave={onClose}
         />
       )}
       {dialog === "menu" && (
@@ -208,9 +214,14 @@ export function Play({ room, ui, onClose }: { room: RoomSnapshot; ui: GameUI; on
         <Dialog title="Scores" onClose={() => setDialog(null)}>
           {ui.Summary && <ui.Summary {...board} />}
           <TotalsPanel room={room} />
-          <Button kind="primary" icon={faArrowLeft} onClick={onClose}>
-            Back to room
-          </Button>
+          <div className="bg-row bg-wide-buttons">
+            <Button icon={faEye} onClick={() => setDialog(null)}>
+              See the table
+            </Button>
+            <Button kind="primary" icon={faArrowLeft} onClick={onClose}>
+              Back to room
+            </Button>
+          </div>
           {!ui.Summary && !room.totals && <p className="bg-muted">The total is back to 0.</p>}
         </Dialog>
       )}

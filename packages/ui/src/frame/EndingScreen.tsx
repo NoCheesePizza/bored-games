@@ -1,4 +1,4 @@
-import { faFlagCheckered, faTrophy } from "@fortawesome/free-solid-svg-icons";
+import { faArrowLeft, faEye, faFlagCheckered, faRankingStar, faTrophy } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { Button } from "../blocks/basics.js";
 import { Flurry } from "../blocks/effects.js";
@@ -10,8 +10,18 @@ import { resultText } from "./Play.js";
 /** Long enough to see the last move land on the table. */
 const LAST_LOOK_MS = 1500;
 
-/** Says how and why the game ended, and stays until this player presses the button. */
-export function EndingScreen({ ui, board, onDone }: { ui: GameUI; board: BoardProps; onDone: () => void }) {
+export interface EndingScreenProps {
+  ui: GameUI;
+  board: BoardProps;
+  /** Look at the table as it was left. */
+  onTable: () => void;
+  /** Null if the game has no score details. */
+  onScores: (() => void) | null;
+  onLeave: () => void;
+}
+
+/** Says how and why the game ended, and stays until this player presses a button. */
+export function EndingScreen({ ui, board, onTable, onScores, onLeave }: EndingScreenProps) {
   const result = board.result!;
   const won = board.me ? result.winners.includes(board.me) : result.winners.length > 0;
   const ending: Ending = {
@@ -45,7 +55,7 @@ export function EndingScreen({ ui, board, onDone }: { ui: GameUI; board: BoardPr
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();
-        onDone();
+        onTable();
       }}
     >
       {won && <div className="bg-ending-rays" />}
@@ -62,9 +72,20 @@ export function EndingScreen({ ui, board, onDone }: { ui: GameUI; board: BoardPr
         <h2 id={titleId}>{ending.title}</h2>
         <p>{result.reason ?? "The game is over."}</p>
         {ending.text && <p className="bg-muted">{ending.text}</p>}
-        <Button kind="primary" onClick={onDone}>
-          {ui.Summary ? "See the scores" : "Continue"}
-        </Button>
+        <div className="bg-row bg-ending-buttons">
+          <Button icon={faEye} onClick={onTable}>
+            See the table
+          </Button>
+          {onScores ? (
+            <Button kind="primary" icon={faRankingStar} onClick={onScores}>
+              See the scores
+            </Button>
+          ) : (
+            <Button kind="primary" icon={faArrowLeft} onClick={onLeave}>
+              Back to room
+            </Button>
+          )}
+        </div>
       </div>
     </dialog>
   );

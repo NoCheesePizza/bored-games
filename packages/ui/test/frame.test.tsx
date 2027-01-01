@@ -107,7 +107,7 @@ afterEach(async () => {
   await server.close();
 });
 
-const ACKNOWLEDGE = /See the scores|Continue/;
+const ACKNOWLEDGE = "See the table";
 
 /** One player's whole screen. */
 function open(profile: string) {

@@ -577,7 +577,8 @@ body { margin: 0; background: var(--bg-table); }
 .bg-ending-won .bg-ending-card { border-color: var(--bg-accent); }
 .bg-ending-card h2 { font-size: 1.9rem; line-height: 1.15; }
 .bg-ending-card p { text-wrap: balance; }
-.bg-ending-card .bg-button { margin-top: 0.6rem; }
+.bg-ending-buttons { justify-content: center; margin-top: 0.6rem; }
+.bg-wide-buttons > * { flex: 1; }
 .bg-ending-icon {
   display: grid; place-items: center; width: 5.5rem; height: 5.5rem; border-radius: 50%; font-size: 2.4rem;
   background: var(--bg-sunken); border: 3px solid currentColor; color: var(--bg-accent);
@@ -657,7 +658,7 @@ body { margin: 0; background: var(--bg-table); }
   .bg-ending-won .bg-ending-icon { animation: bg-stamp 0.4s 0.3s cubic-bezier(0.5, 0, 0.9, 0.6) backwards; }
   .bg-ending-lost .bg-ending-icon { animation: bg-shake 0.35s 0.7s; }
   /* It cannot be pressed by accident with a click that was meant for the table. */
-  .bg-ending-card .bg-button { animation: bg-ending-ready 0.4s 0.7s backwards; }
+  .bg-ending-buttons { animation: bg-ending-ready 0.4s 0.7s backwards; }
   .bg-ending-rays { animation: bg-ending-rays 60s linear infinite, bg-fade 1s; }
   .bg-ending-lights i { animation: bg-ending-light 1.6s ease-in-out 8 both; }
   .bg-ending-lights i + i { animation-delay: 0.8s; }
