@@ -34,6 +34,24 @@ it("sets up as the rule book says", () => {
   expect([fortunesIn(true).length, crisesIn(true).length]).toEqual([10, 10]);
 });
 
+it("shuffles crises drawn on the first turn back in, and draws up to five other cards", () => {
+  let safe = 0;
+  for (let seed = 0; seed < 200; ++seed) {
+    const { state } = table({}, seed % 2 === 1, seed);
+    const fresh = game.setup({
+      players: ["a"], config: { dlc: seed % 2 === 1 }, random: seededRandom(seed), now: 0, remembered: [], gamesPlayed: 0,
+      team: () => null, setTimer() {}, clearTimer() {},
+    });
+    expect(fresh.hand).toHaveLength(5);
+    expect(fresh.hand.some(isCrisis)).toBe(false);
+    expect(fresh).toMatchObject({ phase: { name: "action" }, crises: [], scrapyard: [], faceUp: 0 });
+    expect(state.boneyard.filter(isCrisis)).toHaveLength(seed % 2 === 1 ? 10 : 8);
+    if (fresh.news.length > 0) ++safe;
+  }
+  expect(safe).toBeGreaterThan(20);
+  expect(safe).toBeLessThan(180);
+});
+
 it("allows two actions, then rolls for passengers and draws up to five cards", () => {
   const { state, act } = table({ hand: ["fuel-3", "fuel-4", "fuel-5"], boneyard: Array(9).fill("fuel-1") });
   act({ type: "fuel", card: "fuel-3" });

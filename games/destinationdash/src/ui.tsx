@@ -53,6 +53,7 @@ export const destinationdashUI = defineGameUI<View, Action, Config>({
       <p>
         <strong>Draw.</strong> You draw up to 5 cards. Any crises among them happen straight away, in the order you drew
         them. With Avarice you may go on, one card at a time, up to 10. Crises then wait until you stop.
+        Your first turn is safe: crises you draw are shuffled back, and you draw again.
       </p>
       <p>
         <strong>Act.</strong> Take up to 2 actions: add a fuel canister to the Fuel Tank, play a fortune, or fly. If you

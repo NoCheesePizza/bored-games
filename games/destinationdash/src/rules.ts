@@ -167,6 +167,19 @@ function openDestination(state: State): void {
   state.mapFaceUp = Math.max(0, state.mapFaceUp - 1);
 }
 
+/** The first turn is safe: crises are passed over until the hand is full, then go back into the Boneyard. */
+function drawSafely(state: State, ctx: Ctx): void {
+  const drawn: string[] = [];
+  do {
+    drawn.push(...state.crises.splice(0));
+    drawCards(state, ctx, HAND_SIZE);
+  } while (state.crises.length > 0);
+  if (drawn.length === 0) return;
+  state.boneyard.push(...drawn);
+  shuffleBoneyard(state, ctx);
+  state.news.push(`You drew ${drawn.length === 1 ? "a crisis" : `${drawn.length} crises`}, but your first turn is safe. Back into the Boneyard!`);
+}
+
 /** Discards cards whose effect has just ended. */
 function endEffects(state: State, ids: readonly string[]): void {
   for (const id of ids) {
@@ -180,7 +193,8 @@ function beginTurn(state: State, ctx: Ctx): void {
   ++state.turn;
   state.actions = 0;
   state.played = 0;
-  drawCards(state, ctx, HAND_SIZE);
+  if (state.turn === 1) drawSafely(state, ctx);
+  else drawCards(state, ctx, HAND_SIZE);
   if (inEffect(state, "avarice")) drawOrStop(state);
   else nextCrisis(state);
 }
