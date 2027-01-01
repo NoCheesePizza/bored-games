@@ -9,6 +9,7 @@ Check here before building something for a game. How to add to it is in [AGENTS.
 | `Button` | Any action. `kind`: `primary` or `danger`. Give it an `icon`, and `iconOnly` where space is tight. |
 | `Icon` | Any free Font Awesome icon, imported from `@fortawesome/free-solid-svg-icons`. |
 | `Field` | A label around an input, select or textarea. |
+| `Panel` | A box with its title on a strip along the top, for one kind of thing each. |
 | `Dialog` | A pop-up. Render it to open it. |
 | `useToast` | Short messages. Moves refused by the rules already show one. |
 | `PlayerBadge` | A player's name and colour, with room for extras such as a score. `teamName` names a team. |

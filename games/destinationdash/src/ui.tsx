@@ -43,7 +43,7 @@ export const destinationdashUI = defineGameUI<View, Action, Config>({
     "--bg-on-accent": "#2c2a18",
     "--bg-danger": "#ffb4a8",
     "--bg-good": "#93d9a5",
-    "--bg-player-1": "#f0d98c",
+    "--bg-player-1": "#8fd0ff",
   },
   walkthrough: async () => (await import("./walkthrough.js")).walkthrough,
   howToPlay: (

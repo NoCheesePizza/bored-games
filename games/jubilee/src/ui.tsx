@@ -44,7 +44,7 @@ export const jubileeUI = defineGameUI<View, Action, Config>({
     "--bg-on-accent": "#2f1f0b",
     "--bg-danger": "#ffb4a8",
     "--bg-good": "#a9d98c",
-    "--bg-player-1": "#f0c667",
+    "--bg-player-1": "#ffa366",
   },
   walkthrough: async () => (await import("./walkthrough.js")).walkthrough,
   howToPlay: (

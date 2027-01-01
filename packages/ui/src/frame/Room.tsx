@@ -1,7 +1,7 @@
 import { faBookOpen, faChair, faCrown, faEye, faForwardStep, faFloppyDisk, faGear, faGraduationCap, faPlay, faRightFromBracket, faRobot, faShareNodes, faTableCellsLarge, faUserXmark } from "@fortawesome/free-solid-svg-icons";
 import type { RoomMember, RoomSnapshot } from "@bored/client";
 import { useState } from "react";
-import { Button, Dialog, useToast } from "../blocks/basics.js";
+import { Button, Dialog, Panel, useToast } from "../blocks/basics.js";
 import { Icon } from "../blocks/icon.js";
 import { useSoundWhen } from "../sound.js";
 import { PlayerBadge } from "../blocks/players.js";
@@ -87,57 +87,58 @@ export function Lobby({ room, games }: { room: RoomSnapshot; games: GameUI[] }) 
         </div>
       )}
       <div className="bg-columns">
-        <section className="bg-panel">
-          <Invite code={room.code} />
-          <h2>
-            Players <small className="bg-muted">{playerCount(room.gameInfo)}</small>
-          </h2>
-          <MemberList room={room} />
-          {isHost && room.gameInfo.bots.length > 0 && (
-            <AddBotButton room={room} full={room.members.filter((m) => !m.spectating).length >= maxPlayers} />
-          )}
-          <SpectateToggle room={room} />
+        <div className="bg-page-column">
+          <section className="bg-panel">
+            <Invite code={room.code} />
+          </section>
+          <Panel title="Players" note={playerCount(room.gameInfo)}>
+            <MemberList room={room} />
+            {isHost && room.gameInfo.bots.length > 0 && (
+              <AddBotButton room={room} full={room.members.filter((m) => !m.spectating).length >= maxPlayers} />
+            )}
+            <SpectateToggle room={room} />
+          </Panel>
           {room.teams && <TeamPicker room={room} />}
           <TotalsPanel room={room} />
-        </section>
-        <section className="bg-panel">
-          <h2>Game</h2>
-          <div className="bg-current-game">
-            <GameCard ui={ui} info={room.gameInfo} />
-          </div>
-          <div className="bg-row">
-            {isHost && (
-              <Button icon={faTableCellsLarge} onClick={() => setDialog("games")}>
-                Change game
-              </Button>
-            )}
-            {isHost && (
-              <Button icon={faFloppyDisk} onClick={() => setDialog("saves")}>
-                Saved games
-              </Button>
-            )}
-            {ui?.howToPlay && (
-              <Button icon={faBookOpen} onClick={() => setDialog("rules")}>
-                How to play
-              </Button>
-            )}
-            {isHost && ui?.walkthrough && !room.walkthrough && (
-              <Button icon={faGraduationCap} disabled={status !== "online"} onClick={() => void attempt(() => client.startWalkthrough())}>
-                Learn by playing
-              </Button>
-            )}
-          </div>
+        </div>
+        <div className="bg-page-column">
+          <Panel title="Game">
+            <div className="bg-current-game">
+              <GameCard ui={ui} info={room.gameInfo} />
+            </div>
+            <div className="bg-row">
+              {isHost && (
+                <Button icon={faTableCellsLarge} onClick={() => setDialog("games")}>
+                  Change game
+                </Button>
+              )}
+              {isHost && (
+                <Button icon={faFloppyDisk} onClick={() => setDialog("saves")}>
+                  Saved games
+                </Button>
+              )}
+              {ui?.howToPlay && (
+                <Button icon={faBookOpen} onClick={() => setDialog("rules")}>
+                  How to play
+                </Button>
+              )}
+              {isHost && ui?.walkthrough && !room.walkthrough && (
+                <Button icon={faGraduationCap} disabled={status !== "online"} onClick={() => void attempt(() => client.startWalkthrough())}>
+                  Learn by playing
+                </Button>
+              )}
+            </div>
+          </Panel>
           {(ui?.settings || ui?.Settings) && (
-            <>
-              <h2>Settings</h2>
-              {!isHost && <p className="bg-muted">Only the host can change these.</p>}
+            <Panel title="Settings" note={!isHost && "Only the host can change these"}>
               {ui.settings && <SettingsForm settings={ui.settings} players={Math.min(maxPlayers, Math.max(minPlayers, ready))} {...settings} />}
               {ui.Settings && <ui.Settings {...settings} />}
-            </>
+            </Panel>
           )}
           {isHost ? (
             <Button
               kind="primary"
+              className="bg-button-start"
               icon={faPlay}
               disabled={problem !== null || status !== "online"}
               onClick={start}
@@ -145,10 +146,10 @@ export function Lobby({ room, games }: { room: RoomSnapshot; games: GameUI[] }) 
               Start game
             </Button>
           ) : (
-            <p>Waiting for {host.name} to start.</p>
+            <p className="bg-centred">Waiting for {host.name} to start.</p>
           )}
-          {problem && <p className="bg-muted">{problem}</p>}
-        </section>
+          {problem && <p className="bg-muted bg-centred">{problem}</p>}
+        </div>
       </div>
       {dialog === "settings" && <PersonalSettingsDialog ui={ui} onClose={() => setDialog(null)} />}
       {dialog === "saves" && isHost && <SavedGames room={room} onClose={() => setDialog(null)} />}
@@ -245,9 +246,9 @@ export function MemberList({ room }: { room: RoomSnapshot }) {
   const canSkip = (id: string) => room.gameInfo.canSkip && !room.game?.paused && !!room.game?.active.includes(id);
 
   return (
-    <ul className="bg-list">
+    <ul className="bg-list bg-members">
       {room.members.map((member) => (
-        <li key={member.id}>
+        <li key={member.id} style={{ borderColor: info(member.id).color }}>
           <PlayerBadge player={info(member.id)}>
             {member.id === room.hostId && <Icon icon={faCrown} label="host" />}
             {member.spectating && <Icon icon={faEye} label="watching" />}
@@ -289,6 +290,7 @@ export function MemberList({ room }: { room: RoomSnapshot }) {
                 )}
                 <Button
                   kind="danger"
+                  iconOnly
                   icon={faUserXmark}
                   onClick={() => {
                     const ends = playing?.includes(member.id) && !survivesLeaving(room);
@@ -312,14 +314,17 @@ export function SpectateToggle({ room }: { room: RoomSnapshot }) {
   const attempt = useAttempt();
   const spectating = room.members.find((m) => m.id === playerId)?.spectating ?? false;
   return (
-    <label className="bg-check">
+    <label className="bg-setting">
+      <span className="bg-setting-text">
+        Just watch
+        <small>For example on a shared TV</small>
+      </span>
       <input
         type="checkbox"
         checked={spectating}
         disabled={room.status === "playing"}
         onChange={() => void attempt(() => client.setSpectating(!spectating))}
       />
-      Just watch, for example on a shared TV
     </label>
   );
 }

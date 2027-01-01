@@ -90,7 +90,7 @@ export const lostcitiesUI = defineGameUI<View, Action, Config>({
     "--bg-on-accent": "#2a2410",
     "--bg-danger": "#ffb4ab",
     // Away from the path colours, so nobody mistakes a piece for part of a path.
-    "--bg-player-1": "#f3e9d2",
+    "--bg-player-1": "#bba0ff",
     "--bg-player-2": "#35d3f2",
     "--bg-player-3": "#ff7fd0",
     "--bg-player-4": "#b7f34a",

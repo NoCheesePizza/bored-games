@@ -83,7 +83,15 @@ body { margin: 0; background: var(--bg-table); }
   background-size: 0.4rem 0.4rem; background-repeat: no-repeat;
   background-position: right 1.35rem center, right 0.95rem center;
 }
-.bg-app input[type="checkbox"] { flex: none; width: 1.5rem; height: 1.5rem; margin: 0; accent-color: var(--bg-accent); }
+.bg-app input[type="checkbox"] {
+  appearance: none; flex: none; display: grid; place-items: center; width: 1.75rem; height: 1.75rem; margin: 0; cursor: pointer;
+  border: 2px solid var(--bg-field-line); border-radius: calc(var(--bg-radius) * 0.6); background: var(--bg-sunken);
+}
+.bg-app input[type="checkbox"]:checked { border-color: var(--bg-accent); background: var(--bg-accent); }
+.bg-app input[type="checkbox"]:checked::after {
+  content: ""; width: 0.45rem; height: 0.85rem; margin-top: -0.2rem; rotate: 45deg; border: solid var(--bg-on-accent); border-width: 0 0.2rem 0.2rem 0;
+}
+.bg-app input[type="checkbox"]:disabled { cursor: not-allowed; opacity: 0.6; }
 .bg-app select:disabled { cursor: not-allowed; }
 .bg-app option { background: var(--bg-surface); color: var(--bg-ink); }
 /* The list of choices. Browsers without this show their own. */
@@ -142,9 +150,21 @@ body { margin: 0; background: var(--bg-table); }
 .bg-button-wide { width: 100%; }
 .bg-app .bg-button-small { min-height: 2.25rem; padding: 0.15rem 0.7rem; font-size: 0.85rem; }
 
-.bg-check { display: grid; grid-template-columns: auto 1fr; gap: 0 0.6rem; align-items: center; min-height: 2.75rem; font-weight: 700; }
-.bg-check input { width: 1.4rem; height: 1.4rem; accent-color: var(--bg-accent); }
-.bg-check small { grid-column: 2; font-weight: 400; color: var(--bg-muted); }
+/* One setting: what it is on the left, and what it is set to on the right. */
+.bg-setting { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem 1rem; align-items: center; min-height: 2.75rem; }
+.bg-setting select { width: 9.5rem; }
+.bg-setting-tall { grid-template-columns: 1fr; }
+.bg-setting-text { display: grid; gap: 0.15rem; font-weight: 700; line-height: 1.3; }
+.bg-setting-text small { font-weight: 400; color: var(--bg-muted); line-height: 1.4; }
+/* Beside a list of choices there is little room, so the explanation goes below both. */
+.bg-setting:has(select) { row-gap: 0.4rem; font-weight: 700; line-height: 1.3; }
+.bg-setting:has(select) .bg-setting-text { display: contents; }
+.bg-setting:has(select) small { order: 1; grid-column: 1 / -1; }
+.bg-settings { display: grid; }
+.bg-settings > * { padding-block: 0.7rem; }
+.bg-settings > * + * { border-top: 1px solid var(--bg-line); }
+.bg-settings > :first-child { padding-top: 0; }
+.bg-settings > :last-child { padding-bottom: 0; }
 
 .bg-prompt { display: grid; gap: 0.5rem; justify-items: center; margin: 0 0.5rem; padding: 0.6rem 0.9rem; text-align: center; font-weight: 700; border-radius: 1rem; border: 2px solid var(--bg-accent); background: var(--bg-surface); box-shadow: 0 4px 18px rgb(0 0 0 / 0.5); }
 .bg-tray { display: flex; flex-direction: column; justify-content: space-between; gap: 0.4rem; height: 9.75rem; padding: 0.5rem 0.75rem 0.6rem; border-top: 1px solid var(--bg-line); background: var(--bg-surface); }
@@ -176,8 +196,6 @@ body { margin: 0; background: var(--bg-table); }
 .bg-field { display: grid; gap: 0.25rem; font-weight: 700; }
 .bg-field input, .bg-field select, .bg-field textarea { width: 100%; }
 
-.bg-select { display: grid; grid-template-columns: 1fr minmax(9.5rem, auto); gap: 0 0.75rem; align-items: center; font-weight: 700; }
-.bg-select small { grid-column: 1 / -1; font-weight: 400; color: var(--bg-muted); }
 
 .bg-segments { position: relative; display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--bg-field-line); border-radius: var(--bg-radius); background: var(--bg-sunken); }
 .bg-segments label { position: relative; display: grid; cursor: pointer; }
@@ -219,6 +237,13 @@ body { margin: 0; background: var(--bg-table); }
 .bg-app .bg-answer-taken input { border-style: dashed; opacity: 1; }
 .bg-answers .bg-answer-taken small { color: var(--bg-muted); }
 
+/* Everyone gets the same row, whatever there is to press on it. */
+.bg-members { gap: 0.5rem; }
+.bg-list.bg-members > li {
+  min-height: 3.75rem; padding: 0.5rem 0.5rem 0.5rem 0.85rem; border-left: 0.35rem solid; border-radius: var(--bg-radius); background: var(--bg-sunken);
+}
+.bg-members .bg-row { gap: 0.35rem; }
+.bg-app .bg-members select { min-width: 0; width: 7rem; padding-right: 2.2rem; background-color: var(--bg-surface); }
 .bg-list > .bg-team { padding: 0.4rem 0.4rem 0.4rem 0.75rem; border-left: 0.3rem solid; border-radius: 0.4rem; background: var(--bg-sunken); }
 .bg-button[aria-pressed="true"] { outline: 3px solid var(--bg-accent); }
 
@@ -314,6 +339,15 @@ body { margin: 0; background: var(--bg-table); }
   border: 1px solid var(--bg-line); border-radius: calc(var(--bg-radius) * 1.5); background: var(--bg-surface);
 }
 .bg-columns { display: grid; gap: 1rem; align-items: start; grid-template-columns: repeat(auto-fit, minmax(min(19rem, 100%), 1fr)); }
+.bg-page-column { display: grid; gap: 1rem; min-width: 0; }
+.bg-panel-titled { overflow: clip; }
+.bg-panel-titled > header {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.6rem; min-height: 2.9rem; margin: -1rem -1rem 0.25rem; padding: 0.3rem 1rem;
+  border-bottom: 1px solid var(--bg-line); background: var(--bg-sunken);
+}
+.bg-panel-titled > header > .bg-button { margin-left: auto; }
+.bg-app .bg-button-start { min-height: 3.5rem; font-size: 1.2rem; }
+.bg-centred { text-align: center; }
 .bg-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
 .bg-list:empty { display: none; }
 .bg-list > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
@@ -355,8 +389,6 @@ body { margin: 0; background: var(--bg-table); }
 .bg-app .bg-tabs button[aria-pressed="true"] { color: var(--bg-ink); border-color: var(--bg-accent); }
 .bg-app .bg-tabs button:focus-visible { outline-offset: -3px; }
 
-.bg-many { display: grid; gap: 0.4rem; }
-.bg-many small { color: var(--bg-muted); }
 .bg-chips { display: grid; gap: 0.35rem; grid-template-columns: repeat(auto-fill, minmax(2.5rem, 1fr)); }
 .bg-chips button {
   min-height: 2.5rem; padding: 0; font-weight: 700; cursor: pointer; touch-action: manipulation;

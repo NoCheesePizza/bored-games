@@ -168,13 +168,13 @@ it("goes from an empty page to a finished game and back", async () => {
   await bob.press("Step");
   await ann.press("Step");
   await bob.press("Scores");
-  await bob.see("Total after 2 games");
+  await bob.see("After 2 games");
   expect(bob.view.queryByRole("button", { name: "Reset" })).toBeNull(); // only the host can
   await bob.press("Close");
   await ann.press("Back to room");
   await bob.press("Back to room");
   await bob.see("Waiting for Ann to start");
-  await bob.see("Total after 2 games");
+  await bob.see("After 2 games");
   await ann.press("Reset");
   await waitFor(() => expect(bob.view.queryByText(/Total after/)).toBeNull());
 }, 15_000);

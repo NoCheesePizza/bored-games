@@ -49,6 +49,29 @@ export function Button({ kind = "normal", icon, iconOnly, small, wide, className
   );
 }
 
+export interface PanelProps {
+  title: ReactNode;
+  /** A few quiet words after the title. */
+  note?: ReactNode;
+  /** A button on the right of the title. */
+  action?: ReactNode;
+  children: ReactNode;
+}
+
+/** A box with its title on a strip along the top, for one kind of thing each. */
+export function Panel({ title, note, action, children }: PanelProps) {
+  return (
+    <section className="bg-panel bg-panel-titled">
+      <header>
+        <h2>{title}</h2>
+        {note && <small className="bg-muted">{note}</small>}
+        {action}
+      </header>
+      {children}
+    </section>
+  );
+}
+
 /** A label around any input, select or textarea. */
 export function Field({ label, children }: { label: ReactNode; children: ReactNode }) {
   return (

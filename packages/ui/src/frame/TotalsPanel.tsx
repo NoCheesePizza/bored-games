@@ -1,6 +1,6 @@
 import type { RoomSnapshot } from "@bored/client";
 import { faRotateLeft } from "@fortawesome/free-solid-svg-icons";
-import { Button } from "../blocks/basics.js";
+import { Button, Panel } from "../blocks/basics.js";
 import { TotalsTable } from "../blocks/tables.js";
 import { playerInfo, useAttempt, useClient, useClientState } from "./context.js";
 
@@ -12,12 +12,11 @@ export function TotalsPanel({ room }: { room: RoomSnapshot }) {
   const { totals } = room;
   if (!totals) return null;
   return (
-    <div className="bg-stack">
-      <div className="bg-row bg-spread">
-        <h2>
-          Total after {totals.games} {totals.games === 1 ? "game" : "games"}
-        </h2>
-        {room.hostId === playerId && room.status !== "playing" && (
+    <Panel
+      title="Scoreboard"
+      note={`After ${totals.games} ${totals.games === 1 ? "game" : "games"}`}
+      action={
+        room.hostId === playerId && room.status !== "playing" && (
           <Button
             small
             icon={faRotateLeft}
@@ -27,9 +26,10 @@ export function TotalsPanel({ room }: { room: RoomSnapshot }) {
           >
             Reset
           </Button>
-        )}
-      </div>
+        )
+      }
+    >
       <TotalsTable totals={totals} player={playerInfo(room, playerId)} />
-    </div>
+    </Panel>
   );
 }

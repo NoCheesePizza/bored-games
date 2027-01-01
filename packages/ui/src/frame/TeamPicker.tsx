@@ -1,7 +1,7 @@
 import type { RoomSnapshot } from "@bored/client";
 import { faArrowRight, faPlus } from "@fortawesome/free-solid-svg-icons";
 import { useState } from "react";
-import { Button } from "../blocks/basics.js";
+import { Button, Panel } from "../blocks/basics.js";
 import { PlayerBadge, playerColor, teamName } from "../blocks/players.js";
 import { playerInfo, useAttempt, useClient, useClientState } from "./context.js";
 
@@ -26,9 +26,7 @@ export function TeamPicker({ room }: { room: RoomSnapshot }) {
   const someoneElse = moving && moving.id !== playerId ? moving.name : null;
 
   return (
-    <div className="bg-stack">
-      <h2>Teams</h2>
-      {isHost && <p className="bg-muted">Tap a name to move that player.</p>}
+    <Panel title="Teams" note={isHost && "Tap a name to move that player"}>
       <ul className="bg-list">
         {teams.map((team) => (
           <li key={team} className="bg-team" style={{ borderColor: playerColor(team) }}>
@@ -59,6 +57,6 @@ export function TeamPicker({ room }: { room: RoomSnapshot }) {
           {someoneElse ? `New team for ${someoneElse}` : "New team"}
         </Button>
       )}
-    </div>
+    </Panel>
   );
 }
