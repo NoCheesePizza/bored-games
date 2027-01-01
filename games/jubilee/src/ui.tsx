@@ -45,6 +45,7 @@ export const jubileeUI = defineGameUI<View, Action, Config>({
     "--bg-good": "#a9d98c",
     "--bg-player-1": "#f0c667",
   },
+  walkthrough: async () => (await import("./walkthrough.js")).walkthrough,
   howToPlay: (
     <>
       <p>Own all 3 greater idols within {YEARS} years, because the seventh year is for rest. You have 3 health for the whole game, and lose if it runs out.</p>

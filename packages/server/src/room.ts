@@ -13,6 +13,8 @@ export function gameInfo({ id, name, minPlayers, maxPlayers, onSkip, onLeave }: 
   return { id, name, minPlayers, maxPlayers, canSkip: !!onSkip, canLeave: !!onLeave };
 }
 
+const inChapter = (chapter: number) => ({ chapter, last: false, done: new Set<PlayerId>(), skipped: new Set<PlayerId>() });
+
 type Member = Omit<RoomMember, "seatOpen">;
 
 /** People, seats and the host role around one game at a time. Knows nothing about sockets. */
@@ -35,6 +37,8 @@ export class Room {
   #stopped: RoomSave["stopped"] = null;
   /** Who has to be back for a paused game to resume by itself. Nobody can do that if someone paused on purpose. */
   #resumeWhen: "all" | "any" | null = null;
+
+  #walkthrough: { chapter: number; last: boolean; done: Set<PlayerId>; skipped: Set<PlayerId> } | null = null;
 
   /** By game id. */
   #totals: Record<string, Totals> = {};
@@ -112,6 +116,7 @@ export class Room {
     this.#notice = save.notice;
     this.#stopped = save.stopped;
     this.#totals = save.totals ?? {};
+    this.#walkthrough = typeof save.walkthrough === "number" ? inChapter(save.walkthrough) : null;
 
     const here = new Map(this.#members);
     this.#members.clear();
@@ -228,6 +233,12 @@ export class Room {
       config: this.#config,
       teams: this.#hasTeams,
       game: this.#session?.snapshot(viewer) ?? null,
+      walkthrough: this.#walkthrough && {
+        chapter: this.#walkthrough.chapter,
+        done: [...this.#walkthrough.done],
+        skipped: [...this.#walkthrough.skipped],
+        waitingFor: this.#learners,
+      },
       notice: this.#notice,
       canContinue: this.#stopped !== null,
       totals: totals?.games ? totals : null,
@@ -251,6 +262,7 @@ export class Room {
     this.#restoredFrom = null;
     if (id === this.#hostId) this.#chooseHost();
     this.#removeFromGame(member);
+    this.#nextChapterIfReady();
     this.hooks.onChange();
   }
 
@@ -338,6 +350,7 @@ export class Room {
   setSpectating(id: PlayerId, spectating: boolean): void {
     if (this.status === "playing") throw new RequestError("not_allowed", "Wait for the current game to end");
     this.#members.get(id)!.spectating = spectating;
+    this.#nextChapterIfReady();
     this.hooks.onChange();
   }
 
@@ -447,6 +460,61 @@ export class Room {
     this.hooks.onChange();
   }
 
+  startWalkthrough(id: PlayerId): void {
+    this.#requireHost(id);
+    this.#requireNotPlaying();
+    this.#walkthrough = inChapter(0);
+    this.hooks.onChange();
+  }
+
+  endWalkthrough(id: PlayerId): void {
+    this.#requireHost(id);
+    this.#walkthrough = null;
+    this.hooks.onChange();
+  }
+
+  finishChapter(id: PlayerId, { chapter, last, everyone }: { chapter: number; last: boolean; everyone: boolean }): void {
+    if (everyone) this.#requireHost(id);
+    const walkthrough = this.#walkthrough;
+    // The room may have gone on meanwhile.
+    if (!walkthrough || walkthrough.chapter !== chapter) return;
+    walkthrough.last = last;
+    walkthrough.done.add(id);
+    if (everyone) this.#nextChapter();
+    else this.#nextChapterIfReady();
+    this.hooks.onChange();
+  }
+
+  skipWalkthrough(id: PlayerId, skip: boolean): void {
+    if (!this.#walkthrough) return;
+    if (skip) this.#walkthrough.skipped.add(id);
+    else this.#walkthrough.skipped.delete(id);
+    this.#nextChapterIfReady();
+    this.hooks.onChange();
+  }
+
+  /** Everyone the walkthrough still waits for. People who only watch can join in, but nobody waits for them. */
+  get #learners(): PlayerId[] {
+    const { done, skipped } = this.#walkthrough!;
+    const here = [...this.#members.values()].filter((m) => !this.#openSeats.has(m.id) && !skipped.has(m.id));
+    const players = here.filter((m) => !m.spectating);
+    return (players.length > 0 ? players : here).map((m) => m.id).filter((id) => !done.has(id));
+  }
+
+  #nextChapterIfReady(): void {
+    const walkthrough = this.#walkthrough;
+    if (!walkthrough || this.#learners.length > 0) return;
+    if (walkthrough.done.size > 0) this.#nextChapter();
+    else this.#walkthrough = null; // everyone left it
+  }
+
+  #nextChapter(): void {
+    const { chapter, last, skipped } = this.#walkthrough!;
+    this.#walkthrough = last ? null : { ...inChapter(chapter + 1), skipped };
+    if (last) this.#notice = "That was the walkthrough. Ready for a real game?";
+    else if (this.#learners.length === 0) this.#walkthrough = null; // the rest skipped it
+  }
+
   /** Also lets the host abandon a game in progress. */
   backToLobby(id: PlayerId): void {
     this.#requireHost(id);
@@ -534,6 +602,7 @@ export class Room {
       session: this.#session?.save() ?? null,
       stopped: this.#stopped,
       totals: this.#totals,
+      walkthrough: this.#walkthrough?.chapter ?? null,
     };
   }
 
@@ -571,6 +640,7 @@ export class Room {
     const open = () => {
       this.#seatTimers.delete(id);
       this.#openSeats.add(id);
+      this.#nextChapterIfReady();
       this.hooks.onChange();
     };
     this.#seatTimers.set(id, setTimeout(open, this.seatHoldMs));
@@ -642,5 +712,6 @@ export class Room {
     this.#stopped = null;
     this.#restoredFrom = null;
     this.#resumeWhen = null;
+    this.#walkthrough = null;
   }
 }

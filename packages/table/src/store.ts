@@ -1,7 +1,7 @@
 import { playSound } from "@bored/ui";
 import type { CameraControls } from "@react-three/drei";
-import { createContext, useContext, useSyncExternalStore } from "react";
-import { Plane, Raycaster, Vector2, Vector3, type Camera } from "three";
+import { createContext, useContext, useEffect, useSyncExternalStore, type RefObject } from "react";
+import { Plane, Raycaster, Vector2, Vector3, type Camera, type Object3D } from "three";
 import type { Area } from "./layout.js";
 import { copyPose, type Pose, type Vec3 } from "./pose.js";
 import { facingPlayer, type Turning } from "./turning.js";
@@ -41,6 +41,7 @@ export interface HandArea {
   height: number;
   poseAt: (pointer: Pointer) => Pose;
   cardAt: (pointer: Pointer) => string | null;
+  has: (id: string) => boolean;
 }
 
 export interface TableState {
@@ -72,6 +73,8 @@ export class TableStore {
   /** Puts the camera at the start again at once, because the free space changed. */
   refit: () => void = () => {};
   readonly zones = new Map<string, Zone>();
+  /** Everything on the table by id, so that a walkthrough can point at it. */
+  readonly objects = new Map<string, Object3D>();
   /** Cards on the table that react to the mouse. Each gives its height if the pointer is over its place. */
   readonly hoverable = new Map<string, (pointer: Pointer) => number | null>();
   /** Where the mouse is, if there is one. */
@@ -182,6 +185,19 @@ export class TableStore {
   letGo(): void {
     this.set({ active: null, dragging: false, over: null, reason: null });
   }
+}
+
+/** Lets a walkthrough find this by its id. */
+export function useNamed(id: string, object: RefObject<Object3D | null>): void {
+  const table = useContext(TableContext)!;
+  useEffect(() => {
+    const here = object.current;
+    if (!here) return;
+    table.objects.set(id, here);
+    return () => {
+      if (table.objects.get(id) === here) table.objects.delete(id);
+    };
+  }, [table, id]);
 }
 
 export const TableContext = createContext<TableStore | null>(null);

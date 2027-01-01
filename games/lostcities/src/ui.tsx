@@ -88,6 +88,7 @@ export const lostcitiesUI = defineGameUI<View, Action, Config>({
     "--bg-player-3": "#ff7fd0",
     "--bg-player-4": "#b7f34a",
   },
+  walkthrough: async () => (await import("./walkthrough.js")).walkthrough,
   howToPlay: (
     <>
       <p>

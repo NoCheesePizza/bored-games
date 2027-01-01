@@ -4,6 +4,7 @@ import { Button, ToastProvider } from "../blocks/basics.js";
 import { ClientProvider, useClient, useClientState, type GameUI } from "./context.js";
 import { Home } from "./Home.js";
 import { Play } from "./Play.js";
+import { Walkthrough } from "./Walkthrough.js";
 import { LeaveButton, Lobby } from "./Room.js";
 import { useSoundWhen } from "../sound.js";
 
@@ -48,6 +49,8 @@ function Screen({ games }: { games: GameUI[] }) {
   useSoundWhen("end", !!result && !won);
 
   if (!room) return <Home games={games} />;
+  const learning = room.walkthrough && ui?.walkthrough && !room.walkthrough.skipped.includes(playerId!);
+  if (learning) return <Walkthrough room={room} ui={ui} />;
   if (!room.game || (result && (ui?.endsInRoom || closed))) return <Lobby room={room} games={games} />;
   if (!ui) {
     return (

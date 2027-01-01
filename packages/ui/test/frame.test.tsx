@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { GameClient } from "@bored/client";
-import { defineGame } from "@bored/engine";
+import { defineGame, defineWalkthrough } from "@bored/engine";
 import { createGameServer } from "@bored/server";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { setPref } from "../src/prefs.js";
@@ -57,6 +57,15 @@ const raceUI = defineGameUI({
     </button>
   ),
   howToPlay: <p>Take steps.</p>,
+  walkthrough: async () =>
+    defineWalkthrough({
+      rules: race,
+      others: [{ id: "bot", name: "Robo" }],
+      chapters: () => [
+        { title: "Basics", prepare: () => {}, lessons: [{ title: "The goal", text: "Be first." }, { title: "Go", text: "Press Step.", moves: [1], hint: "Not that one" }] },
+        { title: "The end", prepare: () => {}, lessons: [{ title: "Bye", text: "That is all." }] },
+      ],
+    }),
 });
 
 const tableUI = defineGameUI({ ...raceUI, id: "table", endsInRoom: true });
@@ -314,4 +323,30 @@ it("keeps the menu when a board crashes", async () => {
   render(<GameApp client={ann.client} games={[{ ...raceUI, Board: Broken }]} />);
   await screen.findByText("hit a problem", { exact: false });
   expect(screen.getByRole("button", { name: "Menu" })).toBeTruthy();
+}, 15_000);
+
+it("teaches everyone at the same time, each on their own board", async () => {
+  const { ann, bob } = await openRoom();
+  expect(bob.view.queryByRole("button", { name: "Learn by playing" })).toBeNull();
+  await ann.press("Learn by playing");
+  await ann.press("Continue");
+  await ann.see("Press Step.");
+  expect(await problems(ann.container)).toEqual([]);
+  await ann.press("Bad move");
+  await ann.see("Not that one");
+  await ann.press("Step");
+  await ann.see("Waiting for Bob");
+  await bob.see("The goal");
+  await bob.press("Continue");
+  await bob.press("Step");
+  await ann.see("Bye");
+  await bob.press("Skip");
+  await bob.see("Ann is in the walkthrough");
+  await bob.press("Join in");
+  await bob.see("Bye");
+  await ann.press("Finish");
+  await ann.press("Don't wait");
+  await bob.see("Ready for a real game?");
+  await ann.press("Start game");
+  await ann.see("Your turn");
 }, 15_000);

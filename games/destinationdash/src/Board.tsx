@@ -1,5 +1,5 @@
 import {
-  Block, CARD_HEIGHT, CARD_THICKNESS, CardThing, Cutout, Dial, Die, DropZone, FACE_DOWN, Hand, Label, Pawn, Piece, Pile, Slab,
+  Block, CARD_HEIGHT, CARD_THICKNESS, CardThing, Cutout, Dial, Die, DropZone, FACE_DOWN, Hand, Label, Named, Pawn, Piece, Pile, Slab,
   Spotlight, Table, useWide, type CloseUpProps, type Face, type Item, type LitArea, type TableLight, type Vec3,
 } from "@bored/table";
 import { Button, Dialog, PictureGrid, Tray, useSoundWhen, type BoardProps } from "@bored/ui";
@@ -628,8 +628,10 @@ function Destination({ id, closed, at: [x, y, z], view, stamped, onTap, children
         onTap={onTap}
       />
       {stamped && <Stamp position={[x, y + CARD_THICKNESS + 0.012, z]} width={CARD_WIDTH} />}
-      <Words text={`${fuel} fuel`} width={CARD_WIDTH} height={0.27} color={view.fuel >= fuel ? GOOD : CREAM} position={[x, 0.02, z + 1.03]} />
-      <Words text={`${least}-${most} people`} width={CARD_WIDTH} height={0.27} color={enough ? GOOD : CREAM} position={[x, 0.02, z + 1.28]} />
+      <Named id={`needs ${id}`}>
+        <Words text={`${fuel} fuel`} width={CARD_WIDTH} height={0.27} color={view.fuel >= fuel ? GOOD : CREAM} position={[x, 0.02, z + 1.03]} />
+        <Words text={`${least}-${most} people`} width={CARD_WIDTH} height={0.27} color={enough ? GOOD : CREAM} position={[x, 0.02, z + 1.28]} />
+      </Named>
       {children}
     </>
   );

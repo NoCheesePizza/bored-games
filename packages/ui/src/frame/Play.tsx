@@ -197,7 +197,7 @@ export function Play({ room, ui, onClose }: { room: RoomSnapshot; ui: GameUI; on
   );
 }
 
-function MuteButton() {
+export function MuteButton() {
   const { muted } = usePrefs();
   return (
     <Button icon={muted ? faVolumeXmark : faVolumeHigh} iconOnly onClick={() => setPref("muted", !muted)}>
@@ -221,7 +221,7 @@ function DefaultStatus({ result, player, canAct, active, me }: BoardProps) {
 }
 
 /** A bug in one game's board should not take away the menu. */
-class BoardGuard extends Component<{ children: ReactNode }, { broken: boolean }> {
+export class BoardGuard extends Component<{ children: ReactNode }, { broken: boolean }> {
   override state = { broken: false };
   static getDerivedStateFromError() {
     return { broken: true };

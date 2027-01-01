@@ -1,5 +1,6 @@
 import type { IconDefinition } from "@fortawesome/free-solid-svg-icons";
 import type { GameClient, GameResult, PlayerId, RoomSnapshot, Totals } from "@bored/client";
+import type { Walkthrough } from "@bored/engine";
 import {
   createContext,
   useContext,
@@ -73,6 +74,8 @@ export interface GameUI<View = any, Action = any, Config = any> {
   Settings?: ComponentType<SettingsProps<Config>>;
   /** How to play, shown from the menu. */
   howToPlay?: ReactNode;
+  /** Teaches the game by playing it, before a real game. Loaded when it is needed. */
+  walkthrough?: () => Promise<Walkthrough>;
   /** Replaces the status text in the bar, such as "Round 2 of 5". */
   Status?: ComponentType<BoardProps<View, Action, Config>>;
   /** Shown next to each player's name during the game, such as their score. */

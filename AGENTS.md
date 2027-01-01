@@ -71,9 +71,10 @@ or `games/destinationdash` for a single-player one on the table with picture car
    drop-down lists and toggles the room draws for you), `howToPlay`, `PlayerStatus` and `Summary` if they apply.
 4. **Register it** in `apps/server/src/games.ts` and `apps/web/src/games.ts`, and add the package to
    the `dependencies` of both apps. Then run `npm install`.
-5. **Play it** with `npm run dev`, in two tabs, the second with `?player=2`. Check a phone in portrait
+5. **Write `src/walkthrough.ts`** so that people can learn it by playing. See "Teaching a game" below.
+6. **Play it** with `npm run dev`, in two tabs, the second with `?player=2`. Check a phone in portrait
    and landscape, and a desktop window. Take a picture of it for `cover`. Refresh one tab mid-game, and restart the server and load the save.
-6. **Run `npm run check`.**
+7. **Run `npm run check`.**
 
 ### Rules to get right
 
@@ -89,6 +90,21 @@ or `games/destinationdash` for a single-player one on the table with picture car
 - In a game with turns, write `onSkip`. With more players than `minPlayers` possible, write `onLeave`. Test both in
   the middle of a turn too, and check that `turn` still points at the right player.
 - After changing the shape of the state of a released game, raise its `saveVersion`.
+
+### Teaching a game
+
+The host can press "Learn by playing" in the room. Everyone then goes through the same lessons, each in a practice
+game of their own in the browser, and the room waits for everyone at the end of each chapter. All of that is in the
+packages. A game only writes its lessons with `defineWalkthrough` from `@bored/engine`, and loads them with
+`walkthrough` in `src/ui.tsx`. Copy `games/lostcities/src/walkthrough.ts`.
+
+- Players learn by doing: nearly every lesson asks for a move. Only the goal and the goodbye are just for reading.
+- Teach the goal and the common moves, not every case. Two to four chapters of two to six lessons is enough.
+- `prepare` sets up the state so that the lesson always works. It has to be a state that could really happen.
+- Keep `text` under 190 characters, or it does not fit on a phone.
+- `focus` lights things by id. Wrap anything without an id in `Named`. In a flat game, put `data-lesson` on the element.
+- Give a `hint` where another legal move is tempting, and say why not now.
+- Test it with `rehearse`, which plays every lesson with the real rules. If you change a rule, this tells you which lesson broke.
 
 ### Boards on any screen
 

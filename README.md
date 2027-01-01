@@ -170,6 +170,13 @@ players are left. Otherwise it ends, and can be continued if they come back.
 If the website and server were built from different code (`version.ts`), the page says that the games are being
 updated, and reloads or connects by itself once they match.
 
+## Walkthrough
+
+The host calls `startWalkthrough()` between games. `room.walkthrough` then has the `chapter` everyone is in and who it is
+`waitingFor`. Each player calls `finishChapter(chapter, last)`, and the room goes on when everyone connected has, or when
+the host passes `everyone`. Use `skipWalkthrough(true)` to leave it, and `false` to join in again. The lessons run in the
+browser with `Practice` from `@bored/engine`, so the server only knows the chapter.
+
 ## Totals
 
 A room adds up everyone's `scores` (or wins) from one game to the next, separately for each kind of game, until

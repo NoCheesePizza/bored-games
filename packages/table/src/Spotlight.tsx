@@ -1,6 +1,7 @@
+import { useLessonFocus } from "@bored/ui";
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
-import { Matrix4, ShaderMaterial, Vector2, Vector3, Vector4 } from "three";
+import { Box3, Matrix4, ShaderMaterial, Vector2, Vector3, Vector4 } from "three";
 import type { Vec3 } from "./pose.js";
 import { useTable, useTableState } from "./store.js";
 
@@ -25,6 +26,8 @@ const DARKNESS = 0.68;
 /** How far from the camera the darkness hangs. The hand is 3 away, and the table always further than 4. */
 const BEHIND_HAND = 3.5;
 const NEAR = 0.2;
+/** Around things a walkthrough points at. */
+const ROOM = 0.25;
 
 const vertexShader = `
 varying vec2 at;
@@ -83,7 +86,34 @@ void main() {
  * Darkens the table except for what the player can use now. While a card or piece is picked, it lights
  * the places that accept it instead.
  */
-export function Spotlight({ areas, hand = false, delay = 0 }: SpotlightProps) {
+export function Spotlight({ areas, hand = false, delay }: SpotlightProps) {
+  // A walkthrough decides by itself what to light.
+  return useLessonFocus() ? null : <Darkness areas={() => areas} hand={() => hand} delay={delay} />;
+}
+
+/** Lights what a walkthrough points at. `Table` draws it. */
+export function LessonLight() {
+  const table = useTable();
+  const focus = useLessonFocus();
+  if (!focus) return null;
+  const areas = () => {
+    const lit = focus.flatMap((id): LitArea[] => {
+      if (table.hand?.has(id)) return [];
+      const zone = table.zones.get(id)?.area?.();
+      if (zone) return [zone];
+      const object = table.objects.get(id);
+      if (!object) return [];
+      const box = new Box3().setFromObject(object);
+      if (box.isEmpty()) return [];
+      const [size, middle] = [box.getSize(new Vector3()), box.getCenter(new Vector3())];
+      return [{ position: [middle.x, box.min.y, middle.z], size: [size.x + ROOM, size.z + ROOM], tall: size.y }];
+    });
+    return focus.length > 0 ? lit : null;
+  };
+  return <Darkness areas={areas} hand={() => focus.some((id) => id === "hand" || !!table.hand?.has(id))} delay={0.5} />;
+}
+
+function Darkness({ areas: getAreas, hand, delay = 0 }: { areas: () => LitArea[] | null; hand?: () => boolean; delay?: number }) {
   const table = useTable();
   const { active, dragging, hovered, closeUp } = useTableState();
   const material = useMemo(
@@ -109,6 +139,7 @@ export function Spotlight({ areas, hand = false, delay = 0 }: SpotlightProps) {
   const waited = useRef(0);
 
   useFrame(({ camera }, delta) => {
+    const areas = getAreas();
     const lit = active ? [...table.zones.values()].flatMap((z) => (z.area && z.accepts(active) === true ? [z.area()] : [])) : areas;
     const u = material.uniforms;
     // What you are dragging or reading has to stay visible everywhere.
@@ -121,7 +152,7 @@ export function Spotlight({ areas, hand = false, delay = 0 }: SpotlightProps) {
         u.areas!.value[i].set(x, z, w / 2, h / 2);
         u.levels!.value[i].set(y, tall);
       });
-      u.distance!.value = hand || active ? BEHIND_HAND : NEAR;
+      u.distance!.value = hand?.() || active ? BEHIND_HAND : NEAR;
     }
     (u.toWorld!.value as Matrix4).copy(camera.matrixWorld).multiply(camera.projectionMatrixInverse);
     u.eye!.value.copy(camera.position);

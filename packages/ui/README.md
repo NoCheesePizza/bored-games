@@ -60,6 +60,7 @@ saved games, status bar, pausing, game over and connection messages. A game plug
 | `settings` | Yes or no choices, drop-down lists (`options`) and toggles (`options` with `many`) for the game's config. The room draws them, the host changes them, everyone sees them. |
 | `Settings` | Your own form, shown below `settings`, for anything it cannot draw |
 | `howToPlay` | Shown in the room and during a game |
+| `walkthrough` | Loads the lessons that teach the game by playing it, made with `defineWalkthrough` from `@bored/engine`. The host starts them from the room. |
 | `Status` | Replaces "Your turn" in the bar, for example "Round 2 of 5" |
 | `PlayerStatus` | Shown next to each player's name, such as their score |
 | `Summary` | Score details, which open when the game ends |
@@ -82,6 +83,9 @@ share a colour (`player.color`) and stand together in the player list, and `play
 There are two kinds of settings. A game's rules are its `settings`, chosen by the host in the room. Personal
 choices, such as sound and simple graphics, are in `src/prefs.ts` and apply to every game on that device. Read
 them with `usePrefs()`, and add new ones there and in `PersonalSettings.tsx`.
+
+In a walkthrough, `Board` gets the same props but plays a practice game. Elements with a `data-lesson` that the lesson
+names in `focus` get an outline. `useLessonFocus()` returns those ids, or null in a real game.
 
 `act` from `BoardProps` sends a move, explains a refusal to the player, and resolves to whether it worked.
 

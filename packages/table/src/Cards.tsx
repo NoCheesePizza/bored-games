@@ -1,3 +1,4 @@
+import { useLessonFocus } from "@bored/ui";
 import { useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Vector3, type PerspectiveCamera } from "three";
@@ -135,6 +136,7 @@ export function Hand({ cards, back, kind = "card", accepts, onDrop, onTap }: Han
   const cardWidth = useCardWidth();
   const [order, setOrder] = useState<string[]>([]);
   const ids = keepOrder(order, cards.map((c) => c.id));
+  const focus = useLessonFocus();
   const layout = handLayout(size.width, size.height, ids.length, cardWidth / CARD_HEIGHT);
 
   /** How much of a card the next one leaves in view. */
@@ -154,6 +156,7 @@ export function Hand({ cards, back, kind = "card", accepts, onDrop, onTap }: Han
         const index = cardUnder(x, size.width, ids.length, layout.spacing, (layout.cardHeight * cardWidth) / CARD_HEIGHT);
         return index === null ? null : ids[index]!;
       },
+      has: (id) => ids.includes(id),
     };
     return () => void (table.hand = null);
   }, [table, layout.height, layout.spacing, inFront, ids.join()]);
@@ -196,7 +199,7 @@ export function Hand({ cards, back, kind = "card", accepts, onDrop, onTap }: Han
     const card = cards.find((c) => c.id === id)!;
     const side = i - (ids.length - 1) / 2;
     const picked = active?.id === id && !dragging;
-    const lift = picked ? layout.cardHeight * 0.22 : 0;
+    const lift = picked || focus?.includes(id) ? layout.cardHeight * 0.22 : 0;
     const apart = i - lifted;
     const aside = lifted < 0 || apart === 0 ? 0 : (Math.sign(apart) * wide * MAKE_WAY) / Math.abs(apart) ** 1.4;
     const x = size.width / 2 + side * layout.spacing;
@@ -221,7 +224,7 @@ export function Hand({ cards, back, kind = "card", accepts, onDrop, onTap }: Han
         spring={flicked}
         // Runs along the hand like a riffle.
         shake={{ key: lifted >= 0 && Math.abs(apart) <= 3 ? ids[lifted]! : null, strength: SHAKE / (1 + Math.abs(apart)), delay: Math.abs(apart) * 0.035 }}
-        poseKey={[i, ids.length, picked, size.width, size.height, i === lifted ? "read" : aside.toFixed()].join()}
+        poseKey={[i, ids.length, picked, size.width, size.height, i === lifted ? "read" : aside.toFixed(), lift > 0].join()}
         pose={i === lifted ? reading(x) : () =>
           inFront(
             x + aside,

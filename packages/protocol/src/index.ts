@@ -44,6 +44,18 @@ export interface Totals {
   }[];
 }
 
+/** Everyone learning the game together, each in a practice game of their own. */
+export interface WalkthroughStatus {
+  /** The chapter everyone is in, starting from 0. */
+  chapter: number;
+  /** Who has finished it and is waiting for the others. */
+  done: PlayerId[];
+  /** Who chose not to take part. */
+  skipped: PlayerId[];
+  /** Who still has to finish. */
+  waitingFor: PlayerId[];
+}
+
 export type RoomStatus = "lobby" | "playing" | "finished";
 
 /** The whole room as one member sees it. Always sent in full, so there is nothing to catch up on. */
@@ -59,6 +71,7 @@ export interface RoomSnapshot<View = unknown, Config = unknown> {
   /** Whether the current settings mean playing in teams. */
   teams: boolean;
   game: GameSnapshot<View> | null;
+  walkthrough: WalkthroughStatus | null;
   /** Why the last game stopped early, if it did. */
   notice: string | null;
   /** The last game stopped early and can be picked up again with `continueGame`. */
@@ -107,6 +120,8 @@ export interface RoomSave {
   stopped: { session: SessionSave; names: [PlayerId, string][] } | null;
   /** By game id. */
   totals?: Record<string, Totals>;
+  /** The chapter of the walkthrough they were in, if any. */
+  walkthrough?: number | null;
 }
 
 export interface SaveUpdate {
@@ -147,12 +162,18 @@ export type Request =
   | { type: "shareRemembered"; remembered: Remembered }
   /** Sent by itself when a room was loaded from an older save than this one. See `SaveUpdate.restoredFrom`. */
   | { type: "offerSave"; save: RoomSave; stoppedAt: number }
+  /** This player has finished a chapter. The host can also move on without waiting for the others. */
+  | { type: "finishChapter"; chapter: number; last: boolean; everyone: boolean }
+  /** Leaves the walkthrough, or joins in again. */
+  | { type: "skipWalkthrough"; skip: boolean }
   // Host only
   /** Turns the room into the saved one. `stoppedAt` is the server time when the sender lost the connection, if known. */
   | { type: "loadSave"; save: RoomSave; stoppedAt: number }
   | { type: "setGame"; gameId: string }
   | { type: "setConfig"; config: unknown }
   | { type: "start" }
+  | { type: "startWalkthrough" }
+  | { type: "endWalkthrough" }
   | { type: "backToLobby" }
   | { type: "resetTotals" }
   | { type: "skipTurn"; playerId: PlayerId }

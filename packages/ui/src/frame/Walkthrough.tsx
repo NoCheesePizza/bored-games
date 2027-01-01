@@ -1,0 +1,187 @@
+import { faArrowRight, faBan, faForwardStep, faHandPointer, faRightFromBracket } from "@fortawesome/free-solid-svg-icons";
+import type { RoomSnapshot } from "@bored/client";
+import { Practice, type Walkthrough as Lessons } from "@bored/engine";
+import { Suspense, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { Button } from "../blocks/basics.js";
+import { Icon } from "../blocks/icon.js";
+import { LessonContext } from "../lesson.js";
+import { playerColor, PlayerBadge, type PlayerInfo } from "../blocks/players.js";
+import { playSound } from "../sound.js";
+import { playerInfo, themeStyle, useAttempt, useClient, useClientState, type BoardProps, type GameUI } from "./context.js";
+import { BoardGuard, listNames, MuteButton } from "./Play.js";
+
+/** Long enough to see what each pretend player does. */
+const OTHERS_MS = 1300;
+
+const pointedAt = (id: string) => `[data-lesson=${JSON.stringify(id)}]`;
+
+/** Everyone learns the game at the same time, each on a board of their own. */
+export function Walkthrough({ room, ui }: { room: RoomSnapshot; ui: GameUI }) {
+  const attempt = useAttempt();
+  const client = useClient();
+  const { playerId } = useClientState();
+  const [lessons, setLessons] = useState<Lessons | null>(null);
+  useEffect(() => {
+    let gone = false;
+    void attempt(async () => {
+      const loaded = await ui.walkthrough!();
+      if (!gone) setLessons(loaded);
+    });
+    return () => void (gone = true);
+  }, [ui]);
+  const { chapter } = room.walkthrough!;
+  const isHost = room.hostId === playerId;
+
+  return (
+    <div className={`bg-play bg-play-lesson ${ui.edgeToEdge ? "bg-play-edge" : ""}`} style={themeStyle(ui)}>
+      <header className="bg-bar">
+        <div className="bg-bar-status" role="status">
+          Learning {room.gameInfo.name}
+        </div>
+        <MuteButton />
+        {isHost && room.members.length > 1 && (
+          <Button
+            icon={faBan}
+            onClick={() => {
+              if (confirm("End the walkthrough for everyone?")) void attempt(() => client.endWalkthrough());
+            }}
+          >
+            End for all
+          </Button>
+        )}
+        <Button icon={faRightFromBracket} onClick={() => void attempt(() => client.skipWalkthrough(true))}>
+          Skip
+        </Button>
+      </header>
+      {lessons ? <ChapterBoard key={chapter} room={room} ui={ui} lessons={lessons} me={playerId!} /> : <p className="bg-stage bg-muted">Setting up the table...</p>}
+    </div>
+  );
+}
+
+function ChapterBoard({ room, ui, lessons, me }: { room: RoomSnapshot; ui: GameUI; lessons: Lessons; me: string }) {
+  const client = useClient();
+  const attempt = useAttempt();
+  const [changes, redraw] = useReducer((n: number) => n + 1, 0);
+  const { chapter, done, waitingFor } = room.walkthrough!;
+  const practice = useMemo(() => new Practice(lessons, chapter, me), [lessons, chapter, me]);
+  const count = useMemo(() => lessons.chapters(me).length, [lessons, me]);
+  const last = chapter + 1 === count;
+  const { lesson, at, watching } = practice;
+  const game = useMemo(() => practice.snapshot, [practice, changes]);
+  const finished = lesson === null;
+
+  useEffect(() => {
+    if (!watching) return;
+    const timer = setTimeout(() => {
+      practice.playOther();
+      redraw();
+    }, OTHERS_MS);
+    return () => clearTimeout(timer);
+  });
+  useEffect(() => {
+    // Also tells the room again if it forgot, such as after the server restarted.
+    if (finished && !done.includes(me)) void attempt(() => client.finishChapter(chapter, last));
+  }, [finished, done.includes(me)]);
+  const before = useRef(at);
+  useEffect(() => {
+    if (before.current !== at) playSound("chime");
+    before.current = at;
+  }, [at]);
+
+  useEffect(() => {
+    // Only flat games have these. On a phone they may be further down.
+    document.querySelector(pointedAt(lesson?.focus?.[0] ?? ""))?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+  }, [lesson]);
+
+  const inRoom = playerInfo(room, me);
+  const learner = { ...inRoom(me), team: null };
+  const free = Array.from({ length: 8 }, (_, i) => playerColor(i)).filter((color) => color !== learner.color);
+  const people = new Map<string, PlayerInfo>([
+    [me, learner],
+    ...(lessons.others ?? []).map(({ id, name }, i) => [id, { id, name, color: free[i]!, connected: true, isMe: false, team: null }] as const),
+  ]);
+  const player = (id: string) => people.get(id) ?? inRoom(id);
+  const players = game.players.map(player);
+  const board: BoardProps = {
+    view: game.view,
+    config: practice.config,
+    me,
+    players,
+    player,
+    // Moves that come too early are refused with an explanation, which is clearer than a dead board.
+    canAct: game.canAct && !watching,
+    active: game.active,
+    hosts: true,
+    host: learner,
+    act: (action) =>
+      attempt(async () => {
+        practice.act(action);
+        redraw();
+      }),
+    result: game.result,
+    totals: null,
+  };
+  const names = listNames(waitingFor.filter((id) => id !== me).map((id) => inRoom(id).name));
+  const focus = useMemo(() => (finished ? [] : (lesson.focus ?? [])), [lesson]);
+
+  return (
+    <LessonContext value={focus}>
+      <div className="bg-strip">
+        {players.map((p) => (
+          <PlayerBadge key={p.id} player={p} active={game.active.includes(p.id)}>
+            {ui.PlayerStatus && (
+              <span className="bg-player-extra">
+                <ui.PlayerStatus {...board} id={p.id} />
+              </span>
+            )}
+          </PlayerBadge>
+        ))}
+      </div>
+      <div className="bg-alerts">
+        <section className="bg-lesson" aria-label="Walkthrough">
+          <div className="bg-lesson-next">
+            <progress max={practice.chapter.lessons.length} value={at} aria-label="Progress in this part" />
+            {finished ? (
+              room.hostId === me && names && (
+                <Button icon={faForwardStep} onClick={() => void attempt(() => client.finishChapter(chapter, last, true))}>
+                  Don't wait
+                </Button>
+              )
+            ) : practice.reading ? (
+              <Button
+                kind="primary"
+                icon={faArrowRight}
+                disabled={watching}
+                onClick={() => {
+                  practice.read();
+                  redraw();
+                }}
+              >
+                {at + 1 < practice.chapter.lessons.length ? "Continue" : last ? "Finish" : "Next part"}
+              </Button>
+            ) : (
+              <span className="bg-lesson-try">
+                <Icon icon={faHandPointer} /> {watching ? "Watch" : "Your move"}
+              </span>
+            )}
+          </div>
+          <div className="bg-lesson-text" role="status" key={finished ? "done" : at}>
+            <small>
+              Part {chapter + 1} of {count}: {practice.chapter.title}
+            </small>
+            <strong>{finished ? "Well done!" : lesson.title}</strong>
+            <span>{finished ? (names ? `Waiting for ${names} to finish this part.` : "On to the next part...") : lesson.text}</span>
+          </div>
+        </section>
+      </div>
+      <style>{focus.map(pointedAt).join()}{focus.length > 0 && "{outline:3px solid var(--bg-accent);outline-offset:-1px;border-radius:var(--bg-radius)}"}</style>
+      <main className="bg-stage">
+        <BoardGuard>
+          <Suspense fallback={<p className="bg-muted">Setting up the table...</p>}>
+            <ui.Board {...board} />
+          </Suspense>
+        </BoardGuard>
+      </main>
+    </LessonContext>
+  );
+}

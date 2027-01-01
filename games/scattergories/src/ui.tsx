@@ -89,6 +89,7 @@ export const scattergoriesUI = defineGameUI<View, Action, Config>({
     "--bg-player-7": "#eba3c9",
     "--bg-player-8": "#b9c3cc",
   },
+  walkthrough: async () => (await import("./walkthrough.js")).walkthrough,
   howToPlay: (
     <>
       <p>

@@ -377,6 +377,14 @@ export function createGameServer(options: GameServerOptions): GameServer {
         }
         return;
       }
+      case "startWalkthrough":
+        return room.startWalkthrough(player.id);
+      case "endWalkthrough":
+        return room.endWalkthrough(player.id);
+      case "finishChapter":
+        return room.finishChapter(player.id, request);
+      case "skipWalkthrough":
+        return room.skipWalkthrough(player.id, request.skip);
       case "backToLobby":
         return room.backToLobby(player.id);
       case "resetTotals":

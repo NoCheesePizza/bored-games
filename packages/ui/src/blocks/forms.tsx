@@ -80,7 +80,7 @@ export function AnswerList({ questions, answers, problem, disabled, takenBy, onC
         const taken = takenBy?.(index);
         const state = taken ? "bg-answer-taken" : wrong ? "bg-answer-wrong" : answer.trim() ? "bg-answer-good" : "";
         return (
-          <li key={index} className={state}>
+          <li key={index} className={state} data-lesson={`question ${index}`}>
             <label>
               <span className="bg-answer-question">
                 <b>{index + 1}</b> {question}

@@ -201,6 +201,13 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
   setTeam = (playerId: PlayerId, team: number) => this.#request({ type: "setTeam", playerId, team });
   setGame = (gameId: string) => this.#request({ type: "setGame", gameId });
   setConfig = (config: Config) => this.#request({ type: "setConfig", config });
+  /** Everyone learns the current game together. See `room.walkthrough`. */
+  startWalkthrough = () => this.#request({ type: "startWalkthrough" });
+  endWalkthrough = () => this.#request({ type: "endWalkthrough" });
+  /** The room goes on to the next chapter once everyone has finished this one, or right away for `everyone`. */
+  finishChapter = (chapter: number, last: boolean, everyone = false) =>
+    this.#request({ type: "finishChapter", chapter, last, everyone });
+  skipWalkthrough = (skip: boolean) => this.#request({ type: "skipWalkthrough", skip });
   start = () => this.#request({ type: "start" });
   /** Sets everyone's totals for the current game back to nothing. */
   resetTotals = () => this.#request({ type: "resetTotals" });

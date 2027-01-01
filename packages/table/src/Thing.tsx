@@ -4,7 +4,7 @@ import { useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { MathUtils, type Group } from "three";
 import { useDrag } from "./drag.js";
 import { copyPose, easeOut, makePose, springOut, type Pose, type Vec3 } from "./pose.js";
-import { useTable, type Pointer, type Zone } from "./store.js";
+import { useNamed, useTable, type Pointer, type Zone } from "./store.js";
 
 const MOVE_SECONDS = 0.45;
 /** How long to wait for the game to move something after it accepted a drop. */
@@ -91,6 +91,8 @@ export function Thing(props: ThingProps) {
     hear();
     glide();
   }, [key]);
+
+  useNamed(id, group);
 
   /** Whether it was floating in front of the player just now. */
   const away = useRef(false);
@@ -200,4 +202,11 @@ export function Thing(props: ThingProps) {
       {props.children}
     </group>
   );
+}
+
+/** Gives anything drawn on the table an id, so that a walkthrough can light it. Things, pieces and drop zones have one already. */
+export function Named({ id, children }: { id: string; children: ReactNode }) {
+  const group = useRef<Group>(null);
+  useNamed(id, group);
+  return <group ref={group}>{children}</group>;
 }

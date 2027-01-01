@@ -2,11 +2,11 @@ import { playSound, type Sound } from "@bored/ui";
 import { useFrame } from "@react-three/fiber";
 import { CylinderCollider, RigidBody, type RapierRigidBody } from "@react-three/rapier";
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
-import { Euler, MathUtils, Quaternion, Vector3 } from "three";
+import { Euler, MathUtils, Quaternion, Vector3, type Group } from "three";
 import { useDrag } from "./drag.js";
 import { Glow } from "./glow.js";
 import { easeOut, type Vec3 } from "./pose.js";
-import { useTable, type Zone } from "./store.js";
+import { useNamed, useTable, type Zone } from "./store.js";
 
 // Rapier's own numbers for these.
 const DYNAMIC = 0;
@@ -57,6 +57,8 @@ export interface PieceProps {
 export function Piece({ id, position, kind = "piece", data, grab = true, onTap, onThrow, recall, highlight, solid, sound, children }: PieceProps) {
   const table = useTable();
   const body = useRef<RapierRigidBody>(null);
+  const shape = useRef<Group>(null);
+  useNamed(id, shape);
   const home = useMemo(() => new Vector3(...position), [position.join()]);
   const first = useRef(position);
   const mode = useRef<"rest" | "held" | "walk" | "wait">("rest");
@@ -214,7 +216,7 @@ export function Piece({ id, position, kind = "piece", data, grab = true, onTap, 
       }}
     >
       {solid && <CylinderCollider args={[solid.height / 2, solid.radius]} position={[0, solid.height / 2, 0]} />}
-      <group onPointerDown={drag.onPointerDown}>{children}</group>
+      <group ref={shape} onPointerDown={drag.onPointerDown}>{children}</group>
       {highlight && <Glow />}
     </RigidBody>
   );

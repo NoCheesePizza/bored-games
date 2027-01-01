@@ -1,4 +1,4 @@
-import { faBookOpen, faChair, faCrown, faEye, faForwardStep, faFloppyDisk, faGear, faPlay, faRightFromBracket, faShareNodes, faTableCellsLarge, faUserXmark } from "@fortawesome/free-solid-svg-icons";
+import { faBookOpen, faChair, faCrown, faEye, faForwardStep, faFloppyDisk, faGear, faGraduationCap, faPlay, faRightFromBracket, faShareNodes, faTableCellsLarge, faUserXmark } from "@fortawesome/free-solid-svg-icons";
 import type { RoomSnapshot } from "@bored/client";
 import { useState } from "react";
 import { Button, Dialog, useToast } from "../blocks/basics.js";
@@ -40,9 +40,11 @@ export function Lobby({ room, games }: { room: RoomSnapshot; games: GameUI[] }) 
   useSoundWhen("join", room.members.filter((m) => m.connected).length);
   const teams = new Set(room.members.filter((m) => m.connected && !m.spectating).map((m) => m.team)).size;
   const missing = room.members.filter((m) => !m.connected && !m.spectating).map((m) => m.name);
+  const learning = room.members.filter((m) => m.connected && !room.walkthrough?.skipped.includes(m.id)).map((m) => m.name);
   const start = () => {
     const names = listNames(missing);
     const sure = `${names} ${missing.length === 1 ? "is" : "are"} disconnected and would miss this game. Start without them?`;
+    if (room.walkthrough && !confirm("This ends the walkthrough for everyone. Start the game?")) return;
     if (missing.length === 0 || confirm(sure)) void attempt(() => client.start());
   };
   const problem =
@@ -76,6 +78,14 @@ export function Lobby({ room, games }: { room: RoomSnapshot; games: GameUI[] }) 
           )}
         </div>
       )}
+      {ui?.walkthrough && room.walkthrough && (
+        <div className="bg-notice bg-row bg-spread">
+          {learning.length > 0 ? `${listNames(learning)} ${learning.length === 1 ? "is" : "are"} in the walkthrough.` : "The walkthrough is still open."}
+          <Button icon={faGraduationCap} onClick={() => void attempt(() => client.skipWalkthrough(false))}>
+            Join in
+          </Button>
+        </div>
+      )}
       <div className="bg-columns">
         <section className="bg-panel">
           <Invite code={room.code} />
@@ -106,6 +116,11 @@ export function Lobby({ room, games }: { room: RoomSnapshot; games: GameUI[] }) 
             {ui?.howToPlay && (
               <Button icon={faBookOpen} onClick={() => setDialog("rules")}>
                 How to play
+              </Button>
+            )}
+            {isHost && ui?.walkthrough && !room.walkthrough && (
+              <Button icon={faGraduationCap} disabled={status !== "online"} onClick={() => void attempt(() => client.startWalkthrough())}>
+                Learn by playing
               </Button>
             )}
           </div>

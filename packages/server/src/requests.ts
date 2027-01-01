@@ -46,6 +46,7 @@ const save: z.ZodType<RoomSave> = z.object({
       }),
     )
     .optional(),
+  walkthrough: z.number().int().min(0).nullable().optional(),
 });
 
 export const requestSchema: z.ZodType<Request> = z.discriminatedUnion("type", [
@@ -66,6 +67,10 @@ export const requestSchema: z.ZodType<Request> = z.discriminatedUnion("type", [
   z.object({ type: z.literal("setGame"), gameId: id }),
   z.object({ type: z.literal("setConfig"), config: z.unknown() }),
   z.object({ type: z.literal("start") }),
+  z.object({ type: z.literal("startWalkthrough") }),
+  z.object({ type: z.literal("endWalkthrough") }),
+  z.object({ type: z.literal("finishChapter"), chapter: z.number().int().min(0), last: z.boolean(), everyone: z.boolean() }),
+  z.object({ type: z.literal("skipWalkthrough"), skip: z.boolean() }),
   z.object({ type: z.literal("backToLobby") }),
   z.object({ type: z.literal("resetTotals") }),
   z.object({ type: z.literal("skipTurn"), playerId: id }),

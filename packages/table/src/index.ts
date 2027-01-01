@@ -19,5 +19,5 @@ export { Burst, Motes, type BurstProps, type MotesProps } from "./particles.js";
 export { Piece, type PieceProps } from "./Piece.js";
 export { Spotlight, type LitArea, type SpotlightProps } from "./Spotlight.js";
 export { Table, useWide, type TableProps } from "./Table.js";
-export { Thing, type ThingProps } from "./Thing.js";
+export { Named, Thing, type ThingProps } from "./Thing.js";
 export { usePicked, type Item, type Verdict } from "./store.js";

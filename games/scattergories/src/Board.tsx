@@ -26,7 +26,7 @@ export function Board(props: Props) {
         <Voting {...props} />
         {props.me && props.hosts && (
           <Footer>
-            <Next key={question} {...props} />
+            <span data-lesson="next"><Next key={question} {...props} /></span>
           </Footer>
         )}
       </Page>
@@ -158,7 +158,7 @@ function Voting({ view, config, me, player, canAct, act }: Props) {
           const { mine } = entry;
           const twins = same.filter((s) => s === same[index]).length;
           return (
-            <li key={index} className="bg-panel bg-vote">
+            <li key={index} className="bg-panel bg-vote" data-lesson={`entry ${index}`}>
               <span className="bg-lines">
                 {entry.players && (
                   <span className="bg-row">
