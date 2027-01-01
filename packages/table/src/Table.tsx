@@ -1,7 +1,7 @@
-import { Button, usePrefs } from "@bored/ui";
+import { Button, useCurtain, usePrefs } from "@bored/ui";
 import { faEye, faExpand } from "@fortawesome/free-solid-svg-icons";
 import { CameraControls, CameraControlsImpl } from "@react-three/drei";
-import { Canvas, useThree } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { CuboidCollider, Physics, RigidBody } from "@react-three/rapier";
 import { createContext, useContext, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
 import { Box3, Vector3, type PerspectiveCamera } from "three";
@@ -68,6 +68,7 @@ const styles = {
 export function Table({ home, places, field, tilt = 0.32, color = "#16302a", surface, sea, light, children, overlay, tray, closeUp, cardWidth = CARD_WIDTH, finish = "smooth" }: TableProps) {
   const store = useMemo(() => new TableStore(), []);
   const { simpleGraphics } = usePrefs();
+  const ready = useCurtain();
   const mood = { ...DAYLIGHT, ...light };
   return (
     <TableContext value={store}>
@@ -89,6 +90,7 @@ export function Table({ home, places, field, tilt = 0.32, color = "#16302a", sur
             <CardWidthContext value={cardWidth}>
               {children}
               <LessonHighlight />
+              <Drawn onDrawn={ready} />
               {closeUp && <FloatingCard key={closeUp.id} id={closeUp.id} face={closeUp.face} back={closeUp.back} />}
             </CardWidthContext>
             </FinishContext>
@@ -108,6 +110,15 @@ export function Table({ home, places, field, tilt = 0.32, color = "#16302a", sur
       </div>
     </TableContext>
   );
+}
+
+/** The first pictures take the longest, and nothing is on the table until the physics have loaded. */
+function Drawn({ onDrawn }: { onDrawn: () => void }) {
+  const frames = useRef(0);
+  useFrame(() => {
+    if (++frames.current === 4) onDrawn();
+  });
+  return null;
 }
 
 /** Bare table around everything. */

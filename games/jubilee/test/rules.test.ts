@@ -131,13 +131,13 @@ describe("the seasons", () => {
     expect(() => g.act({ type: "stay" })).toThrow("next season");
   });
 
-  it("starts summer with a locust on every water tile and one of four calamities showing", () => {
+  it("starts summer with a locust on every water tile and one of five calamities showing", () => {
     const g = game((s) => paint(s, "water", at(0, -2), at(0, 2), at(2, 0)));
     g.act({ type: "nextSeason" });
     const { calamities, tiles, season: now } = g.see();
     expect(now).toBe("summer");
     expect(tiles.flatMap((t, i) => (t.locust ? [i] : []))).toEqual([at(0, -2), at(0, 2), at(2, 0)]);
-    expect(calamities.map((c) => c.id !== null)).toEqual([false, false, false, true]);
+    expect(calamities.map((c) => c.id !== null)).toEqual([false, false, false, false, true]);
     expect(() => g.act({ type: "nextSeason" })).toThrow("every calamity");
   });
 
@@ -427,7 +427,7 @@ describe("powers", () => {
     g.act({ type: "stay" });
     expect(g.see()).toMatchObject({ season: "autumn", past: [{}, {}, {}] });
     g.act({ type: "nextSeason" });
-    expect(g.see()).toMatchObject({ season: "winter", past: [], undrawn: 8 - 4 });
+    expect(g.see()).toMatchObject({ season: "winter", past: [], undrawn: 8 - 5 });
   });
 
   it("Sunshine and Rainbows ignores this calamity and the next", () => {

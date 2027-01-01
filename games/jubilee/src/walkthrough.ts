@@ -23,7 +23,7 @@ function lay(state: State, plants: readonly number[]): void {
   state.tiles = state.layout.map((tile, cell) => ({ ...tile, plant: plants.includes(cell), locust: null }));
 }
 
-const calamity = (key: string, id: CalamityId, direction: number | null = null, shown = true) => ({ key, id, shown, direction, tile: null });
+const calamity = (number: number, id: CalamityId, direction: number | null = null, shown = true) => ({ key: `calamity-${number}`, id, shown, direction, tile: null });
 const use = (state: State, ...ids: string[]) => {
   state.hand = state.hand.filter((id) => !ids.includes(id));
   state.used = ids;
@@ -89,22 +89,34 @@ export const walkthrough = defineWalkthrough({
         state.at = 9;
         use(state, "fountain", "reap", "growth");
         for (const [i, cell] of LOCUSTS.entries()) state.tiles[cell]!.locust = `locust-${i}`;
-        state.calamities = [calamity("calamity-2", "everlasting", null, false), calamity("calamity-1", "advance", 2)];
+        state.calamities = [
+          calamity(5, "infestation", null, false),
+          calamity(4, "appetite", null, false),
+          calamity(3, "advance", null, false),
+          calamity(2, "wings", null, false),
+          calamity(1, "advance", 2),
+        ];
+        state.calamityDeck = ["advance", "everlasting", "advance"];
       },
       lessons: [
         {
           title: "Locusts!",
-          text: "A calamity happens after every turn in summer. This one moves all locusts along their arrows, and they eat the plants marked in red. Stepping on a locust kills it, so walk over one.",
+          text: "Summer has five calamities, one after each turn. This one moves all locusts along the arrows, and they eat the plants marked in red. Stepping on a locust kills it, so walk over one.",
           focus: ["calamity-1", ...tiles(LOCUSTS)],
           ...lesson(({ path }, view) => path.some((cell) => view.tiles[cell]!.locust)),
           hint: "Step on a locust along the way",
         },
         {
           title: "Or stay put",
-          text: "You do not have to use a card. Staying where you are lets the calamity happen. Once they have all happened, summer is over. Press Stay here.",
+          text: "You do not have to use a card. Staying where you are also ends your turn, and then the calamity happens. Press Stay here.",
           focus: ["calamity-2"],
           moves: [{ type: "stay" }],
           hint: "Save your card this time, and press Stay here",
+        },
+        {
+          title: "Three more to go",
+          text: "You would now face the other three the same way, and summer ends after the fifth. Let's skip ahead to autumn, and say that your plants made it.",
+          focus: ["calamity-3", "calamity-4", "calamity-5"],
         },
       ],
     },
@@ -120,7 +132,7 @@ export const walkthrough = defineWalkthrough({
       lessons: [
         {
           title: "Harvest time",
-          text: "Plants that survived the summer are ready. Walk over at least one with any card to earn its gold. Plants with a yellow flower stand next to three water tiles, and give two.",
+          text: "Summer is over, and the surviving plants are ready. Walk over at least one with any card to earn its gold. Those with a yellow flower are next to three water tiles, and give two.",
           focus: tiles(PLANTS),
           ...lesson(({ path }, view) => path.some((cell) => view.tiles[cell]!.plant)),
           hint: "Step on a tile with a plant",
@@ -141,13 +153,20 @@ export const walkthrough = defineWalkthrough({
         state.at = 1;
         state.gold = 5;
         use(state, "fountain", "reap", "growth", "clear-skies", "irradiate", "laminar");
-        state.calamities = [calamity("calamity-1", "home")];
+        state.calamities = [calamity(5, "home")];
+        state.past = [calamity(1, "tornado"), calamity(2, "hurricane"), calamity(3, "toxic"), { ...calamity(4, "blizzard"), tile: "water" }];
+        state.calamityDeck = ["slope", "avalanche", "silent"];
       },
       lessons: [
         {
+          title: "Winter is here",
+          text: "Winter has five calamities too, but these hurt you instead of your plants. Losing all three hearts ends the game. We skipped ahead again: you have already made it through four.",
+          focus: ["heart 0", "heart 1", "heart 2"],
+        },
+        {
           title: "Find shelter",
-          text: "Winter calamities hurt you, and losing all three hearts ends the game. This one strikes every tile with a red edge. Use a card to walk somewhere safe.",
-          focus: ["calamity-1", ...tiles([MIDDLE, ...neighbours(MIDDLE)])],
+          text: "This is the fifth and last one. It strikes every tile with a red edge after your turn. Use a card to walk somewhere safe.",
+          focus: ["calamity-5", ...tiles([MIDDLE, ...neighbours(MIDDLE)])],
           ...lesson(({ path }, view) => !harmful(view.tiles, "home", null).includes(path.at(-1)!)),
           hint: "You would still get hurt there. End on a tile without a red edge",
         },

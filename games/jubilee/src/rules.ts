@@ -8,7 +8,8 @@ export const HEALTH = 3;
 export const IDOL_COST = { lesser: 2, greater: 3 };
 /** There are only this many coins, which is what every idol costs together. */
 export const MOST_GOLD = 15;
-const CALAMITIES = 4;
+/** In summer, and again in winter. */
+export const CALAMITIES = 5;
 const MORE_CALAMITIES = 2;
 /** A plant next to this many water tiles gives extra gold. */
 const WATERED = 3;

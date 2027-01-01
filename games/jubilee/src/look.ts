@@ -28,7 +28,7 @@ function grain(c: CanvasRenderingContext2D, w: number, h: number, seed: number) 
   }
 }
 
-/** An icon cut into the wood: light catches its lower edge. */
+/** An icon cut into something: light catches its lower edge. */
 function carve(c: CanvasRenderingContext2D, icon: IconDefinition, x: number, y: number, size: number, dark: string) {
   const depth = size * 0.035;
   printIcon(c, icon, { x: x + depth * 0.4, y: y + depth, size, color: "rgba(255,245,215,.6)" });
@@ -87,7 +87,6 @@ export const cardFace = (id: string, { lesser, greater }: Idols): Face => ({
     const { steps, color, power } = cardOf(id);
     c.fillStyle = PALE;
     c.fillRect(0, 0, w, h);
-    grain(c, w, h, seedOf(id));
     c.fillStyle = CARVED[color];
     c.fillRect(0, 0, w * 0.29, h);
     steps.forEach((step, i) => {
@@ -151,7 +150,6 @@ export const CARD_BACK: Face = {
   draw: (c, w, h) => {
     c.fillStyle = "#6b4226";
     c.fillRect(0, 0, w, h);
-    grain(c, w, h, 3);
     carve(c, faCampground, w / 2, h / 2, w * 0.5, "#331a0a");
   },
 };
@@ -171,7 +169,6 @@ export const calamityFace = (id: CalamityId, season: "summer" | "winter", direct
     const { name, text } = calamityOf(id);
     c.fillStyle = light;
     c.fillRect(0, 0, w, h);
-    grain(c, w, h, seedOf(id));
     c.fillStyle = dark;
     c.fillRect(0, 0, w, h * 0.23);
     printParagraph(c, name, { x: w / 2, y: h * 0.035, width: w * 0.9, height: h * 0.18, size: h * 0.08, color: "#fff", font: FONT, weight: 700 });
@@ -194,7 +191,6 @@ export const calamityBack = (season: "summer" | "winter"): Face => ({
   draw: (c, w, h) => {
     c.fillStyle = SEASONAL[season].dark;
     c.fillRect(0, 0, w, h);
-    grain(c, w, h, 5);
     printIcon(c, season === "summer" ? faSun : faSnowflake, { x: w / 2, y: h / 2, size: w * 0.52, color: SEASONAL[season].light });
   },
 });

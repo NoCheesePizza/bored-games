@@ -1,7 +1,7 @@
 import { faArrowRight, faBan, faForwardStep, faHandPointer, faRightFromBracket } from "@fortawesome/free-solid-svg-icons";
 import type { RoomSnapshot } from "@bored/client";
 import { NOT_NOW, Practice, type Walkthrough as Lessons } from "@bored/engine";
-import { Suspense, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Button } from "../blocks/basics.js";
 import { Icon } from "../blocks/icon.js";
 import { LessonContext, type LessonHelp } from "../lesson.js";
@@ -9,10 +9,13 @@ import { playerColor, PlayerBadge, type PlayerInfo } from "../blocks/players.js"
 import { playSound } from "../sound.js";
 import { looksOf, playerInfo, themeStyle, useAttempt, useClient, useClientState, type BoardProps, type GameUI } from "./context.js";
 import { usePrefs } from "../prefs.js";
+import { Curtain, CurtainText } from "./Curtain.js";
 import { BoardGuard, listNames, MuteButton } from "./Play.js";
 
 /** Long enough to see what each pretend player does. */
 const OTHERS_MS = 1300;
+/** Long enough to read the title of a part. */
+const TITLE_MS = 1300;
 
 const pointedAt = (id: string) => `[data-lesson=${JSON.stringify(id)}]`;
 
@@ -54,7 +57,7 @@ export function Walkthrough({ room, ui }: { room: RoomSnapshot; ui: GameUI }) {
           Skip
         </Button>
       </header>
-      {lessons ? <ChapterBoard key={chapter} room={room} ui={ui} lessons={lessons} me={playerId!} /> : <p className="bg-stage bg-muted">Setting up the table...</p>}
+      {lessons ? <ChapterBoard key={chapter} room={room} ui={ui} lessons={lessons} me={playerId!} /> : <main className="bg-stage"><CurtainText icon={ui.icon} title={room.gameInfo.name} /></main>}
     </div>
   );
 }
@@ -183,9 +186,9 @@ function ChapterBoard({ room, ui, lessons, me }: { room: RoomSnapshot; ui: GameU
       <style>{focus.map(pointedAt).join()}{focus.length > 0 && "{outline:3px solid var(--bg-accent);outline-offset:-1px;border-radius:var(--bg-radius)}"}</style>
       <main className="bg-stage">
         <BoardGuard>
-          <Suspense fallback={<p className="bg-muted">Setting up the table...</p>}>
+          <Curtain heavy={ui.edgeToEdge} icon={ui.icon} title={practice.chapter.title} least={TITLE_MS}>
             <ui.Board {...board} />
-          </Suspense>
+          </Curtain>
         </BoardGuard>
       </main>
     </LessonContext>

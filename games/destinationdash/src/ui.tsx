@@ -1,4 +1,4 @@
-import { defineGameUI, Icon, type BoardProps } from "@bored/ui";
+import { CARD_TEXTURE, defineGameUI, Icon, type BoardProps } from "@bored/ui";
 import { faGasPump, faPlane, faPlaneDeparture, faUser } from "@fortawesome/free-solid-svg-icons";
 import { lazy } from "react";
 import { SEATS, type Action, type Config, type View } from "./rules.js";
@@ -29,18 +29,7 @@ export const destinationdashUI = defineGameUI<View, Action, Config>({
       help: "Adds 2 crises, 2 fortunes and 4 plane models, each with its own ability.",
     },
   ],
-  looks: [
-    {
-      key: "cards",
-      label: "Card texture",
-      options: [
-        { value: "smooth", label: "Smooth" },
-        { value: "linen", label: "Linen" },
-        { value: "worn", label: "Well travelled" },
-        { value: "foil", label: "Shiny foil" },
-      ],
-    },
-  ],
+  looks: [CARD_TEXTURE],
   edgeToEdge: true,
   theme: {
     colorScheme: "dark",

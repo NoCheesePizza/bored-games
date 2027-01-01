@@ -1,7 +1,7 @@
 import { HEX_DIRECTIONS } from "@bored/engine";
 import {
   Block, CARD_HEIGHT, CARD_WIDTH, CardThing, Cutout, Die, Disc, DropZone, FACE_DOWN, faceImage, Glow, Grow, Hand, HexGlow, hexPlace, HexTile, Ghost, Label, Mark,
-  Pawn, Piece, Pile, Slab, Table, Thing, Trail, usePicked, useWide, type CloseUpProps, type Vec3,
+  Pawn, Piece, Pile, Slab, Table, Thing, Trail, usePicked, useWide, type CardFinish, type CloseUpProps, type Vec3,
 } from "@bored/table";
 import { Button, Dialog, PictureGrid, Tray, useLessonRefusal, useSoundWhen, type BoardProps, type PictureInfo } from "@bored/ui";
 import {
@@ -82,7 +82,7 @@ export default function Board(props: Props) {
   const closeUp = !look || "pictures" in look ? null : "card" in look ? closeUpOf({ ...props, setDraft, id: look.card, refusal: refuse(look.card), onClose }) : calamityUpClose(look.calamity, onClose);
   return (
     <div style={{ position: "relative", width: "100%", height: "100%" }}>
-      <Table home={(wide) => makeLayout(wide).home} tilt={0.45} color={TRAY} sea={SEAS[view.season]} light={SKIES[view.season]} closeUp={closeUp} tray={<Controls {...props} {...local} onChoose={() => setChoosing(true)} />}>
+      <Table home={(wide) => makeLayout(wide).home} tilt={0.45} color={TRAY} sea={SEAS[view.season]} light={SKIES[view.season]} finish={props.looks.cards as CardFinish} closeUp={closeUp} tray={<Controls {...props} {...local} onChoose={() => setChoosing(true)} />}>
         <Everything {...props} {...local} />
       </Table>
       {view.news.length > 0 && read !== happened && !draft && (

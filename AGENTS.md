@@ -105,6 +105,7 @@ packages. A game only writes its lessons with `defineWalkthrough` from `@bored/e
 - `focus` makes things glow by id. Point at the few that matter, not at everything that can be used. In a flat game, put `data-lesson` on the element.
 - List the `cards` to use if players plan a move before sending it, so that a wrong card is refused right away.
 - Give a `hint` where another legal move is tempting, and say why not now.
+- If a chapter skips ahead, say so: how much was left at the end of one, and what has happened at the start of the next.
 - Test it with `rehearse`, which plays every lesson with the real rules. If you change a rule, this tells you which lesson broke.
 
 ### Boards on any screen

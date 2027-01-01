@@ -1,6 +1,6 @@
 import {
   CardThing, cluster, Disc, DropZone, Hand, Label, Lamp, OtherHand, Piece, Pile, Sheet, Slab, Table, Thing, useWide,
-  CARD_HEIGHT, CARD_THICKNESS, CARD_WIDTH, Highlight, type CloseUpProps, type LitArea, type Face, type Item, type TableLight, type Vec3,
+  CARD_HEIGHT, CARD_THICKNESS, CARD_WIDTH, Highlight, type CardFinish, type CloseUpProps, type LitArea, type Face, type Item, type TableLight, type Vec3,
 } from "@bored/table";
 import { faBan, faHatCowboy, faPersonHiking, faPlay, faTrash } from "@fortawesome/free-solid-svg-icons";
 import { Button, Prompt, useColor, useSoundWhen, type BoardProps, type PlayerInfo } from "@bored/ui";
@@ -44,6 +44,7 @@ export default function Board(props: Props) {
       home={(wide) => makeLayout(wide).home}
       tilt={(wide) => (wide ? 0.55 : 0.4)}
       light={NIGHT}
+      finish={props.looks.cards as CardFinish}
       color="#2b1b10"
       surface={planksFace}
       places={(wide) =>

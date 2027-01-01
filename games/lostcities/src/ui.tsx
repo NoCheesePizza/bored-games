@@ -1,5 +1,5 @@
 import { faCoins, faMap, faMonument } from "@fortawesome/free-solid-svg-icons";
-import { defineGameUI, Icon, ScoreTable, type BoardProps } from "@bored/ui";
+import { CARD_TEXTURE, defineGameUI, Icon, ScoreTable, type BoardProps } from "@bored/ui";
 import { lazy } from "react";
 import { COLORS, type Action, type Config, type View } from "./rules.js";
 
@@ -70,6 +70,7 @@ export const lostcitiesUI = defineGameUI<View, Action, Config>({
       help: "The second different card on a path decides which way it goes from then on.",
     },
   ],
+  looks: [CARD_TEXTURE],
   edgeToEdge: true,
   theme: {
     colorScheme: "dark",

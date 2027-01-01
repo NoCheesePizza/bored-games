@@ -1,8 +1,8 @@
-import { defineGameUI, Icon, type BoardProps } from "@bored/ui";
+import { CARD_TEXTURE, defineGameUI, Icon, type BoardProps } from "@bored/ui";
 import { faCoins, faHeart, faMonument, faSun } from "@fortawesome/free-solid-svg-icons";
 import { lazy } from "react";
 import { COLORS } from "./cards.js";
-import { HEALTH, IDOL_COST, MOST_GOLD, YEARS, type Action, type Config, type View } from "./rules.js";
+import { CALAMITIES, HEALTH, IDOL_COST, MOST_GOLD, YEARS, type Action, type Config, type View } from "./rules.js";
 
 const SEASON = { spring: "Spring", summer: "Summer", autumn: "Autumn", winter: "Winter" };
 const greater = ({ idols }: View) => COLORS.filter((color) => idols[color].greater).length;
@@ -30,6 +30,7 @@ export const jubileeUI = defineGameUI<View, Action, Config>({
       </span>
     </small>
   ),
+  looks: [CARD_TEXTURE],
   edgeToEdge: true,
   theme: {
     colorScheme: "dark",
@@ -58,17 +59,17 @@ export const jubileeUI = defineGameUI<View, Action, Config>({
         <strong>Spring.</strong> You plant a seed whenever you end a walk on a leaf tile. Go to summer whenever you like.
       </p>
       <p>
-        <strong>Summer.</strong> Locusts appear on every water tile and eat the plants they touch. The next calamity is
-        shown. Play one card or stay, and then it happens. Red arrows lead to
-        the ghost of each locust, where it will land, and a warning sign shows each plant about to be eaten. Walk into locusts to kill them, or
-        stand on a plant to guard it.
+        <strong>Summer.</strong> Locusts appear on every water tile and eat the plants they touch. There are {CALAMITIES}
+        calamities, and the next one is shown. Play one card or stay, and then it happens. Red arrows lead to the ghost of
+        each locust, where it will land, and a warning sign shows each plant about to be eaten. Walk into locusts to kill
+        them, or stand on a plant to guard it.
       </p>
       <p>
         <strong>Autumn.</strong> Walk through plants to harvest them for 1 gold each, or 2 if they are next to 3 water
         tiles or more. Those have a golden flower. You cannot hold more than {MOST_GOLD} gold.
       </p>
       <p>
-        <strong>Winter.</strong> The same as summer, but the calamities hurt you. Be on a safe tile when each one
+        <strong>Winter.</strong> The same as summer with {CALAMITIES} new calamities, but these hurt you. Be on a safe tile when each one
         happens.
       </p>
       <p>

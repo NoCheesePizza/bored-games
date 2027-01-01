@@ -67,7 +67,7 @@ saved games, status bar, pausing, game over and connection messages. A game plug
 | `cover` | A 16 by 10 picture of the game being played, about 640 pixels wide, shown when choosing a game |
 | `Board` | Draws the game. Its props are described by `BoardProps`. |
 | `settings` | Yes or no choices, drop-down lists (`options`) and toggles (`options` with `many`) for the game's config. The room draws them, the host changes them, everyone sees them. |
-| `looks` | Cosmetic choices that each player makes for themselves, such as the texture of cards. They appear in the player's own settings, and reach `Board` as `looks`. |
+| `looks` | Cosmetic choices that each player makes for themselves, such as the texture of cards (`CARD_TEXTURE`, which every game with cards should offer). They appear in the player's own settings, and reach `Board` as `looks`. |
 | `Settings` | Your own form, shown below `settings`, for anything it cannot draw |
 | `howToPlay` | Shown in the room and during a game |
 | `walkthrough` | Loads the lessons that teach the game by playing it, made with `defineWalkthrough` from `@bored/engine`. The host starts them from the room. |
@@ -96,6 +96,9 @@ them with `usePrefs()`, and add new ones there and in `PersonalSettings.tsx`.
 
 In a walkthrough, `Board` gets the same props but plays a practice game. Elements with a `data-lesson` that the lesson
 names in `focus` get an outline. `useLessonFocus()` returns those ids, or null in a real game.
+
+A board that is `edgeToEdge` starts behind "Setting up the table...", and so does every part of its walkthrough. `Table` from
+`@bored/table` takes that away once it has been drawn. Another slow board can do the same with `useCurtain()`.
 
 `act` from `BoardProps` sends a move, explains a refusal to the player, and resolves to whether it worked.
 

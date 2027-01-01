@@ -1,6 +1,6 @@
 import { faArrowLeft, faBars, faBookOpen, faGear, faPause, faPlay, faRankingStar, faStop, faVolumeHigh, faVolumeXmark } from "@fortawesome/free-solid-svg-icons";
 import type { GameResult, RoomSnapshot } from "@bored/client";
-import { Component, Fragment, Suspense, useState, type CSSProperties, type ReactNode } from "react";
+import { Component, Fragment, useState, type CSSProperties, type ReactNode } from "react";
 import { Button, Dialog } from "../blocks/basics.js";
 import { setPref, usePrefs } from "../prefs.js";
 import { useSoundWhen } from "../sound.js";
@@ -16,6 +16,7 @@ import {
   type GameUI,
   looksOf,
 } from "./context.js";
+import { Curtain } from "./Curtain.js";
 import { PersonalSettingsDialog } from "./PersonalSettings.js";
 import { SeatChoice } from "./SeatChoice.js";
 import { TotalsPanel } from "./TotalsPanel.js";
@@ -135,9 +136,9 @@ export function Play({ room, ui, onClose }: { room: RoomSnapshot; ui: GameUI; on
 
       <main className="bg-stage">
         <BoardGuard>
-          <Suspense fallback={<p className="bg-muted">Setting up the table...</p>}>
+          <Curtain heavy={ui.edgeToEdge} icon={ui.icon} title={room.gameInfo.name}>
             <ui.Board {...board} />
-          </Suspense>
+          </Curtain>
         </BoardGuard>
       </main>
 

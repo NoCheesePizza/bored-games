@@ -94,7 +94,7 @@ export const walkthrough = defineWalkthrough({
       lessons: [
         {
           title: "Crisis!",
-          text: "Some cards you draw are crises, which you must deal with first. This one doubles your passengers. More than 16 would destroy the plane, but you have only 5. Press Face it.",
+          text: "A few turns later, you draw a crisis, and have to deal with it first. This one doubles your passengers. More than 16 would destroy the plane, but you have only 5. Press Face it.",
           focus: ["attack-on-karen"],
           moves: [{ type: "face" }],
           hint: "Save Crisis Averted for something worse, and face this one",
