@@ -41,7 +41,7 @@ function PlainCard({ face, back, shadow, tag, kind = "card", ...thing }: CardThi
   );
 }
 
-/** One card on the table. It hops a little under the mouse. To let players read it, show it with the table's `closeUp` in `onTap`. */
+/** One card on the table. It hops a little under the mouse, and face down it is a toy unless it can be taken. To let players read it, show it with the table's `closeUp` in `onTap`. */
 export function CardThing(card: CardThingProps) {
   const { id, position = [0, 0, 0], rotation = [0, 0, 0], scale = 1 } = card;
   const table = useTable();
@@ -69,8 +69,9 @@ export function CardThing(card: CardThingProps) {
     // It has a sound of its own.
     ...((hovered || before.current) && { sound: undefined }),
   };
-  if (!hovered) return <PlainCard {...card} {...moving} />;
-  return <PlainCard {...card} {...moving} position={[x, y + HOP * scale, z]} scale={scale * 1.08} />;
+  const toy = card.toy ?? (rotation === FACE_DOWN && !card.grab);
+  if (!hovered) return <PlainCard {...card} {...moving} toy={toy} />;
+  return <PlainCard {...card} {...moving} toy={toy} position={[x, y + HOP * scale, z]} scale={scale * 1.08} />;
 }
 
 /** Tips a card as if the mouse pressed on it. */
@@ -296,7 +297,7 @@ export interface PileProps {
   data?: unknown;
   /** Whether the top card can be taken. */
   grab?: boolean;
-  /** Lets players fiddle with the top card when it cannot be taken. It goes back by itself. */
+  /** Lets players fiddle with the top card when it cannot be taken. It goes back by itself. Always so for a pile that is face down. */
   toy?: boolean;
   onTap?: () => void;
   /** Where a newly placed top card comes from, if it was not on the table already. */
@@ -304,7 +305,7 @@ export interface PileProps {
 }
 
 /** A stack of cards that gets thinner as it runs out. The top card can be dragged off. */
-export function Pile({ count, position: [x, y, z], scale = 1, top, topId = "pile", back, kind = "pile", data, grab = false, toy = false, onTap, from }: PileProps) {
+export function Pile({ count, position: [x, y, z], scale = 1, top, topId = "pile", back, kind = "pile", data, grab = false, toy = !top && !grab, onTap, from }: PileProps) {
   const cardWidth = useCardWidth();
   if (count === 0) return null;
   const under = count - 1;

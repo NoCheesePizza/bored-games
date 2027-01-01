@@ -8,6 +8,8 @@ import { useTable, type TableStore } from "./store.js";
 
 const GRAVITY = 22;
 const SINK_SPEED = 2.2;
+/** How quickly the water slows it down. */
+const DRAG = 12;
 const SINK_SECONDS = 0.55;
 const RISE_SECONDS = 0.28;
 /** How far out of the water it pops up. */
@@ -22,12 +24,19 @@ export class Dive {
   hidden = false;
   readonly #axis = new Vector3(Math.random() - 0.5, 0, Math.random() - 0.5).normalize();
   #phase: "fall" | "sink" | "rise" = "fall";
-  #speed = 0;
+  /** From its lowest point up to what counts as its position. */
+  readonly #foot: number;
+  readonly #speed: Vector3;
+  readonly #turning: Vector3;
   #seconds = 0;
   #deepest = 0;
 
-  constructor(table: TableStore, object: Object3D | null) {
+  /** It goes on moving at `speed` and `turning`, so that nobody sees where one kind of falling takes over from the other. */
+  constructor(table: TableStore, object: Object3D | null, { foot = 0, speed = new Vector3(), turning = new Vector3() }: { foot?: number; speed?: Vector3; turning?: Vector3 } = {}) {
     this.#table = table;
+    this.#foot = foot;
+    this.#speed = speed.clone();
+    this.#turning = turning.clone();
     const { x, y, z } = object ? new Box3().setFromObject(object).getSize(new Vector3()) : new Vector3(0.5, 0, 0.5);
     this.#height = y;
     this.#size = MathUtils.clamp(Math.max(x, z), 0.35, 1.6);
@@ -45,13 +54,16 @@ export class Dive {
     const { level } = this.#table;
     this.#seconds += delta;
     if (this.#phase === "fall") {
-      this.#speed += GRAVITY * delta;
-      at.y -= this.#speed * delta;
-      if (at.y > level) return false;
+      this.#speed.y -= GRAVITY * delta;
+      at.addScaledVector(this.#speed, delta);
+      const angle = this.#turning.length() * delta;
+      if (angle > 0) turned.premultiply(new Quaternion().setFromAxisAngle(this.#turning.clone().normalize(), angle));
+      if (at.y - this.#foot > level) return false;
       this.#table.splash(at, this.#size);
       this.#next("sink");
     } else if (this.#phase === "sink") {
-      at.y -= SINK_SPEED * delta;
+      this.#speed.lerp(new Vector3(0, -SINK_SPEED, 0), 1 - Math.exp(-DRAG * delta));
+      at.addScaledVector(this.#speed, delta);
       turned.premultiply(new Quaternion().setFromAxisAngle(this.#axis, 1.1 * delta));
       if (this.#seconds < SINK_SECONDS) return false;
       this.#deepest = at.y;
@@ -69,6 +81,9 @@ export class Dive {
     this.#seconds = 0;
   }
 }
+
+/** How long it takes to fall into the water from this high above it. */
+export const fallSeconds = (height: number): number => Math.sqrt((2 * Math.max(0.05, height)) / GRAVITY);
 
 /** As many splashes as can be seen at once. */
 const SPLASHES = 5;

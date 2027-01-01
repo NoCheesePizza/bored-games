@@ -1,11 +1,11 @@
 import { playSound, type Sound } from "@bored/ui";
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
-import { MathUtils, type Group, type Vector3 } from "three";
+import { MathUtils, Vector3, type Group } from "three";
 import { useDrag } from "./drag.js";
 import { CARD_HEIGHT } from "./parts.js";
 import { copyPose, easeOut, makePose, springOut, type Pose, type Vec3 } from "./pose.js";
-import { Dive } from "./splash.js";
+import { Dive, fallSeconds } from "./splash.js";
 import { useNamed, useTable, type Pointer, type Zone } from "./store.js";
 
 const MOVE_SECONDS = 0.45;
@@ -42,6 +42,8 @@ export interface ThingProps {
   grab?: boolean;
   /** Only for fun: it can be picked up, and twirls when tapped, but no drop zone gets to see it. */
   toy?: boolean;
+  /** Twirls when tapped even though it is not a toy, and does what `onTap` says after that. */
+  twirls?: boolean;
   /** How long it takes to get to its next place. */
   seconds?: number;
   /** How far it swings out to its left on the way, and how high it rises. Two that trade places then circle around each other. */
@@ -73,6 +75,13 @@ export function Thing(props: ThingProps) {
 
   /** Goes from 0 to 1 while it twirls. */
   const twirl = useRef(1);
+
+  const spin = (then?: () => void) => {
+    if (twirl.current < 1) return;
+    twirl.current = 0;
+    playSound("card");
+    if (then) setTimeout(then, TWIRL_SECONDS * 1000);
+  };
 
   const hear = () => {
     const m = motion.current;
@@ -149,14 +158,7 @@ export function Thing(props: ThingProps) {
     item: { id, kind, data: props.data },
     grab,
     onRelease: release,
-    ...(props.onTap && { onTap: props.onTap }),
-    ...(toy && {
-      onTap: () => {
-        if (twirl.current < 1) return;
-        twirl.current = 0;
-        playSound("card");
-      },
-    }),
+    ...(toy ? { onTap: () => spin() } : props.onTap && { onTap: props.twirls ? () => spin(latest.current.onTap) : props.onTap }),
     ...(props.onMove && { onMove: props.onMove }),
   });
 
@@ -199,7 +201,12 @@ export function Thing(props: ThingProps) {
       m.now.position.lerp(goal.position, amount);
       m.now.quaternion.slerp(goal.quaternion, amount);
       m.now.scale = MathUtils.lerp(m.now.scale, goal.scale, amount);
-      if (m.aim && m.now.position.distanceTo(m.aim) < 0.15) m.dive = new Dive(table, group.current);
+      const { x, y, z } = m.now.position;
+      if (m.aim && table.wet(x, z)) {
+        // Falls in a curve that ends where it was let go.
+        const seconds = fallSeconds(y - table.level);
+        m.dive = new Dive(table, group.current, { speed: new Vector3((m.aim.x - x) / seconds, 0, (m.aim.z - z) / seconds) });
+      }
       // Lean into the movement a little, as if held by one edge.
       const lean = m.now.position.clone().sub(before).multiplyScalar(0.06 / Math.max(delta, 0.004));
       group.current.quaternion.copy(m.now.quaternion);

@@ -482,6 +482,7 @@ function Everything({ view, canAct, act, lookAt, trip, onLanded, onDropped }: Pr
             at={at}
             view={view}
             stamped={trip?.id === slot.id && trip.stage !== "flying"}
+            twirls={slot.closed && !rerouting}
             onTap={() => (rerouting ? void act({ type: "choose", card: slot.id }) : lookAt(DESTINATIONS[slot.id].name, [slot.id]))}
           >
             <DropZone
@@ -673,8 +674,8 @@ const looking = (ids: readonly string[], title: string, lookAt: LookAt) =>
   ids.length > 0 ? { kind: "look", grab: true, onTap: () => lookAt(ids.length === 1 ? describe(ids[0]!).name : title, ids) } : {};
 
 /** An open destination, with what it needs printed large underneath. */
-function Destination({ id, closed, at: [x, y, z], view, stamped, onTap, children }: {
-  id: DestinationId; closed: boolean; at: Vec3; view: View; stamped: boolean; onTap: () => void; children: ReactNode;
+function Destination({ id, closed, at: [x, y, z], view, stamped, twirls, onTap, children }: {
+  id: DestinationId; closed: boolean; at: Vec3; view: View; stamped: boolean; twirls: boolean; onTap: () => void; children: ReactNode;
 }) {
   const { passengers: [least, most] } = DESTINATIONS[id];
   const fuel = fuelNeeded(id, view.hangar);
@@ -690,6 +691,7 @@ function Destination({ id, closed, at: [x, y, z], view, stamped, onTap, children
         {...(closed && { rotation: FACE_DOWN })}
         kind="look"
         grab
+        twirls={twirls}
         onTap={onTap}
       />
       {stamped && <Stamp position={[x, y + CARD_THICKNESS + 0.012, z]} width={CARD_WIDTH} />}

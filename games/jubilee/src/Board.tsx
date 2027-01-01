@@ -1,7 +1,7 @@
 import { HEX_DIRECTIONS } from "@bored/engine";
 import {
   Block, CARD_HEIGHT, CARD_WIDTH, CardThing, Cutout, Die, Disc, DropZone, FACE_DOWN, faceImage, Glow, Grow, Hand, HexGlow, hexPlace, HexTile, Ghost, Label, Mark,
-  Pawn, Piece, Pile, Slab, Table, Thing, Trail, usePicked, useWide, type CardFinish, type CloseUpProps, type Vec3,
+  Person, Piece, Pile, Slab, Table, Thing, Trail, usePicked, useWide, type CardFinish, type CloseUpProps, type Vec3,
 } from "@bored/table";
 import { Button, Dialog, PictureGrid, Tray, useLessonRefusal, useSoundWhen, type BoardProps, type PictureInfo } from "@bored/ui";
 import {
@@ -52,7 +52,8 @@ const NEXT = { spring: "summer", summer: "autumn", autumn: "winter", winter: "sp
 const NEWS_MS = 4500;
 const GOLD = "#e8c25a";
 const DANGER = "#c4281f";
-const PLAYER = "#c0392b";
+const SKIN = "#e8b48a";
+const IRON = "#9aa0a8";
 
 export default function Board(props: Props) {
   const { view, canAct, act } = props;
@@ -289,7 +290,7 @@ function Controls({ view, canAct, act, result, draft, setDraft, onChoose }: Prop
       ? [gold > 0 && `Harvests ${gold} gold.`, hurts && "You will lose 1 health there!", warning(forecast(view, draft).eaten.length)].filter(Boolean).join(" ") || "Ready?"
       : jump
         ? "Tap any tile."
-        : `Still to walk on: ${listed(rest)}${ending}. Tap a tile, or drag your pawn.`;
+        : `Still to walk on: ${listed(rest)}${ending}. Tap a tile, or drag your farmer.`;
     return (
       <Tray title={nameOf(card)} text={text}>
         {done && (
@@ -487,9 +488,9 @@ function Everything({ view, canAct, act, draft, setDraft, look }: Props & Local)
       {eaten.map((cell) => (
         <Mark key={cell} icon={faTriangleExclamation} size={0.34} color={DANGER_LIGHT} position={beside(placeOf(cell, TILE_HEIGHT + 0.03), 0.6, 0.08)} breathing={0.35} />
       ))}
-      <Piece id="pawn" kind="pawn" position={beside(placeOf(at), -0.3, 0.2)} grab {...(draft && steps.length > 0 && { highlight: true })}>
+      <Piece id="pawn" kind="pawn" solid={{ radius: 0.27, height: 0.95 }} position={beside(placeOf(at), -0.3, 0.2)} grab {...(draft && steps.length > 0 && { highlight: true })}>
         <group scale={0.92}>
-          <Pawn color={PLAYER} ring="#f2d9a0" />
+          <Farmer />
         </group>
       </Piece>
 
@@ -656,8 +657,29 @@ function Dice({ shown, places }: { shown: Calamity | undefined; places: Layout["
   );
 }
 
+/** The player, in dungarees and a straw hat, with a pitchfork. Faces whoever is playing. */
+const Farmer = () => (
+  <group rotation={[0, Math.PI - 0.25, 0]}>
+    <Person clothes={SKIN} skin={SKIN} hair="#6b4226" hat={{ shape: "sun", color: "#e6bf62", band: "#a8442f", tipped: 0.55 }} dungarees="#3f6596" />
+    <mesh position={[-0.37, 0.45, -0.04]} castShadow>
+      <cylinderGeometry args={[0.018, 0.018, 0.9, 8]} />
+      <meshStandardMaterial color="#8a5a34" roughness={0.8} />
+    </mesh>
+    <mesh position={[-0.37, 0.9, -0.04]} castShadow>
+      <boxGeometry args={[0.17, 0.025, 0.025]} />
+      <meshStandardMaterial color={IRON} roughness={0.4} metalness={0.5} />
+    </mesh>
+    {[-0.073, 0, 0.073].map((x) => (
+      <mesh key={x} position={[x - 0.37, 0.99, -0.04]} castShadow>
+        <cylinderGeometry args={[0.006, 0.014, 0.2, 6]} />
+        <meshStandardMaterial color={IRON} roughness={0.4} metalness={0.5} />
+      </mesh>
+    ))}
+  </group>
+);
+
 const LOCUST_SPOT = [-0.05, 0.05] as const;
-const Locust = () => <Cutout icon={faLocust} size={0.66} thickness={0.14} color="#ffc08a" />;
+const Locust = () => <Cutout icon={faLocust} size={0.66} thickness={0.14} color="#ff2438" />;
 
 /** Shows where a locust is about to fly, with its ghost on the tile where it lands. */
 function Path({ flight: { locust, cells, dies }, tiles, direction }: { flight: Flight; tiles: View["tiles"]; direction: number }) {

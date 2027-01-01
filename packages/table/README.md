@@ -33,7 +33,7 @@ is in [AGENTS.md](../../AGENTS.md). `games/lostcities` is a complete example.
 | `Dial` | A round gauge with a needle that swings to its value. |
 | `Still` | Wrap it around a model made of many shapes that never change, so that phones can draw it quickly. |
 | `Pawn` | The body of a standing piece. Goes inside a `Piece`. |
-| `Person` | A wooden figure of an ordinary person, with their own clothes, hair, hat and luggage. Goes inside a `Piece`. |
+| `Person` | A wooden figure of an ordinary person, with their own clothes, hair, hat, dungarees and luggage. Goes inside a `Piece`. |
 | `Finish` | The texture over a card's print, and how it reflects light (`SURFACES`). `CardBody` draws it, as `finish` on the `Table` says. |
 | `CardBody` | The body of a card, for use inside a `Thing`. |
 | `Die` | A six-sided die, with pips or your own `faces`, that tumbles to the number the rules chose. Throwing it only counts while `onRoll` is set. |

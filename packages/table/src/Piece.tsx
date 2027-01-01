@@ -2,7 +2,7 @@ import { playSound, type Sound } from "@bored/ui";
 import { useFrame } from "@react-three/fiber";
 import { CylinderCollider, RigidBody, type RapierRigidBody } from "@react-three/rapier";
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
-import { Euler, MathUtils, Quaternion, Vector3, type Group } from "three";
+import { Box3, Euler, MathUtils, Quaternion, Vector3, type Group } from "three";
 import { useDrag } from "./drag.js";
 import { Glow } from "./glow.js";
 import { Ring } from "./Highlight.js";
@@ -77,6 +77,8 @@ export function Piece({ id, position, kind = "piece", data, grab = true, onTap, 
     for (let i = 0; i < b.numColliders(); ++i) b.collider(i).setCollisionGroups(on ? 0 : 0xffffffff);
   };
 
+  const lowest = () => (shape.current ? new Box3().setFromObject(shape.current).min.y : 0);
+
   const goTo = (next: "held" | "walk" | "wait" | "dive") => {
     const b = body.current;
     if (!b) return;
@@ -87,7 +89,14 @@ export function Piece({ id, position, kind = "piece", data, grab = true, onTap, 
     mode.current = next;
     grounded.current = false;
     if (shape.current) shape.current.visible = true;
-    if (next === "dive") dive.current = new Dive(table, shape.current);
+    if (next === "dive") {
+      const [v, w] = [b.linvel(), b.angvel()];
+      const falling = b.bodyType() === DYNAMIC;
+      dive.current = new Dive(table, shape.current, {
+        foot: y - lowest(),
+        ...(falling && { speed: new Vector3(v.x, v.y, v.z), turning: new Vector3(w.x, w.y, w.z) }),
+      });
+    }
     b.setBodyType(KINEMATIC, true);
     // A piece walking home passes others without knocking them over.
     ghost(next !== "held");
@@ -218,6 +227,8 @@ export function Piece({ id, position, kind = "piece", data, grab = true, onTap, 
       calm.current.seconds = 0;
       if (grounded.current && table.wet(at.x, at.z)) return goTo("dive");
       const v = b.linvel();
+      // The physics know a floor everywhere, which it must not touch where there is water.
+      if (v.y < 0 && table.wet(at.x, at.z) && lowest() + v.y * 0.04 < 0.02) return goTo("dive");
       const moving = Math.hypot(v.x, v.y, v.z) > 0.15;
       away.current.total += delta;
       away.current.still = moving ? 0 : away.current.still + delta;
