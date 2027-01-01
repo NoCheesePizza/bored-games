@@ -11,7 +11,7 @@ export const CHIPS = ["#bfbcb2", "#e9b62d", "#e0701f", "#c02a2c"];
 export const DARK_CHIP = "#25272d";
 export const PAPER = "#e9dfc6";
 export const INK = "#221c18";
-export const BACK = playingBack("#23324a", "#d0ae62");
+export const BACK = playingBack();
 
 const SANS = "system-ui, sans-serif";
 const CHALLENGE_ICONS: Record<number, IconDefinition> = {

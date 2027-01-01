@@ -23,7 +23,7 @@ type Open = "specialist" | "ranks" | "guess" | null;
 const NIGHT: Partial<TableLight> = {
   above: "#a9b6dc",
   below: "#3a2c20",
-  ambient: 0.85,
+  ambient: 1.05,
   sun: { color: "#b9c8ff", intensity: 0.55, from: [-6, 13, 4] },
   background: "#06070a",
   cards: 0.5,
@@ -408,7 +408,7 @@ function Everything(props: Props & Ask) {
     <>
       <Sheet {...layout.sheet} face={planFace} />
       {/* The only lamp, swinging a little over the plan. */}
-      <Lamp position={[0.6, 5.4, layout.sheet.position[2] - 0.6]} color="#ffdca6" intensity={33} distance={21} flicker={0.02} swing={0.35} shadow />
+      <Lamp position={[0.6, 5.4, layout.sheet.position[2] - 0.6]} color="#ffdca6" intensity={15} distance={21} flicker={0.02} swing={0.35} shadow />
       <Lamp position={plus(layout.alarm(0, 1), [0, 1.4, 0])} color="#ff3a2a" intensity={22} distance={13} on={view.outcome?.success === false} flicker={0.6} />
       <Highlight areas={last ? last.cards.flatMap(card) : taking && !mine ? freeChips : null} />
 
