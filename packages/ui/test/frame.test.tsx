@@ -338,6 +338,36 @@ it("keeps the menu when a board crashes", async () => {
   expect(screen.getByRole("button", { name: "Menu" })).toBeTruthy();
 }, 15_000);
 
+it("lets people who only watch follow someone else's walkthrough", async () => {
+  const { ann, bob } = await openRoom();
+  const tv = open("tv");
+  await tv.type("Your name", "TV");
+  await tv.press(/^(?!Close).*Ann's room/);
+  await user.click(await within(tv.container).findByRole("checkbox", { name: /Just watch/ }));
+  await ann.press("Learn by playing");
+  await tv.see("Watching Ann");
+  await tv.see("The goal");
+  expect(tv.view.queryByRole("button", { name: "Continue" })).toBeNull();
+  await ann.press("Continue");
+  await tv.see("Press Step.");
+  expect(await problems(tv.container)).toEqual([]);
+  await ann.press("Step");
+  await tv.see("Ann has finished this part");
+  await tv.see("Steps: 1");
+
+  await tv.press("Watch Bob");
+  await tv.see("The goal");
+  await bob.press("Continue");
+  await tv.see("Press Step.");
+  await tv.press("Try it myself");
+  await tv.press("Continue");
+  await tv.press("Watch Ann");
+  await bob.press("Step");
+  // Nobody waits for the one watching.
+  await tv.see("Bye");
+  expect(ann.client.getState().room!.walkthrough!.steps).toEqual({});
+}, 15_000);
+
 it("teaches everyone at the same time, each on their own board", async () => {
   const { ann, bob } = await openRoom();
   expect(bob.view.queryByRole("button", { name: "Learn by playing" })).toBeNull();

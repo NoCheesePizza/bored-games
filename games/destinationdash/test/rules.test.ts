@@ -46,6 +46,7 @@ it("shuffles crises drawn on the first turn back in, and draws up to five other 
     expect(fresh.hand.some(isCrisis)).toBe(false);
     expect(fresh).toMatchObject({ phase: { name: "action" }, crises: [], scrapyard: [], faceUp: 0 });
     expect(state.boneyard.filter(isCrisis)).toHaveLength(seed % 2 === 1 ? 10 : 8);
+    expect(fresh.drawn).toEqual(fresh.hand.slice(4));
     if (fresh.news.length > 0) ++safe;
   }
   expect(safe).toBeGreaterThan(20);
@@ -66,6 +67,13 @@ it("allows two actions, then rolls for passengers and draws up to five cards", (
   expect(state).toMatchObject({ passengers: value, turn: 2, phase: { name: "action" } });
   expect(state.hand).toHaveLength(5);
   expect(game.view(state, "a").fuel).toBe(7);
+});
+
+it("remembers in which order the cards of this turn were drawn", () => {
+  const { act, view } = table({ hand: ["fuel-3"], phase: { name: "board", dice: [{ value: 1, rerolled: false }] }, boneyard: ["fuel-1", "fuel-2", "switcheroo", "fuel-4", "sabotaged"] });
+  act({ type: "keep" });
+  expect(view()).toMatchObject({ turn: 2, hand: ["fuel-3", "fuel-4", "fuel-2"], crises: ["sabotaged", "switcheroo"] });
+  expect(view().drawn).toEqual(["sabotaged", "fuel-4", "switcheroo", "fuel-2"]);
 });
 
 it("makes you discard a card after doing nothing", () => {

@@ -18,6 +18,10 @@ export function useCurtain(): () => void {
   return useCallback(() => release.current?.(), []);
 }
 
+const UpContext = createContext(true);
+/** Whether players can see the board yet, for anything they should not miss at the start. */
+export const useCurtainUp = (): boolean => useContext(UpContext);
+
 /** Time for the message to appear, since the browser stands still while a big board is made. */
 const HEAD_START_MS = 60;
 /** Nobody should be stuck behind it if something goes wrong. */
@@ -97,7 +101,7 @@ export function Curtain({ heavy = false, title, icon, least = 0, children }: Cur
     <CurtainContext value={hold}>
       {stage !== "waiting" && (
         <Suspense fallback={heavy ? null : <CurtainText title={title} icon={icon} />}>
-          {children}
+          <UpContext value={stage === "gone"}>{children}</UpContext>
           <Mounted
             onMount={() => {
               mounted.current = true;

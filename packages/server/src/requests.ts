@@ -56,6 +56,11 @@ export const requestSchema: z.ZodType<Request> = z.discriminatedUnion("type", [
   z.object({ type: z.literal("closeRoom"), code: z.string().max(16) }),
   z.object({ type: z.literal("takeSeat"), playerId: id }),
   z.object({ type: z.literal("rename"), name }),
+  z.object({
+    type: z.literal("shareSteps"),
+    chapter: z.number().int(),
+    steps: z.array(z.union([z.literal("read"), z.literal("other"), z.object({ act: z.unknown() })])),
+  }),
   z.object({ type: z.literal("setSpectating"), spectating: z.boolean() }),
   z.object({ type: z.literal("setTeam"), playerId: id, team: z.number().int().min(0).max(99) }),
   z.object({ type: z.literal("act"), action: z.unknown(), stamp: z.string().max(100) }),

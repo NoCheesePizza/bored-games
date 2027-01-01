@@ -76,7 +76,7 @@ Change `state` directly. If `act` throws, the move is undone completely.
 | Everyone choosing at once | Return everyone who has not chosen yet |
 | Reactions or blocking | Return the players who may respond |
 | Several moves per turn | Keep returning the same player |
-| Hidden cards or roles | Leave them out of `view` for other viewers (`null` is a spectator) |
+| Hidden cards or roles | Leave them out of `view` for other players. `null` is someone only watching, who may see every hand |
 | Secretly acting players | Also write `visibleActive` |
 | Dice or shuffling | Use `ctx.random`, never `Math.random` |
 | Time limits | `ctx.setTimer` and `onTimer`. Start the name with `_` to hide the timer. |
@@ -175,7 +175,8 @@ updated, and reloads or connects by itself once they match.
 The host calls `startWalkthrough()` between games. `room.walkthrough` then has the `chapter` everyone is in and who it is
 `waitingFor`. Each player calls `finishChapter(chapter, last)`, and the room goes on when everyone connected has, or when
 the host passes `everyone`. Use `skipWalkthrough(true)` to leave it, and `false` to join in again. The lessons run in the
-browser with `Practice` from `@bored/engine`, so the server only knows the chapter.
+browser with `Practice` from `@bored/engine`, so the server only knows the chapter. Learners call `shareSteps` with what they did, and people who chose to watch get
+it in `steps`, to repeat it on their own screen.
 
 ## Totals
 

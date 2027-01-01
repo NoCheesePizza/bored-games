@@ -2,14 +2,14 @@ import {
   Block, CARD_HEIGHT, CARD_THICKNESS, CardThing, Cutout, Dial, Die, DropZone, FACE_DOWN, Hand, Label, Person, type PersonProps, Piece, Pile, Slab,
   Highlight, Table, useWide, type CardFinish, type CloseUpProps, type Face, type Item, type LitArea, type TableLight, type Vec3,
 } from "@bored/table";
-import { Button, Dialog, PictureGrid, Tray, useSoundWhen, type BoardProps } from "@bored/ui";
+import { Button, Dialog, PictureGrid, Tray, useCurtainUp, useSoundWhen, type BoardProps } from "@bored/ui";
 import {
-  faArrowRight, faArrowRotateRight, faBan, faBolt, faCheck, faDice, faEye, faFlagCheckered, faGasPump, faHand,
+  faArrowRight, faArrowRotateRight, faBan, faBolt, faCheck, faDice, faEye, faFlagCheckered, faForward, faGasPump, faHand,
   faPlane, faPlaneDeparture, faPlay, faPlus, faTrash,
 } from "@fortawesome/free-solid-svg-icons";
-import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { ASPHALT, Cabin, CABIN, Flight, RunwayLights, seatAt, Stamp, stampedFace, standFace, tarmacFace } from "./airport.js";
-import { canister, describe, DESTINATIONS, isFortune, type DestinationId } from "./cards.js";
+import { canister, describe, DESTINATIONS, isCrisis, isFortune, type DestinationId } from "./cards.js";
 import { CARD_WIDTH, fieldOf, makeLayout, row, type Layout } from "./layout.js";
 import { BACKS, faceOf, pictureOf } from "./pictures.js";
 import {
@@ -84,7 +84,53 @@ function useTrip(view: View) {
   return { trip, next, onDropped: (id: string) => (dropped.current = id) };
 }
 
-export default function Board(real: Props) {
+/** Before the first card of a turn. */
+const FIRST_MS = 500;
+const CARD_MS = 950;
+/** A crisis needs a moment to sink in. */
+const CRISIS_MS = 2000;
+const CARD_SECONDS = 0.7;
+
+/** Draws the cards of a new turn one by one. The rules have already drawn them all. */
+function useDeal(view: View) {
+  const ready = useCurtainUp();
+  const { turn } = view;
+  // The opening hand is dealt the same way.
+  const drawn = turn === 1 ? view.hand : view.drawn;
+  const [last, setLast] = useState(turn);
+  /** How many are on the table, or null once it is done. */
+  const [dealt, setDealt] = useState<number | null>(() => (turn === 1 && view.actions === 0 && view.drawn.length > 0 && view.drawn.every((id) => view.hand.includes(id)) ? 0 : null));
+  if (turn !== last) {
+    setLast(turn);
+    setDealt(turn === last + 1 && drawn.length > 0 ? 0 : null);
+  }
+  const newest = dealt ? drawn[dealt - 1]! : null;
+  useEffect(() => {
+    if (dealt === null || !ready) return;
+    const wait = newest === null ? FIRST_MS : isCrisis(newest) ? CRISIS_MS : CARD_MS;
+    const timer = setTimeout(() => setDealt(dealt < drawn.length ? dealt + 1 : null), wait);
+    return () => clearTimeout(timer);
+  }, [dealt, ready]);
+  // The same one until something changes, since `useTrip` compares it with the last one.
+  const before = useMemo((): View => {
+    if (dealt === null) return view;
+    const left = drawn.slice(dealt);
+    const seen = (id: string) => !left.includes(id);
+    return {
+      ...view,
+      phase: { name: "draw" },
+      hand: view.hand.filter(seen),
+      crises: view.crises.filter(seen),
+      boneyard: { count: view.boneyard.count + left.length, faceUp: [] },
+    };
+  }, [view, dealt]);
+  if (dealt === null) return { view, deal: null };
+  return { view: before, deal: { newest, dealt, count: drawn.length, skip: () => setDealt(null) } };
+}
+
+export default function Board(live: Props) {
+  const { view: shown, deal } = useDeal(live.view);
+  const real: Props = deal ? { ...live, view: shown, canAct: false } : live;
   const { trip, next, onDropped } = useTrip(real.view);
   const props: Props = trip ? { ...real, view: trip.before, canAct: false } : real;
   const { view } = props;
@@ -119,7 +165,7 @@ export default function Board(real: Props) {
         cardWidth={CARD_WIDTH}
         finish={props.looks.cards as CardFinish}
         closeUp={look?.ids.length === 1 ? closeUpOf({ ...props, id: look.ids[0]!, onClose: () => setLook(null) }) : null}
-        tray={trip ? <Tray title={`${trip.stage === "flying" ? "Flying to" : "Welcome to"} ${DESTINATIONS[trip.id].name}`} text={trip.stage === "flying" ? "Fasten your seat belts." : "Mind the gap."} /> : <Controls {...props} onChoose={() => setChoosing(true)} />}
+        tray={trip ? <Tray title={`${trip.stage === "flying" ? "Flying to" : "Welcome to"} ${DESTINATIONS[trip.id].name}`} text={trip.stage === "flying" ? "Fasten your seat belts." : "Mind the gap."} /> : deal ? <Dealing {...deal} /> : <Controls {...props} onChoose={() => setChoosing(true)} />}
       >
         <Everything {...props} lookAt={lookAt} trip={trip} onLanded={next} onDropped={onDropped} />
       </Table>
@@ -231,6 +277,20 @@ function Choice({ view, act, onClose }: Props & { onClose: () => void }) {
         </div>
       )}
     </Dialog>
+  );
+}
+
+/** While cards are being drawn. */
+function Dealing({ newest, dealt, count, skip }: { newest: string | null; dealt: number; count: number; skip: () => void }) {
+  const crisis = newest !== null && isCrisis(newest);
+  return (
+    <Tray title={crisis ? `Crisis: ${describe(newest).name}!` : "Drawing cards"} text={newest === null ? "What will it be?" : crisis ? describe(newest).text : `${dealt} of ${count}: ${describe(newest).name}`}>
+      {dealt < count && (
+        <Button icon={faForward} onClick={skip}>
+          Draw the rest
+        </Button>
+      )}
+    </Tray>
   );
 }
 
@@ -363,7 +423,7 @@ function Controls({ view, canAct, act, result, onChoose }: Props & { onChoose: (
   }
 }
 
-function Everything({ view, me, canAct, act, lookAt, trip, onLanded, onDropped }: Props & { lookAt: LookAt; trip: Trip | null; onLanded: () => void; onDropped: (id: string) => void }) {
+function Everything({ view, canAct, act, lookAt, trip, onLanded, onDropped }: Props & { lookAt: LookAt; trip: Trip | null; onLanded: () => void; onDropped: (id: string) => void }) {
   const layout = makeLayout(useWide());
   const { phase } = view;
   const can = (name: View["phase"]["name"]) => canAct && phase.name === name;
@@ -523,8 +583,8 @@ function Everything({ view, me, canAct, act, lookAt, trip, onLanded, onDropped }
         );
       })}
 
-      {/* The crisis lies on top of whatever is in effect. While drawing, all of them do. */}
-      {[...view.effects, ...(phase.name === "draw" ? view.crises : view.crises.slice(0, 1))].map((id, i, all) => {
+      {/* Crises lie on top of whatever is in effect, with the one that is happening on top. */}
+      {[...view.effects, ...view.crises.toReversed()].map((id, i, all) => {
         const [x, y, z] = play.at;
         return (
           <CardThing
@@ -533,6 +593,7 @@ function Everything({ view, me, canAct, act, lookAt, trip, onLanded, onDropped }
             face={faceOf(id)}
             back={BACKS.boneyard}
             from="boneyard"
+            seconds={CARD_SECONDS}
             position={[x + row(all.map(() => CARD_WIDTH * play.scale), play.width - 0.1).middles[i]!, y + i * CARD_THICKNESS * 1.2 + 0.02, z]}
             scale={play.scale}
             {...looking([id], describe(id).name, lookAt)}
@@ -588,7 +649,8 @@ function Everything({ view, me, canAct, act, lookAt, trip, onLanded, onDropped }
         onDrop={(item) => act({ type: "discard", card: item.data })}
       />
 
-      {me && <Hand back={BACKS.boneyard} accepts={(item) => can("draw") && item.kind === "deck"} onDrop={() => act({ type: "draw" })} onTap={({ id }) => lookAt("", [id])} cards={view.hand.map((id) => ({ id, face: faceOf(id), data: id, from: "boneyard", ...(canister(id) && { tag: `${canister(id)}` }) }))} />}
+      {/* Also for people watching, who cannot use the cards. */}
+      <Hand back={BACKS.boneyard} accepts={(item) => can("draw") && item.kind === "deck"} onDrop={() => act({ type: "draw" })} onTap={({ id }) => lookAt("", [id])} cards={view.hand.map((id) => ({ id, face: faceOf(id), data: id, from: "boneyard", seconds: CARD_SECONDS, ...(canister(id) && { tag: `${canister(id)}` }) }))} />
     </>
   );
 }

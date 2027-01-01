@@ -88,6 +88,8 @@ export interface HandCard {
   tag?: string;
   /** Where a new card comes from: a place, or the id of something on the table such as the deck. */
   from?: Vec3 | string;
+  /** How long it takes to get to its place. */
+  seconds?: number;
 }
 
 export interface HandProps {
@@ -196,6 +198,7 @@ export function Hand({ cards, back, kind = "card", accepts, onDrop, onTap }: Han
           tag: { text: card.tag, width: Math.min(0.36, showing * 0.9) },
         })}
         {...(card.from !== undefined && { from: card.from })}
+        {...(card.seconds !== undefined && { seconds: card.seconds })}
         // The hand floats in front of the camera, so its shadow would fall somewhere odd.
         shadow={active?.id === id && dragging}
         grab
@@ -223,6 +226,9 @@ export interface OtherHandProps {
   player: string;
   /** How many cards they hold. */
   count: number;
+  /** The cards themselves, if this player may see them because they are only watching. */
+  cards?: HandCard[] | null;
+  onTap?: (card: HandCard) => void;
   /** The first card. The others lie to its right. */
   position: Vec3;
   scale?: number;
@@ -236,8 +242,29 @@ export interface OtherHandProps {
 /** Slow enough to see where a card goes. */
 const TAKE_SECONDS = 0.9;
 
-/** Another player's cards, face down in a row. New ones slide in, and they stir under the mouse. */
-export function OtherHand({ player, count, position: [x, y, z], scale = 0.42, spacing = 0.32, back, arriving }: OtherHandProps) {
+/** Another player's cards in a row, face down unless `cards` shows them. New ones slide in, and they stir under the mouse. */
+export function OtherHand(props: OtherHandProps) {
+  const { cards, onTap, back, arriving, position: [x, y, z], scale = 0.42, spacing = 0.32 } = props;
+  if (!cards) return <HiddenHand {...props} />;
+  return cards.map((card, i) => (
+    <CardThing
+      key={card.id}
+      id={card.id}
+      data={card.data}
+      face={card.face}
+      {...(arriving?.from !== undefined && { from: arriving.from })}
+      kind="look"
+      grab={!!onTap}
+      {...(onTap && { onTap: () => onTap(card) })}
+      seconds={TAKE_SECONDS}
+      position={[x + i * spacing, y + CARD_THICKNESS * scale * i * 1.2, z]}
+      scale={scale}
+      {...(back && { back })}
+    />
+  ));
+}
+
+function HiddenHand({ player, count, position: [x, y, z], scale = 0.42, spacing = 0.32, back, arriving }: OtherHandProps) {
   const held = useRef<{ made: number; cards: { id: string; from?: Vec3 | string; face?: Face }[] }>({ made: 0, cards: [] });
   const { cards } = held.current;
   // Nobody knows which one was played, so the last one goes.

@@ -14,7 +14,9 @@ import { FinishContext, type CardFinish } from "./finish.js";
 import { LessonHighlight } from "./Highlight.js";
 import { NotePopup } from "./Note.js";
 import type { Face } from "./face.js";
+import type { Vec3 } from "./pose.js";
 import { TableContext, TableStore, useTable, useTableState } from "./store.js";
+import { Watching } from "./Watch.js";
 
 const { ACTION } = CameraControlsImpl;
 const FOV = 38;
@@ -45,6 +47,11 @@ export interface TableProps {
   closeUp?: CloseUpProps | null;
   /** For cards of an unusual shape. They are always 1.76 tall. */
   cardWidth?: number;
+  /**
+   * People watching see what players drag over the table. Needed if they see a player somewhere else than that player
+   * sees themselves: says where a drop zone of theirs is for someone watching.
+   */
+  seatOf?: (zone: string, player: string, wide: boolean) => Vec3 | null;
   /** What the cards feel like, usually a player's choice from the game's `looks`. */
   finish?: CardFinish;
 }
@@ -66,7 +73,7 @@ const styles = {
  * A table seen from above. Drag it to look around, pinch or scroll to zoom, and use two fingers or
  * the right mouse button to turn it.
  */
-export function Table({ home, places, field, tilt = 0.32, color = "#16302a", surface, sea, light, children, overlay, tray, closeUp, cardWidth = CARD_WIDTH, finish = "smooth" }: TableProps) {
+export function Table({ home, places, field, tilt = 0.32, color = "#16302a", surface, sea, light, children, overlay, tray, closeUp, cardWidth = CARD_WIDTH, finish = "smooth", seatOf }: TableProps) {
   const store = useMemo(() => new TableStore(), []);
   const { simpleGraphics } = usePrefs();
   const ready = useCurtain();
@@ -100,6 +107,7 @@ export function Table({ home, places, field, tilt = 0.32, color = "#16302a", sur
         </Canvas>
         {mood.corners > 0 && <div style={{ ...styles.corners, opacity: mood.corners }} />}
         <Controls store={store} places={places} />
+        <Watching seatOf={seatOf && ((zone, player) => seatOf(zone, player, store.wide))} />
         <NotePopup />
         {overlay && (
           <div style={styles.overlay}>
@@ -134,6 +142,7 @@ function Scene({ home, field, tilt, color, surface, sea, light, children }: Pick
   const element = useThree((s) => s.gl.domElement);
   const controls = useRef<CameraControls>(null);
   const wide = isWide(size);
+  table.wide = wide;
   table.camera = camera;
   table.element = element;
 

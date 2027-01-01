@@ -81,7 +81,7 @@ export interface GameDefinition<State extends object = any, Action = any, View =
 
   act(state: State, player: PlayerId, action: Action, ctx: GameContext<Config>): void;
 
-  /** What this viewer may see. `null` is a spectator. Leave hidden information out here. */
+  /** What this viewer may see. Leave other players' hidden information out here. `null` is someone only watching, who may see every hand. */
   view(state: State, viewer: PlayerId | null): View;
 
   /** Return a result once the game is over, otherwise null. */

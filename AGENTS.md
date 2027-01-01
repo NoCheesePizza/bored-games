@@ -80,7 +80,8 @@ or `games/destinationdash` for a single-player one on the table with picture car
 
 - Return `winners` from `result`, and `scores` if the game has them. The running totals use both. Do not
   build several rounds into a game just to add up points: players start another game from the room, and the room adds them up.
-- `view(state, null)` is what spectators and a shared TV see. Never put secrets in it.
+- `view(state, null)` is for people who are only watching. They see every hand, and what each player points at and drags,
+  so draw the hands for them too (`me` is null). Never show a hand to the other players.
 - Return everyone who may act from `activePlayers`, including people who may react out of turn.
 - If players stay active from one round to the next, return the round from `step`. Otherwise a move
   delayed by a bad connection can land in the wrong round.

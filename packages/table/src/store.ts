@@ -1,11 +1,11 @@
 import type { LitArea } from "./Highlight.js";
 import type { Note } from "./Note.js";
-import { playSound } from "@bored/ui";
+import { playSound, type Gesture, type GestureLink } from "@bored/ui";
 import type { CameraControls } from "@react-three/drei";
 import { createContext, useContext, useEffect, useSyncExternalStore, type RefObject } from "react";
 import { Plane, Raycaster, Vector2, Vector3, type Camera, type Object3D } from "three";
 import type { Area } from "./layout.js";
-import { copyPose, type Pose } from "./pose.js";
+import { copyPose, type Pose, type Vec3 } from "./pose.js";
 import { facingPlayer, type Turning } from "./turning.js";
 
 /** Something being held, or picked by tapping it. */
@@ -63,6 +63,12 @@ export interface TableState {
 
 /** How long a thing that disappeared is remembered, so it can reappear elsewhere and fly there. */
 const REMEMBER_MS = 1500;
+/** What a player who is being watched does with something. `to` is where they hold it, if that is over the table. */
+export interface Handled {
+  how: "hover" | "look" | "drag";
+  to: Vector3 | null;
+}
+
 /** Clears a full deck of cards. */
 const LIFT = 0.9;
 
@@ -83,6 +89,15 @@ export class TableStore {
   readonly hoverable = new Map<string, (pointer: Pointer) => number | null>();
   /** Where the mouse is, if there is one. */
   mouse: Pointer | null = null;
+  /** Where the thing being dragged is. `at` is null over the hand. */
+  holding: { over: string | null; at: Vector3 | null } | null = null;
+  /** Called with every movement of a dragged thing, and when it is let go. */
+  onHandle: () => void = () => {};
+  /** What everyone playing is doing, if this player is only watching. */
+  watched: GestureLink["watched"] = null;
+  /** See `WatchProps`. */
+  seatOf: ((zone: string, player: string) => Vec3 | null) | null = null;
+  wide = false;
   /** The note that the finger now on the screen has closed. */
   closedNote: Note | null = null;
   /** How the card floating in front of the player is turned. */
@@ -180,16 +195,42 @@ export class TableStore {
   hover(item: Item, pointer: Pointer): void {
     this.unpoint();
     const found = this.zoneAt(item, pointer);
+    this.holding = { over: found?.zone.id ?? null, at: this.inHand(pointer) ? null : this.project(pointer) };
     this.set({
       active: item,
       dragging: true,
       over: found?.verdict === true ? found.zone.id : null,
       reason: typeof found?.verdict === "string" ? found.verdict : null,
     });
+    this.onHandle();
+  }
+
+  /** What a player who is being watched does with this, or null. */
+  handled(id: string): Handled | null {
+    if (!this.watched) return null;
+    for (const [player, { hover, look, drag }] of this.watched()) {
+      if (drag?.id === id) {
+        const at = this.#watchedPlace(player, drag);
+        return { how: "drag", to: at && new Vector3(at[0], at[1] + LIFT, at[2]) };
+      }
+      if (look === id) return { how: "look", to: null };
+      if (hover === id) return { how: "hover", to: null };
+    }
+    return null;
+  }
+
+  #watchedPlace(player: string, { over, at, wide }: NonNullable<Gesture["drag"]>): Vec3 | null {
+    if (!at) return null;
+    if (this.seatOf) return over === null ? null : this.seatOf(over, player);
+    if (wide === this.wide) return [at[0], 0, at[1]];
+    // Laid out differently here, so all that counts is which place it is over.
+    return (over && this.zones.get(over)?.area?.().position) || null;
   }
 
   letGo(): void {
+    this.holding = null;
     this.set({ active: null, dragging: false, over: null, reason: null });
+    this.onHandle();
   }
 }
 

@@ -5,6 +5,7 @@ import { RuleError, type GameDefinition, type PlayerId } from "@bored/engine";
 import { OUTDATED } from "@bored/protocol";
 import type {
   ClientToServerEvents,
+  Gesture,
   NoRoomReason,
   Request,
   Response,
@@ -234,6 +235,14 @@ export function createGameServer(options: GameServerOptions): GameServer {
     }
   }
 
+  /** Shows people who are watching what a player is doing. */
+  function passOn(room: Room, from: PlayerId, gesture: Gesture | null): void {
+    for (const id of room.memberIds) {
+      const watcher = players.get(id);
+      if (watcher?.room === room && room.canWatch(id, from)) watcher.socket?.emit("gesture", from, gesture);
+    }
+  }
+
   /** Close rooms that everyone has left, but give disconnected people time to come back. */
   function checkEmpty(room: Room): void {
     clearTimeout(emptyTimers.get(room));
@@ -351,6 +360,8 @@ export function createGameServer(options: GameServerOptions): GameServer {
         return room.takeSeat(player.id, request.playerId);
       case "rename":
         return room.rename(player.id, request.name);
+      case "shareSteps":
+        return room.shareSteps(player.id, request.chapter, request.steps);
       case "setSpectating":
         return room.setSpectating(player.id, request.spectating);
       case "setTeam":
@@ -476,12 +487,17 @@ export function createGameServer(options: GameServerOptions): GameServer {
       if (typeof reply === "function") reply();
     });
 
+    socket.on("gesture", (gesture) => {
+      if (self.socket === socket && self.room) passOn(self.room, id, gesture);
+    });
+
     socket.on("disconnect", () => {
       // A newer connection has taken over, so the player is not actually gone.
       if (self.socket !== socket) return;
       self.socket = null;
       const room = self.room;
       if (room) {
+        passOn(room, id, null);
         room.setConnected(id, false);
         checkEmpty(room);
       }

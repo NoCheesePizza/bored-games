@@ -17,6 +17,7 @@ import {
   looksOf,
 } from "./context.js";
 import { Curtain } from "./Curtain.js";
+import { GestureProvider, type GestureLink } from "./gestures.js";
 import { PersonalSettingsDialog } from "./PersonalSettings.js";
 import { SeatChoice } from "./SeatChoice.js";
 import { TotalsPanel } from "./TotalsPanel.js";
@@ -59,6 +60,13 @@ export function Play({ room, ui, onClose }: { room: RoomSnapshot; ui: GameUI; on
     result: game.result,
     totals: room.totals,
     looks: looksOf(ui, usePrefs()),
+  };
+
+  const isWatched = board.me !== null && room.members.some((m) => m.connected && !game.players.includes(m.id));
+  const gestures: GestureLink = {
+    share: isWatched ? client.shareGesture : null,
+    watched: board.me === null ? client.getGestures : null,
+    players,
   };
 
   useSoundWhen("turn", board.canAct, { atStart: true });
@@ -137,7 +145,9 @@ export function Play({ room, ui, onClose }: { room: RoomSnapshot; ui: GameUI; on
       <main className="bg-stage">
         <BoardGuard>
           <Curtain heavy={ui.edgeToEdge} icon={ui.icon} title={room.gameInfo.name}>
-            <ui.Board {...board} />
+            <GestureProvider value={gestures}>
+              <ui.Board {...board} />
+            </GestureProvider>
           </Curtain>
         </BoardGuard>
       </main>

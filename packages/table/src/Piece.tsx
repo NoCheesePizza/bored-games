@@ -142,9 +142,17 @@ export function Piece({ id, position, kind = "piece", data, grab = true, onTap, 
     const b = body.current;
     if (!b) return;
     const delta = Math.min(frame, 0.05);
-    if (mode.current === "held" && drag.held.current) {
+    const carriedTo = drag.held.current ? null : table.handled(id)?.to;
+    if (carriedTo && mode.current !== "held") {
+      speed.current.set(0, 0, 0);
+      goTo("held");
+    }
+    // Another player has let it go.
+    if (mode.current === "held" && !carriedTo && !drag.held.current) goTo("walk");
+    const holding = carriedTo ?? (drag.held.current && table.heldPosition(drag.held.current));
+    if (mode.current === "held" && holding) {
       const at = new Vector3().copy(b.translation() as Vector3);
-      const next = at.clone().lerp(table.heldPosition(drag.held.current), 1 - Math.exp(-20 * delta));
+      const next = at.clone().lerp(holding, 1 - Math.exp((carriedTo ? -11 : -20) * delta));
       speed.current.lerp(next.clone().sub(at).divideScalar(Math.max(delta, 0.004)), 0.35);
       b.setNextKinematicTranslation(next);
       // Swings as if held by the head.

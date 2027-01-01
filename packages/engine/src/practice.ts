@@ -63,6 +63,9 @@ const same = (a: unknown, b: unknown): boolean => {
   return keys.length === Object.keys(two).length && keys.every((key) => key in two && same(one[key], two[key]));
 };
 
+/** Something a learner did. Repeating all of them gives the same practice game again, for someone watching. */
+export type PracticeStep = "read" | "other" | { act: unknown };
+
 /** One player going through one chapter. Runs in the browser. Nothing here has a time limit. */
 export class Practice {
   readonly chapter: Chapter;
@@ -71,6 +74,8 @@ export class Practice {
   readonly #anytime: (action: unknown) => boolean;
   readonly #session: GameSession;
   #at = 0;
+  /** Everything so far, in order. */
+  readonly steps: PracticeStep[] = [];
   #waiting: NonNullable<Lesson["first"]>[number][];
 
   constructor({ rules, config = rules.defaultConfig, others = [], anytime, chapters }: Walkthrough, chapter: number, me: PlayerId) {
@@ -120,12 +125,23 @@ export class Practice {
   /** The next move of a pretend player. */
   playOther(): void {
     const next = this.#waiting.shift();
-    if (next) this.#session.act(next.player, next.action);
+    if (!next) return;
+    this.#session.act(next.player, next.action);
+    this.steps.push("other");
   }
 
   /** Goes on after reading. */
   read(): void {
-    if (this.reading && !this.watching) this.#next();
+    if (!this.reading || this.watching) return;
+    this.steps.push("read");
+    this.#next();
+  }
+
+  /** Does what somebody else did in their own practice game. */
+  repeat(step: PracticeStep): void {
+    if (step === "read") this.read();
+    else if (step === "other") this.playOther();
+    else this.act(step.act);
   }
 
   /** Throws a RuleError for any move but the one being taught. */
@@ -140,6 +156,7 @@ export class Practice {
       throw new RuleError(lesson.hint ?? NOT_NOW);
     }
     this.#session.act(this.#me, action);
+    this.steps.push({ act: action });
     if (good && (!lesson.until || lesson.until(this.snapshot.view, action))) this.#next();
   }
 

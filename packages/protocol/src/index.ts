@@ -1,4 +1,4 @@
-import type { GameSnapshot, PlayerId, SessionSave } from "@bored/engine";
+import type { GameSnapshot, PlayerId, PracticeStep, SessionSave } from "@bored/engine";
 
 export interface GameInfo {
   id: string;
@@ -54,6 +54,8 @@ export interface WalkthroughStatus {
   skipped: PlayerId[];
   /** Who still has to finish. */
   waitingFor: PlayerId[];
+  /** What everyone has done in this chapter, to follow along. Only sent to people who chose to watch. */
+  steps: Record<PlayerId, PracticeStep[]>;
 }
 
 export type RoomStatus = "lobby" | "playing" | "finished";
@@ -164,6 +166,8 @@ export type Request =
   | { type: "offerSave"; save: RoomSave; stoppedAt: number }
   /** This player has finished a chapter. The host can also move on without waiting for the others. */
   | { type: "finishChapter"; chapter: number; last: boolean; everyone: boolean }
+  /** Everything this player has done in a chapter so far. */
+  | { type: "shareSteps"; chapter: number; steps: PracticeStep[] }
   /** Leaves the walkthrough, or joins in again. */
   | { type: "skipWalkthrough"; skip: boolean }
   // Host only
@@ -179,6 +183,23 @@ export type Request =
   | { type: "skipTurn"; playerId: PlayerId }
   | { type: "kick"; playerId: PlayerId }
   | { type: "makeHost"; playerId: PlayerId };
+
+/** What a player is doing with their mouse or finger right now, for people who are watching. Never saved. */
+export interface Gesture {
+  /** The id of the thing under their mouse, or that they have picked. */
+  hover: string | null;
+  /** The card they are looking at up close. */
+  look: string | null;
+  drag: {
+    id: string;
+    /** The place under it, where it could be dropped. */
+    over: string | null;
+    /** Where it is on the table. Null while it is still in their hand. */
+    at: [x: number, z: number] | null;
+    /** Whether their table is laid out for a wide screen. On another layout, `at` means nothing. */
+    wide: boolean;
+  } | null;
+}
 
 /** Refuses a connection from a website that was built from different code than the server. */
 export const OUTDATED = "outdated";
@@ -199,6 +220,8 @@ export interface ClientToServerEvents {
   /** `id` lets the server recognise a request that was sent again after a reconnect. */
   request(id: string, request: Request, reply: (response: Response) => void): void;
   probe(reply: () => void): void;
+  /** Null when they are doing nothing. Only passed on to people watching. */
+  gesture(gesture: Gesture | null): void;
 }
 
 export interface ServerToClientEvents {
@@ -210,6 +233,8 @@ export interface ServerToClientEvents {
   games(games: GameInfo[], version?: string): void;
   /** Every room, newest first. Sent to people who are not in one, whenever it changes. */
   rooms(rooms: RoomListing[]): void;
+  /** What one of the players is doing. Only sent to people watching. */
+  gesture(player: PlayerId, gesture: Gesture | null): void;
   /** The same player connected from somewhere else. */
   replaced(): void;
 }

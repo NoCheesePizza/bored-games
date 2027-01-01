@@ -3,6 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { MathUtils, type Group } from "three";
 import { useDrag } from "./drag.js";
+import { CARD_HEIGHT } from "./parts.js";
 import { copyPose, easeOut, makePose, springOut, type Pose, type Vec3 } from "./pose.js";
 import { useNamed, useTable, type Pointer, type Zone } from "./store.js";
 
@@ -13,6 +14,11 @@ const SETTLE_MS = 1500;
 const HEARD_DISTANCE = 1;
 const TWIRL_SECONDS = 0.55;
 const SPRING_SECONDS = 0.26;
+/** How far something rises when a player who is being watched points at it or looks at it. */
+const RAISED = { hover: 1, look: 1.8, drag: 1.4 };
+const RAISE_ON_TABLE = 0.3;
+/** In the hand it slides up, as a share of its height. */
+const RAISE_IN_HAND = 0.3;
 const SHAKE_SECONDS = 0.6;
 
 export interface ThingProps {
@@ -104,6 +110,10 @@ export function Thing(props: ThingProps) {
     if (shakeKey !== null) shaking.current = -(latest.current.shake?.delay ?? 0);
   }, [shakeKey]);
 
+  /** Another player is dragging it around. */
+  const carried = useRef(false);
+  const raised = useRef(0);
+
   const release = (zone: Zone | null) => {
     const m = motion.current;
     if (!m) return;
@@ -152,16 +162,21 @@ export function Thing(props: ThingProps) {
       m.now = table.recall(id) ?? m.now;
       glide();
     }
-    if (drag.held.current) {
-      const pointer = drag.held.current;
+    const pointer = drag.held.current;
+    const handled = pointer ? null : table.handled(id);
+    const carriedTo = handled?.to;
+    if (carried.current && !carriedTo) glide();
+    carried.current = !!carriedTo;
+    if (pointer || carriedTo) {
       const turned = makePose([0, 0, 0], rotation);
-      let goal: Pose = { ...turned, position: table.heldPosition(pointer) };
-      if (table.inHand(pointer) && table.hand) {
+      let goal: Pose = { ...turned, position: carriedTo ?? table.heldPosition(pointer!) };
+      if (pointer && table.inHand(pointer) && table.hand) {
         goal = table.hand.poseAt(pointer);
         // Not the player's card, so they do not get to see its other side.
         if (toy) goal.quaternion.multiply(turned.quaternion);
       }
-      const amount = 1 - Math.exp(-22 * delta);
+      // Others hear about it in steps, which this smooths out.
+      const amount = 1 - Math.exp((carriedTo ? -11 : -22) * delta);
       const before = m.now.position.clone();
       m.now.position.lerp(goal.position, amount);
       m.now.quaternion.slerp(goal.quaternion, amount);
@@ -198,6 +213,13 @@ export function Thing(props: ThingProps) {
       group.current.rotateY((latest.current.shake?.strength ?? 0) * Math.sin(time * 34) * Math.exp(-time * 7));
     }
     group.current.scale.setScalar(m.now.scale);
+    const raise = handled && !carriedTo ? RAISED[handled.how] : 0;
+    raised.current += (raise - raised.current) * (1 - Math.exp(-14 * delta));
+    if (raised.current > 0.01) {
+      if (props.pose) group.current.translateZ(-CARD_HEIGHT * RAISE_IN_HAND * raised.current * m.now.scale);
+      else group.current.position.y += RAISE_ON_TABLE * raised.current;
+      group.current.scale.multiplyScalar(1 + 0.08 * raised.current);
+    }
     table.remember(id, m.now);
   });
 

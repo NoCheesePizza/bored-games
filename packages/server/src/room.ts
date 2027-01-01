@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { GameSession, replaceInSave, type GameDefinition, type PlayerId, type SessionSave } from "@bored/engine";
+import { GameSession, replaceInSave, type GameDefinition, type PlayerId, type PracticeStep, type SessionSave } from "@bored/engine";
 import type { GameInfo, Remembered, RoomListing, RoomMember, RoomSave, RoomSnapshot, RoomStatus, SaveUpdate, Totals } from "@bored/protocol";
 import { RequestError } from "./errors.js";
 
@@ -13,7 +13,13 @@ export function gameInfo({ id, name, minPlayers, maxPlayers, onSkip, onLeave }: 
   return { id, name, minPlayers, maxPlayers, canSkip: !!onSkip, canLeave: !!onLeave };
 }
 
-const inChapter = (chapter: number) => ({ chapter, last: false, done: new Set<PlayerId>(), skipped: new Set<PlayerId>() });
+const inChapter = (chapter: number) => ({
+  chapter,
+  last: false,
+  done: new Set<PlayerId>(),
+  skipped: new Set<PlayerId>(),
+  steps: new Map<PlayerId, PracticeStep[]>(),
+});
 
 type Member = Omit<RoomMember, "seatOpen">;
 
@@ -38,7 +44,7 @@ export class Room {
   /** Who has to be back for a paused game to resume by itself. Nobody can do that if someone paused on purpose. */
   #resumeWhen: "all" | "any" | null = null;
 
-  #walkthrough: { chapter: number; last: boolean; done: Set<PlayerId>; skipped: Set<PlayerId> } | null = null;
+  #walkthrough: ReturnType<typeof inChapter> | null = null;
 
   /** By game id. */
   #totals: Record<string, Totals> = {};
@@ -220,6 +226,13 @@ export class Room {
     };
   }
 
+  /** Whether one person gets to see what another is doing. In a walkthrough, only those who chose to watch do. */
+  canWatch(watcher: PlayerId, player: PlayerId): boolean {
+    if (this.#walkthrough) return watcher !== player && this.#members.get(watcher)!.spectating;
+    const players = this.#session?.players ?? [];
+    return players.includes(player) && !players.includes(watcher);
+  }
+
   snapshot(viewer: PlayerId): RoomSnapshot {
     this.#countResult();
     const totals = this.#totals[this.#definition.id];
@@ -238,6 +251,7 @@ export class Room {
         done: [...this.#walkthrough.done],
         skipped: [...this.#walkthrough.skipped],
         waitingFor: this.#learners,
+        steps: this.#members.get(viewer)?.spectating ? Object.fromEntries(this.#walkthrough.steps) : {},
       },
       notice: this.#notice,
       canContinue: this.#stopped !== null,
@@ -485,8 +499,15 @@ export class Room {
     this.hooks.onChange();
   }
 
+  shareSteps(id: PlayerId, chapter: number, steps: PracticeStep[]): void {
+    if (this.#walkthrough?.chapter !== chapter) return;
+    this.#walkthrough.steps.set(id, steps);
+    this.hooks.onChange();
+  }
+
   skipWalkthrough(id: PlayerId, skip: boolean): void {
     if (!this.#walkthrough) return;
+    this.#walkthrough.steps.delete(id);
     if (skip) this.#walkthrough.skipped.add(id);
     else this.#walkthrough.skipped.delete(id);
     this.#nextChapterIfReady();

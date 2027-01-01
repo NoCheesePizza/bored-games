@@ -351,7 +351,7 @@ const capital = (word: string) => word[0]!.toUpperCase() + word.slice(1);
 const placeOf = (cell: number, y = TILE_HEIGHT): Vec3 => hexPlace(CELLS[cell]!, RADIUS, y);
 const beside = ([x, y, z]: Vec3, dx: number, dz: number): Vec3 => [x + dx, y, z + dz];
 
-function Everything({ view, me, canAct, act, draft, setDraft, look }: Props & Local) {
+function Everything({ view, canAct, act, draft, setDraft, look }: Props & Local) {
   const layout = makeLayout(useWide());
   const { phase, tiles, season } = view;
   const { item } = usePicked();
@@ -604,13 +604,12 @@ function Everything({ view, me, canAct, act, draft, setDraft, look }: Props & Lo
         <Label text={phase.name === "market" ? `End of year ${view.year}` : `${NAMES[season]}, year ${view.year}`} width={3.3} height={0.85} color="#fff6dc" position={beside(layout.season, 0, 0)} />
       )}
 
-      {me && (
-        <Hand
-          back={CARD_BACK}
-          onTap={({ id }) => look({ card: id })}
-          cards={view.hand.filter((id) => id !== draft?.card).map((id) => ({ id, data: id, face: faceOf(view, id) }))}
-        />
-      )}
+      {/* Also for people watching, who cannot use the cards. */}
+      <Hand
+        back={CARD_BACK}
+        onTap={({ id }) => look({ card: id })}
+        cards={view.hand.filter((id) => id !== draft?.card).map((id) => ({ id, data: id, face: faceOf(view, id) }))}
+      />
     </>
   );
 }

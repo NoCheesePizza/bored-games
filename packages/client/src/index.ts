@@ -1,9 +1,10 @@
-import type { PlayerId } from "@bored/engine";
+import type { PlayerId, PracticeStep } from "@bored/engine";
 import { OUTDATED } from "@bored/protocol";
 import type {
   ClientToServerEvents,
   ErrorCode,
   GameInfo,
+  Gesture,
   NoRoomReason,
   Request,
   Response,
@@ -104,6 +105,8 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
   /** The room that knows what this player remembers. A restored room has to be told again. */
   #sharedWith: string | null = null;
   readonly #id: PlayerId;
+  /** Apart from the state, since it changes many times a second. */
+  #gestures: ReadonlyMap<PlayerId, Gesture> = new Map();
   #clockOffset = 0;
   #probing = false;
   #roomUid: string | null = null;
@@ -163,6 +166,12 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
     this.#socket.on("rooms", (rooms) => this.#set({ rooms }));
     this.#socket.on("save", (update) => this.#onSave(update));
     this.#socket.on("remembered", (remembered) => this.#memory.add(remembered));
+    this.#socket.on("gesture", (player, gesture) => {
+      const next = new Map(this.#gestures);
+      if (gesture) next.set(player, gesture);
+      else next.delete(player);
+      this.#gestures = next;
+    });
     this.#socket.on("replaced", () => {
       this.#set({ status: "replaced" });
       this.#rejectAll(new GameError("replaced", "You are playing in another tab"));
@@ -172,6 +181,7 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
       const { status } = this.#state;
       if (status === "replaced" || status === "closed" || status === "updating") return;
       this.#noteStopped();
+      this.#gestures = new Map();
       this.#set({ status: "reconnecting" });
       // The library only reconnects by itself when the server did not close the connection.
       if (reason === "io server disconnect") this.#socket.connect();
@@ -207,6 +217,8 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
   /** The room goes on to the next chapter once everyone has finished this one, or right away for `everyone`. */
   finishChapter = (chapter: number, last: boolean, everyone = false) =>
     this.#request({ type: "finishChapter", chapter, last, everyone });
+  /** Lets people who chose to watch follow along, in `room.walkthrough.steps`. */
+  shareSteps = (chapter: number, steps: PracticeStep[]) => this.#request({ type: "shareSteps", chapter, steps });
   skipWalkthrough = (skip: boolean) => this.#request({ type: "skipWalkthrough", skip });
   start = () => this.#request({ type: "start" });
   /** Sets everyone's totals for the current game back to nothing. */
@@ -264,6 +276,14 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
   act = (action: Action) =>
     this.#request({ type: "act", action, stamp: this.#state.room?.game?.stamp ?? "" });
 
+  /** Shows people watching what this player is doing. Lost while offline, since it would be old news afterwards. */
+  shareGesture = (gesture: Gesture | null): void => {
+    if (this.#socket.connected) this.#socket.emit("gesture", gesture);
+  };
+
+  /** While watching: what each player is doing right now. Changes too often to be part of the state, so look at it in every frame. */
+  getGestures = (): ReadonlyMap<PlayerId, Gesture> => this.#gestures;
+
   /** Milliseconds left on a game timer, corrected for this device's clock, or null if it is not running. */
   timeLeft = (name: string): number | null => {
     const timer = this.#state.room?.game?.timers.find((t) => t.name === name);
@@ -319,6 +339,8 @@ export class GameClient<View = unknown, Action = unknown, Config = unknown> {
 
   #onRoom(update: RoomUpdate): void {
     const previous = this.#state;
+    const { game, walkthrough } = update.room ?? {};
+    if (!walkthrough && (!game || game.players.includes(update.you))) this.#gestures = new Map();
     const wasInRoom = previous.room !== null || this.#storage.getItem(this.#inRoomKey) !== null;
     if (update.room) this.#storage.setItem(this.#inRoomKey, "yes");
     else this.#storage.removeItem(this.#inRoomKey);

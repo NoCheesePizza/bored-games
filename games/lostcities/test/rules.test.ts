@@ -48,6 +48,12 @@ describe("setup", () => {
     expect(view.tiles.filter((t) => t.tile.kind === "arrow")).toHaveLength(9);
   });
 
+  it("shows every hand to people watching, and only to them", () => {
+    const g = game((s) => (s.seats.a!.hand = [card("red", 3)]));
+    expect(see(g, null).view.seats.a!.hand).toEqual([card("red", 3)]);
+    for (const player of ["a", "b"]) expect(Object.values(see(g, player).view.seats).map((seat) => seat.hand)).toEqual([null, null]);
+  });
+
   it("hides hands from everyone else", () => {
     const g = game((s) => (s.seats.a!.hand = [card("red", 3)]));
     expect(JSON.stringify(see(g, "b"))).not.toContain("red-3a");

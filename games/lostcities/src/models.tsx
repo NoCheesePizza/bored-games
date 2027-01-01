@@ -327,10 +327,10 @@ export function ExplorerBody({ color, researcher }: { color: string; researcher:
               <meshStandardMaterial color={BRASS} metalness={0.5} roughness={0.35} />
             </mesh>
           ))}
-          {/* In front of the lamp, so that it does not burn out the coat. */}
-          {lit && <Lamp position={[0.2, 0.1, 0.62]} color={color} intensity={4.5} distance={2.6} flicker={0.2} />}
         </group>
       )}
+      {/* In the middle of the coat, which it cannot light from the inside. What is left is an even pool around their feet. */}
+      {lit && <Lamp position={[0, 0.4, 0]} color={color} intensity={2.2} distance={1.5} flicker={0.2} />}
     </group>
   );
 }

@@ -35,21 +35,32 @@ const DISCARD_SCALE = 0.74;
 export default function Board(props: Props) {
   const { view, canAct, act, me, players } = props;
   const others = players.filter((p) => p.id !== me);
+  const watching = me === null;
   const [looking, setLooking] = useState<Card | null>(null);
   // Crossing a bridge brings the end closer, and an arrow is a bonus.
   useSoundWhen("chime", view.crossings.length);
   useSoundWhen("chime", canAct && (view.phase.name === "arrow" || view.phase.name === "city"));
   return (
     <Table
-      home={(wide) => makeLayout(wide).home}
+      home={(wide) => makeLayout(wide, watching).home}
       tilt={(wide) => (wide ? 0.55 : 0.4)}
       light={NIGHT}
       finish={props.looks.cards as CardFinish}
       color="#2b1b10"
       surface={planksFace}
       places={(wide) =>
-        others.map((p, i) => ({ label: p.name, area: makeLayout(wide).area(i, others.length) }))
+        others.map((p, i) => ({ label: p.name, area: makeLayout(wide, watching).area(i, others.length) }))
       }
+      {...(watching && { seatOf: (zone: string, player: string, wide: boolean) => {
+        const layout = makeLayout(wide);
+        const [kind, color, stone] = zone.split("-") as [string, Color, string?];
+        if (kind === "stone") return layout.stone(color, Number(stone));
+        if (kind === "discard") return layout.discard(color);
+        const seat = view.seats[player];
+        if (kind !== "lane" || !seat) return null;
+        const count = seat.columns[color].length;
+        return columnPlace(layout.areaCentre(others.findIndex((p) => p.id === player), others.length), color, count, count + 1);
+      } })}
       overlay={canAct && <Instructions {...props} />}
       closeUp={looking && closeUpOf({ ...props, card: looking, onClose: () => setLooking(null) })}
     >
@@ -130,7 +141,7 @@ function Instructions({ view, me, act }: Props) {
 
 function Everything(props: Props & { others: PlayerInfo[]; look: (card: Card) => void }) {
   const { view, me, canAct, act, others } = props;
-  const layout = makeLayout(useWide());
+  const layout = makeLayout(useWide(), me === null);
   const { phase } = view;
   const drawing = canAct && phase.name === "draw";
   const turn = view.order[view.turn % view.order.length]!;
@@ -180,7 +191,7 @@ function Everything(props: Props & { others: PlayerInfo[]; look: (card: Card) =>
         </>
       )}
       {others.map((p, i) => (
-        <OtherPlayer key={p.id} player={p} view={view} centre={layout.areaCentre(i, others.length)} />
+        <OtherPlayer key={p.id} player={p} view={view} look={props.look} layout={layout} centre={layout.areaCentre(i, others.length)} />
       ))}
 
       <Label
@@ -450,18 +461,29 @@ function drawnFrom(before: View, now: View): { from: string; face?: Face } {
   return card ? { from: card.id, face: cardFace(card) } : { from: "deck" };
 }
 
+/** Where a card lies on another player's side of the table. */
+const columnPlace = ([x, , z]: Vec3, color: Color, index: number, count: number): Vec3 => [
+  x - 2.3 + COLORS.indexOf(color) * 1.0,
+  0.04 + index * 0.02,
+  z - 0.6 + index * Math.min(0.3, 1 / Math.max(1, count - 1)),
+];
+
 /** Another player's side of the table: their cards, explorers waiting to set off, and treasure. */
-function OtherPlayer({ player, view, centre: [x, , z] }: { player: PlayerInfo; view: View; centre: Vec3 }) {
+function OtherPlayer({ player, view, centre, look, layout }: { player: PlayerInfo; view: View; centre: Vec3; look: (card: Card) => void; layout: Layout }) {
+  const [x, , z] = centre;
   const seat = view.seats[player.id]!;
   const color = useColor(player.color);
   const before = useRef(view);
   useEffect(() => void (before.current = view), [view]);
   return (
     <>
-      <Slab size={[6.2, 4.4]} thickness={0.02} radius={0.3} color="#3a2418" position={[x, 0, z]} />
+      <Slab {...layout.side(centre)} thickness={0.02} radius={0.3} color="#3a2418" />
       <Label text={player.name} width={2.4} height={0.5} color={INK} background={color} position={[x - 1.7, 0.04, z - 1.8]} />
-      <OtherHand player={player.id} count={seat.cards} position={[x + 0.2, 0.03, z - 1.75]} arriving={drawnFrom(before.current, view)} />
-      {COLORS.flatMap((path, column) =>
+      <OtherHand
+        {...(seat.hand ? { scale: 0.72, spacing: Math.min(0.9, 5 / Math.max(1, seat.cards - 1)), position: [x - 2.5, 0.03, z - 2.95] as Vec3 } : { position: [x + 0.2, 0.03, z - 1.75] as Vec3 })}
+        player={player.id} count={seat.cards} cards={seat.hand?.map((card) => ({ id: card.id, face: cardFace(card), data: card })) ?? null} onTap={(card) => look(card.data as Card)}
+        arriving={drawnFrom(before.current, view)} />
+      {COLORS.flatMap((path) =>
         seat.columns[path].map((card, i, all) => (
           <CardThing
             key={card.id}
@@ -469,11 +491,7 @@ function OtherPlayer({ player, view, centre: [x, , z] }: { player: PlayerInfo; v
             face={cardFace(card)}
             from={[x + 1.5, 0.4, z - 1.75]}
             scale={0.72}
-            position={[
-              x - 2.3 + column * 1.0,
-              0.04 + i * 0.02,
-              z - 0.6 + i * Math.min(0.3, 1 / Math.max(1, all.length - 1)),
-            ]}
+            position={columnPlace(centre, path, i, all.length)}
           />
         )),
       )}

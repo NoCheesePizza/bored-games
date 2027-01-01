@@ -24,6 +24,7 @@ function arrange(state: State, { hand, next, open, crises = [], log = [] }: Star
   state.map = map.filter((id) => !open.includes(id) && !log.includes(id));
   state.phase = { name: crises.length > 0 ? "crisis" : "action" };
   state.news = [];
+  state.drawn = [];
 }
 
 export const walkthrough = defineWalkthrough({

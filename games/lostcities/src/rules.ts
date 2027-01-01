@@ -367,7 +367,8 @@ export const lostcities = defineGame({
     seats: Object.fromEntries(
       state.order.map((id) => {
         const { hand, columns, artifacts, points } = state.seats[id]!;
-        return [id, { cards: hand.length, columns, artifacts, points, score: score(state, id) }];
+        // People watching see every hand. Nobody else sees anyone's.
+        return [id, { cards: hand.length, hand: viewer === null ? hand : null, columns, artifacts, points, score: score(state, id) }];
       }),
     ),
     explorers: state.explorers,

@@ -108,6 +108,8 @@ interface State {
   played: number;
   /** What just happened, if the player might miss it. */
   news: string[];
+  /** Everything drawn at the start of this turn, in order. Older saves do not have it. */
+  drawn?: string[];
 }
 type Ctx = GameContext<Config>;
 
@@ -156,6 +158,7 @@ function drawCards(state: State, ctx: Ctx, most: number): void {
     if (!drawn) return;
     state.faceUp = Math.max(0, state.faceUp - 1);
     (isCrisis(drawn) ? state.crises : state.hand).push(drawn);
+    (state.drawn ??= []).push(drawn);
   }
 }
 
@@ -175,6 +178,7 @@ function drawSafely(state: State, ctx: Ctx): void {
     drawCards(state, ctx, HAND_SIZE);
   } while (state.crises.length > 0);
   if (drawn.length === 0) return;
+  state.drawn = state.drawn!.filter((id) => !drawn.includes(id));
   state.boneyard.push(...drawn);
   shuffleBoneyard(state, ctx);
   state.news.push(`You drew ${drawn.length === 1 ? "a crisis" : `${drawn.length} crises`}, but your first turn is safe. Back into the Boneyard!`);
@@ -193,6 +197,7 @@ function beginTurn(state: State, ctx: Ctx): void {
   ++state.turn;
   state.actions = 0;
   state.played = 0;
+  state.drawn = [];
   if (state.turn === 1) drawSafely(state, ctx);
   else drawCards(state, ctx, HAND_SIZE);
   if (inEffect(state, "avarice")) drawOrStop(state);
@@ -627,6 +632,7 @@ export const destinationdash = defineGame({
     actions: state.actions,
     choices: choices(state),
     news: state.news,
+    drawn: state.drawn ?? [],
   }),
 
   result: ({ phase, player, log }) => {

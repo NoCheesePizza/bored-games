@@ -17,9 +17,9 @@ const across = (color: Color) => (COLORS.indexOf(color) - 2) * PITCH;
 
 /**
  * Where everything goes. On a tall screen the paths lead away from the player, and on a wide one
- * they run from left to right.
+ * they run from left to right. People watching see every hand, in an extra row behind each player's side.
  */
-export function makeLayout(wide: boolean) {
+export function makeLayout(wide: boolean, watching = false) {
   /** `u` is along the paths and `v` is across them. */
   const at = (u: number, v: number, y = 0): Vec3 => (wide ? [u, y, v] : [v, y, -u]);
   const size = (u: number, v: number): [number, number] => (wide ? [u, v] : [v, u]);
@@ -27,6 +27,7 @@ export function makeLayout(wide: boolean) {
     const x = (index - (count - 1) / 2) * 6.6;
     return wide ? [x + END / 2, 0, -8.6] : [x, 0, -END - 4.7];
   };
+  const behind = watching ? 3.85 : 2.3;
   return {
     wide,
     pitch: PITCH,
@@ -74,12 +75,19 @@ export function makeLayout(wide: boolean) {
     artifactsLabel: (wide ? [END + 0.2, 0.01, EDGE + 0.1] : [2.4, 0.01, 7.32]) as Vec3,
     lantern: (wide ? [-1.6, 0, EDGE] : [-EDGE, 0, 1.6]) as Vec3,
     areaCentre,
-    home: (wide
+    /** The whole side of a player: its middle and its size. */
+    side: ([x, , z]: Vec3): { position: Vec3; size: [number, number] } => ({
+      position: [x, 0, z + (2.2 - behind + 0.1) / 2],
+      size: [6.2, 2.2 + behind - 0.1],
+    }),
+    home: (watching
+      ? { left: wide ? -1.5 : -EDGE - 0.5, right: wide ? END + 5.25 : EDGE + 0.5, far: areaCentre(0, 1)[2] - behind - (wide ? 0 : 2), near: wide ? EDGE + 0.5 : 7.6 }
+      : wide
       ? { left: -4.5, right: END + 5.25, far: -EDGE - 0.5, near: EDGE + 0.5 }
       : { left: -EDGE - 0.5, right: EDGE + 0.5, far: -END - 2.6, near: 7.6 }) as Area,
     area: (index: number, count: number): Area => {
       const [x, , z] = areaCentre(index, count);
-      return { left: x - 3.2, right: x + 3.2, far: z - 2.3, near: z + 2.3 };
+      return { left: x - 3.2, right: x + 3.2, far: z - behind, near: z + 2.3 };
     },
   };
 }
