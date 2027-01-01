@@ -7,7 +7,7 @@ export * from "./blocks/pictures.js";
 export * from "./blocks/players.js";
 export * from "./blocks/prompt.js";
 export * from "./blocks/tables.js";
-export { useLessonFocus } from "./lesson.js";
+export { useLessonFocus, useLessonRefusal } from "./lesson.js";
 export { usePrefs, type Prefs } from "./prefs.js";
 export { playSound, useSoundWhen, type Sound } from "./sound.js";
 export { GameApp, type GameAppProps } from "./frame/GameApp.js";

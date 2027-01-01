@@ -3,7 +3,7 @@ import {
   Block, CARD_HEIGHT, CARD_WIDTH, CardThing, Cutout, Die, Disc, DropZone, FACE_DOWN, faceImage, Grow, Hand, HexGlow, hexPlace, HexTile, Label,
   Pawn, Piece, Pile, Slab, Table, Thing, usePicked, useWide, type CloseUpProps, type Vec3,
 } from "@bored/table";
-import { Button, Dialog, PictureGrid, Tray, useSoundWhen, type BoardProps, type PictureInfo } from "@bored/ui";
+import { Button, Dialog, PictureGrid, Tray, useLessonRefusal, useSoundWhen, type BoardProps, type PictureInfo } from "@bored/ui";
 import {
   faArrowRight, faArrowRotateLeft, faCaretUp, faCheck, faFlagCheckered, faHeart, faLocust, faPersonWalking,
   faShoePrints, faStore, faTriangleExclamation, faXmark,
@@ -69,9 +69,10 @@ export default function Board(props: Props) {
   useSoundWhen("chime", view.gold);
   useSoundWhen("rumble", COLORS.reduce((sum, color) => sum + Number(view.idols[color].lesser) + Number(view.idols[color].greater), 0));
 
+  const refuse = useLessonRefusal();
   const local: Local = { draft, setDraft, look: setLook };
   const onClose = () => setLook(null);
-  const closeUp = !look || "pictures" in look ? null : "card" in look ? closeUpOf({ ...props, setDraft, id: look.card, onClose }) : calamityUpClose(look.calamity, onClose);
+  const closeUp = !look || "pictures" in look ? null : "card" in look ? closeUpOf({ ...props, setDraft, id: look.card, refusal: refuse(look.card), onClose }) : calamityUpClose(look.calamity, onClose);
   return (
     <div style={{ position: "relative", width: "100%", height: "100%" }}>
       <Table home={(wide) => makeLayout(wide).home} tilt={0.45} color={TRAY} sea={SEAS[view.season]} light={SKIES[view.season]} closeUp={closeUp} tray={<Controls {...props} {...local} onChoose={() => setChoosing(true)} />}>
@@ -122,14 +123,15 @@ function describe(view: View, id: string): string {
 }
 
 /** A card up close, with buttons to use it. */
-function closeUpOf({ view, canAct, act, id, setDraft, onClose }: Props & Pick<Local, "setDraft"> & { id: string; onClose: () => void }): CloseUpProps {
+function closeUpOf({ view, canAct, act, id, setDraft, refusal, onClose }: Props & Pick<Local, "setDraft"> & { id: string; refusal: string | null; onClose: () => void }): CloseUpProps {
   const mine = canAct && view.phase.name === "move" && view.hand.includes(id);
   const usable = canUse(view, id);
   const walkable = usable && walks(view, id).length > 0;
   const instead = mine && usable && cardOf(id).power?.instead && isUnlocked(view, id) && (id !== "rainbows" || view.calamities.length > 0);
   const buttons = (
     <>
-      {mine && walkable && (
+      {mine && refusal && <span className="bg-notice">{refusal}</span>}
+      {mine && walkable && !refusal && (
         <Button
           kind="primary"
           icon={faPersonWalking}
@@ -141,7 +143,7 @@ function closeUpOf({ view, canAct, act, id, setDraft, onClose }: Props & Pick<Lo
           Walk with this
         </Button>
       )}
-      {instead && (
+      {instead && !refusal && (
         <Button
           icon={POWER_ICON}
           onClick={() => {
@@ -404,7 +406,8 @@ function Everything({ view, me, canAct, act, draft, setDraft, look }: Props & Lo
           }}
           onDrop={(held) => {
             if (held.kind === "tile") return act({ type: "swap", cells: [held.data, cell] });
-            step(draft ?? starting(held.data), cell);
+            // Another card starts a walk of its own, and the first one goes back to the hand.
+            step(held.kind === "card" ? starting(held.data) : draft!, cell);
           }}
         />
       ))}

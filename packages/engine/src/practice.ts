@@ -17,6 +17,8 @@ export interface Lesson<Action = any, View = any> {
   allow?: (action: Action, view: View) => boolean;
   /** When the lesson is done, if one accepted move may not be enough. */
   until?: (view: View, action: Action) => boolean;
+  /** The only cards to use, if the others should be refused before the player has planned a whole move with them. */
+  cards?: readonly string[];
   /** What to say about any other move. Defaults to pointing at the text. */
   hint?: string;
   /** Moves that complete it, for the tests. Defaults to the first of `moves`. */
@@ -50,6 +52,9 @@ export function defineWalkthrough<State extends object, Action, View, Config>(
 ): Walkthrough<State, Action, View, Config> {
   return walkthrough;
 }
+
+/** For lessons without a hint. */
+export const NOT_NOW = "Good idea, but try what the lesson says first";
 
 const same = (a: unknown, b: unknown): boolean => {
   if (typeof a !== "object" || typeof b !== "object" || !a || !b) return a === b;
@@ -132,7 +137,7 @@ export class Practice {
       if (!lesson) throw new RuleError("You have finished this part");
       if (this.watching) throw new RuleError("Wait for the other player");
       if (this.reading) throw new RuleError("Read this first, then press the button");
-      throw new RuleError(lesson.hint ?? "Good idea, but try what the lesson says first");
+      throw new RuleError(lesson.hint ?? NOT_NOW);
     }
     this.#session.act(this.#me, action);
     if (good && (!lesson.until || lesson.until(this.snapshot.view, action))) this.#next();

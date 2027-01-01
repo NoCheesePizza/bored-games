@@ -1,10 +1,10 @@
 import { faArrowRight, faBan, faForwardStep, faHandPointer, faRightFromBracket } from "@fortawesome/free-solid-svg-icons";
 import type { RoomSnapshot } from "@bored/client";
-import { Practice, type Walkthrough as Lessons } from "@bored/engine";
+import { NOT_NOW, Practice, type Walkthrough as Lessons } from "@bored/engine";
 import { Suspense, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Button } from "../blocks/basics.js";
 import { Icon } from "../blocks/icon.js";
-import { LessonContext } from "../lesson.js";
+import { LessonContext, type LessonHelp } from "../lesson.js";
 import { playerColor, PlayerBadge, type PlayerInfo } from "../blocks/players.js";
 import { playSound } from "../sound.js";
 import { playerInfo, themeStyle, useAttempt, useClient, useClientState, type BoardProps, type GameUI } from "./context.js";
@@ -122,10 +122,14 @@ function ChapterBoard({ room, ui, lessons, me }: { room: RoomSnapshot; ui: GameU
     totals: null,
   };
   const names = listNames(waitingFor.filter((id) => id !== me).map((id) => inRoom(id).name));
-  const focus = useMemo(() => (finished ? [] : (lesson.focus ?? [])), [lesson]);
+  const help = useMemo((): LessonHelp => {
+    const { focus = [], cards, hint = NOT_NOW } = lesson ?? {};
+    return { focus, refuse: (card) => (!cards || cards.includes(card) ? null : hint) };
+  }, [lesson]);
+  const { focus } = help;
 
   return (
-    <LessonContext value={focus}>
+    <LessonContext value={help}>
       <div className="bg-strip">
         {players.map((p) => (
           <PlayerBadge key={p.id} player={p} active={game.active.includes(p.id)}>

@@ -103,6 +103,7 @@ packages. A game only writes its lessons with `defineWalkthrough` from `@bored/e
 - `prepare` sets up the state so that the lesson always works. It has to be a state that could really happen.
 - Keep `text` under 190 characters, or it does not fit on a phone.
 - `focus` lights things by id. Wrap anything without an id in `Named`. In a flat game, put `data-lesson` on the element.
+- List the `cards` to use if players plan a move before sending it, so that a wrong card is refused right away.
 - Give a `hint` where another legal move is tempting, and say why not now.
 - Test it with `rehearse`, which plays every lesson with the real rules. If you change a rule, this tells you which lesson broke.
 

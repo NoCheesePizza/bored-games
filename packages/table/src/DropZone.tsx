@@ -1,3 +1,4 @@
+import { useLessonRefusal } from "@bored/ui";
 import { useEffect, useRef } from "react";
 import { flat, Label, rim } from "./parts.js";
 import { HexGlow } from "./Hex.js";
@@ -30,9 +31,15 @@ export interface DropZoneProps {
 }
 
 /** A place to put things. It glows while something it accepts is being held. */
-export function DropZone({ id, position, size, glow = { position, size }, accepts, onDrop, label = "", font, hex, rest = glow.position }: DropZoneProps) {
+export function DropZone({ id, position, size, glow = { position, size }, accepts: judge, onDrop, label = "", font, hex, rest = glow.position }: DropZoneProps) {
   const table = useTable();
   const { active, dragging, over } = useTableState();
+  const refuse = useLessonRefusal();
+  /** In a walkthrough, a card that is not for this lesson is turned down right away. */
+  const accepts = (item: Item): Verdict => {
+    const verdict = judge(item);
+    return (verdict === true && item.kind === "card" && refuse(item.id)) || verdict;
+  };
   const latest = useRef({ accepts, onDrop, position, size, rest, glow });
   latest.current = { accepts, onDrop, position, size, rest, glow };
 
