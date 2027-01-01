@@ -69,28 +69,32 @@ const plants = (x: number, z: number) => (index: number): Vec3 => [x + ((index %
 
 const dock = (left: number, right: number, far: number, near: number): Flat => ({ position: [(left + right) / 2, 0, (far + near) / 2], size: [right - left, near - far] });
 
-const ROW = -5.55;
+/** All cards beside the island are equally large. */
+const TALL_CARD = 0.85;
+const WIDE_CARD = 1.05;
+const ROW = -5.45;
+const SIGNS = -6.54;
 const tall: Layout = {
   home: { left: -4.45, right: 4.45, far: -7, near: 6.05 },
-  next: { at: [2.35, 0, ROW], scale: 1.1 },
-  later: (index, count) => ({ at: [1.15 - index * Math.min(0.7, 1.9 / Math.max(1, count - 1)), 0.03 * (6 - index), ROW + 0.1], scale: 0.8 }),
-  lasting: (index) => ({ at: [-1.75 + index * 0.2, 0.01 + index * 0.03, ROW + 0.1], scale: 0.6 }),
-  used: { at: [-3.85, 0, ROW + 0.1], scale: 0.8 },
-  past: { at: [-2.72, 0, ROW + 0.1], scale: 0.72 },
+  next: { at: [3.25, 0, ROW], scale: TALL_CARD },
+  later: (index, count) => ({ at: [1.95 - index * Math.min(0.7, 1.75 / Math.max(1, count - 1)), 0.03 * (6 - index), ROW], scale: TALL_CARD }),
+  lasting: (index) => ({ at: [-1.7 + index * 0.2, 0.01 + index * 0.03, ROW], scale: TALL_CARD }),
+  used: { at: [-4, 0, ROW], scale: TALL_CARD },
+  past: { at: [-2.85, 0, ROW], scale: TALL_CARD },
   signs: {
     places: {
-      next: { at: [2.35, 0.02, -6.76], width: 1.5 },
-      later: { at: [0.3, 0.02, -6.62], width: 1.7 },
-      lasting: { at: [-1.68, 0.02, -6.42], width: 1.25 },
-      used: { at: [-3.85, 0.02, -6.42], width: 1 },
-      past: { at: [-2.72, 0.02, -6.42], width: 1 },
+      next: { at: [3.25, 0.02, SIGNS], width: 1.2 },
+      later: { at: [1.1, 0.02, SIGNS], width: 1.8 },
+      lasting: { at: [-1.65, 0.02, SIGNS], width: 1.25 },
+      used: { at: [-4, 0.02, SIGNS], width: 1.05 },
+      past: { at: [-2.85, 0.02, SIGNS], width: 1.05 },
     },
     height: 0.33,
     short: true,
   },
   decks: { summer: { at: [-4, 0, -3.4], scale: 0.6 }, winter: { at: [-3.15, 0, -3.4], scale: 0.6 } },
   dice: { direction: [3.2, 0, 5.3], tile: [3.95, 0, 5.3] },
-  season: [0.4, 0.02, ROW + 0.1],
+  season: [1.3, 0.02, ROW],
   shelf: { position: [-1.65, 0, 5.35], size: [5.4, 1.4] },
   pair: (color) => [-1.65 + (COLORS.indexOf(color) - 1) * 1.77, SHELF_HEIGHT, 5.2],
   apart: 0.42,
@@ -104,24 +108,25 @@ const tall: Layout = {
 const LEFT = -5.75;
 const wide: Layout = {
   home: { left: -6.9, right: 9.05, far: -4.9, near: 4.5 },
-  next: { at: [6.2, 0, -2.5], scale: 1.75 },
-  later: (index, count) => ({ at: [8.45 - index * Math.min(1.15, 3.3 / Math.max(1, count - 1)), 0.03 * (6 - index), 0.6], scale: 0.9 }),
-  lasting: (index) => ({ at: [8 + index * 0.4, 0.01 + index * 0.03, 2.9], scale: 0.8 }),
-  used: { at: [5.3, 0, 2.9], scale: 0.9 },
-  past: { at: [6.65, 0, 2.9], scale: 0.9 },
+  next: { at: [6.6, 0, -3.02], scale: WIDE_CARD },
+  later: (index, count) => ({ at: [8.56 - index * Math.min(1.15, 3.1 / Math.max(1, count - 1)), 0.03 * (6 - index), -0.25], scale: WIDE_CARD }),
+  // The newest is furthest back, with its name above the others.
+  lasting: (index) => ({ at: [8.42, Math.max(0.01, 0.1 - index * 0.03), 2.77 - index * 0.34], scale: WIDE_CARD }),
+  used: { at: [5.54, 0, 2.77], scale: WIDE_CARD },
+  past: { at: [6.98, 0, 2.77], scale: WIDE_CARD },
   signs: {
     places: {
-      next: { at: [6.35, 0.02, -4.36], width: 3.2 },
-      later: { at: [7, 0.02, -0.5], width: 2.6 },
-      lasting: { at: [8.1, 0.02, 3.97], width: 1.5 },
-      used: { at: [5.3, 0.02, 3.97], width: 1.34 },
-      past: { at: [6.65, 0.02, 3.97], width: 1.34 },
+      next: { at: [6.6, 0.02, -4.36], width: 3.2 },
+      later: { at: [7.01, 0.02, -1.47], width: 2.6 },
+      lasting: { at: [8.42, 0.02, 3.97], width: 1.5 },
+      used: { at: [5.54, 0.02, 3.97], width: 1.34 },
+      past: { at: [6.98, 0.02, 3.97], width: 1.34 },
     },
     height: 0.38,
     short: false,
   },
   decks: { summer: { at: [3.2, 0, -3.55], scale: 0.65 }, winter: { at: [4.15, 0, -3.55], scale: 0.65 } },
-  dice: { direction: [8.5, 0, -3], tile: [8.5, 0, -1.9] },
+  dice: { direction: [8.4, 0, -3.5], tile: [8.4, 0, -2.6] },
   season: [6.4, 0.02, -1.7],
   shelf: { position: [LEFT, 0, -1.72], size: [2.2, 5.6] },
   pair: (color) => [LEFT, SHELF_HEIGHT, (COLORS.indexOf(color) - 1) * 1.86 - 1.95],

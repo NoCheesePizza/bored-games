@@ -531,7 +531,7 @@ function Everything({ view, canAct, act, draft, setDraft, look }: Props & Local)
 
       <Slab size={flatter(layout.used.scale)} thickness={0.004} radius={0.08} face={SLOT} position={layout.used.at} shadow={false} />
       <Slab size={flatter(layout.past.scale)} thickness={0.004} radius={0.08} face={SLOT} position={layout.past.at} shadow={false} />
-      <Slab size={flatter(layout.lasting(0).scale)} thickness={0.004} radius={0.08} face={SLOT} position={layout.lasting(0).at} shadow={false} />
+      <Slab size={flatter(layout.lasting(0).scale)} thickness={0.004} radius={0.08} face={SLOT} position={[layout.lasting(0).at[0], 0, layout.lasting(0).at[2]]} shadow={false} />
       {sign("used", "Used", "Used", "Cards you have played this year. You get them all back next year.")}
       {sign("past", "Past", "Past", "Calamities that are over.")}
       {sign("lasting", "Lasting", "Lasting", `Calamities that stay in effect until ${stormy ?? "the season"} ends.`)}
