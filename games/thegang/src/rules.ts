@@ -369,8 +369,9 @@ function setup(players: readonly PlayerId[], mode: Mode, { shuffle, int }: Rando
 const card = z.string();
 
 export const thegang = defineGame({
+  // Its first name. Saved games refer to it, so it stays.
   id: "thegang",
-  name: "The Gang",
+  name: "Blunderbust",
   minPlayers: 3,
   maxPlayers: 6,
   defaultConfig: { mode: "basic" as Mode },
