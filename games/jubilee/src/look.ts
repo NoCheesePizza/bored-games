@@ -97,7 +97,13 @@ export const cardFace = (id: string, { lesser, greater }: Idols): Face => ({
       c.fill();
       printIcon(c, ICONS[step], { x, y, size: w * 0.125, color: step === "wild" ? "#7a2f8f" : CARVED[step] });
       // The walk has to end here. The flag is on the side that stays in view when other cards cover the rest.
-      if (i === steps.length - 1 && !lesser) printIcon(c, faFlag, { x: w * 0.056, y: y - w * 0.118, size: w * 0.08, color: "#fffaf0" });
+      if (i === steps.length - 1 && !lesser) {
+        c.save();
+        c.translate(w * 0.063, y - w * 0.104);
+        c.rotate(-0.26);
+        printIcon(c, faFlag, { x: 0, y: 0, size: w * 0.098, color: "#fffaf0" });
+        c.restore();
+      }
     });
     const middle = w * 0.645;
     if (!power) {
