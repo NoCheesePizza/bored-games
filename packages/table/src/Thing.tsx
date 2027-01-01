@@ -180,7 +180,11 @@ export function Thing(props: ThingProps) {
       m.now.scale = MathUtils.lerp(m.start.scale, goal.scale, t);
       group.current.quaternion.copy(m.now.quaternion);
       const hop = Math.min(1.2, m.start.position.distanceTo(goal.position) * 0.12) * Math.sin(Math.PI * t);
-      if (!props.pose && !m.spring) m.now.position.y += hop;
+      if (!props.pose) {
+        if (!m.spring) m.now.position.y += hop;
+        // A spring goes a little too far, which would push it through whatever it lies on.
+        else m.now.position.y = Math.max(m.now.position.y, Math.min(m.start.position.y, goal.position.y));
+      }
     }
     group.current.position.copy(m.now.position);
     if (twirl.current < 1) {
