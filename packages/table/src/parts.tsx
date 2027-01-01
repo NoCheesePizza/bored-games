@@ -3,7 +3,8 @@ import { createContext, useContext, useMemo } from "react";
 import { ExtrudeGeometry, LatheGeometry, Shape, ShapeGeometry, Vector2, type BufferGeometry } from "three";
 import { Finish, FinishContext, SURFACES, type Surface } from "./finish.js";
 import { LightContext } from "./light.js";
-import { printText, useFace, type Face } from "./face.js";
+import { printText, textWidth, useFace, type Face } from "./face.js";
+import { NoteSpot } from "./Note.js";
 import type { Vec3 } from "./pose.js";
 
 /** Card size in table units. */
@@ -195,25 +196,58 @@ export function Disc({ radius, height = 0.08, color, face, position = [0, 0, 0],
   );
 }
 
-/** Words lying on the table. */
-export function Label({ text, width, height = width / 4, color = "#ece0bd", position, background, font, radius = 0.06 }: {
-  text: string; radius?: number; width: number; height?: number; color?: string; position: Vec3; background?: string; font?: string;
+/** How large letters are on a label, and the most room they take. */
+const LETTERS = 0.7;
+const FILL = 0.92;
+/** The question mark after the words, compared to the height of the label. */
+const MARK = { gap: 0.52, radius: 0.29 };
+
+/** Words lying on the table. With a `note`, a small question mark after them opens it, for players who do not know what is there. */
+export function Label({ text, width, height = width / 4, color = "#ece0bd", position, background, font, radius = 0.06, note }: {
+  text: string; radius?: number; width: number; height?: number; color?: string; position: Vec3; background?: string; font?: string; note?: string | undefined;
 }) {
+  // The words and the mark are in the middle together, and never need more than the width.
+  const tail = note ? height * (MARK.gap + MARK.radius) : 0;
+  const maxWidth = width * FILL - tail;
   const face: Face = {
-    key: `label ${text} ${color} ${background} ${font}`,
+    key: `label ${text} ${color} ${background} ${font} ${!!note}`,
     draw: (c, w, h) => {
       if (background) {
         c.fillStyle = background;
         c.fillRect(0, 0, w, h);
       }
-      printText(c, text, { x: w / 2, y: h / 2, size: h * 0.7, maxWidth: w * 0.92, color, ...(font && { font }) });
+      const middle = w / 2 - ((tail / width) * w) / 2;
+      const wide = printText(c, text, { x: middle, y: h / 2, size: h * LETTERS, maxWidth: (maxWidth / width) * w, color, ...(font && { font }) });
+      if (!note) return;
+      const x = middle + wide / 2 + h * MARK.gap;
+      c.globalAlpha = 0.6;
+      c.strokeStyle = color;
+      c.lineWidth = h * 0.05;
+      c.beginPath();
+      c.arc(x, h / 2, h * MARK.radius, 0, Math.PI * 2);
+      c.stroke();
+      printText(c, "?", { x, y: h / 2, size: h * 0.42, maxWidth: h, color, font: "system-ui, sans-serif" });
+      c.globalAlpha = 1;
     },
   };
   const map = useFace(face, width / height);
+  const words = note ? textWidth(text, { size: height * LETTERS, maxWidth, font }) : 0;
   return (
-    <mesh geometry={flat(width, height, radius)} position={position}>
-      <meshBasicMaterial map={map} transparent />
-    </mesh>
+    <>
+      <mesh geometry={flat(width, height, radius)} position={position}>
+        <meshBasicMaterial map={map} transparent />
+      </mesh>
+      {note && (
+        <NoteSpot
+          // Without the number that may be in it.
+          title={text.split(":")[0]!}
+          text={note}
+          size={[words + tail + height * 0.3, height * 1.5]}
+          position={[position[0], position[1] + 0.005, position[2]]}
+          mark={words / 2 + height * MARK.gap - tail / 2}
+        />
+      )}
+    </>
   );
 }
 

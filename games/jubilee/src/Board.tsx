@@ -380,8 +380,8 @@ function Everything({ view, me, canAct, act, draft, setDraft, look }: Props & Lo
   const past = view.past.filter((c) => !lasting.includes(c));
   const pastTop = past.at(-1);
   const { signs } = layout;
-  const sign = (place: keyof typeof signs.places, long: string, short: string) => (
-    <Label text={signs.short ? short : long} position={signs.places[place].at} width={signs.places[place].width} height={signs.height} color="#fff6dc" />
+  const sign = (place: keyof typeof signs.places, long: string, short: string, note: string) => (
+    <Label text={signs.short ? short : long} note={note} position={signs.places[place].at} width={signs.places[place].width} height={signs.height} color="#fff6dc" />
   );
 
   const newest = view.used.at(-1);
@@ -510,11 +510,11 @@ function Everything({ view, me, canAct, act, draft, setDraft, look }: Props & Lo
       <Slab size={flatter(layout.used.scale)} thickness={0.004} radius={0.08} face={SLOT} position={layout.used.at} shadow={false} />
       <Slab size={flatter(layout.past.scale)} thickness={0.004} radius={0.08} face={SLOT} position={layout.past.at} shadow={false} />
       <Slab size={flatter(layout.lasting(0).scale)} thickness={0.004} radius={0.08} face={SLOT} position={layout.lasting(0).at} shadow={false} />
-      {sign("used", "Used cards", "Used")}
-      {sign("past", "Happened", "Past")}
-      {sign("lasting", `All ${stormy ?? "season"}`, "Lasting")}
-      {shown && sign("next", view.cover > 0 ? "Will be ignored" : "Happens after your move", view.cover > 0 ? "Ignored" : "Next")}
-      {view.calamities.length > 1 && sign("later", `Still to come: ${view.calamities.length - 1}`, `To come: ${view.calamities.length - 1}`)}
+      {sign("used", "Used", "Used", "Cards you have played this year. You get them all back next year.")}
+      {sign("past", "Past", "Past", "Calamities that are over.")}
+      {sign("lasting", "Lasting", "Lasting", `Calamities that stay in effect until ${stormy ?? "the season"} ends.`)}
+      {shown && sign("next", view.cover > 0 ? "Will be ignored" : "Happens after your move", view.cover > 0 ? "Ignored" : "Next", view.cover > 0 ? "Sunshine and Rainbows keeps this calamity away." : "Play a card or stay where you are, and then this calamity happens.")}
+      {view.calamities.length > 1 && sign("later", `Still to come: ${view.calamities.length - 1}`, `To come: ${view.calamities.length - 1}`, `More calamities. The next one is shown after each turn, and ${season} ends after the last.`)}
 
       <Pile
         count={view.used.length}
@@ -732,8 +732,8 @@ function Purse({ view, layout, spending }: { view: View; layout: Layout; spendin
       {[purse, bank].map(({ mat }, i) => (
         <Slab key={i} {...mat} thickness={0.015} radius={0.1} color={i === 0 ? "#3f2918" : "#33291f"} shadow={false} />
       ))}
-      <Label text={`Your gold: ${view.gold}`} width={1.8} height={0.25} position={purse.label} color="#fff6dc" />
-      <Label text="Bank" width={1.8} height={0.25} position={bank.label} color="#fff6dc" />
+      <Label text={`Your gold: ${view.gold}`} note="Harvest plants in autumn to get gold, and spend it on idols at the end of the year." width={1.8} height={0.25} position={purse.label} color="#fff6dc" />
+      <Label text="Bank" note={`The gold you do not have yet. You can hold up to ${MOST_GOLD}.`} width={1.8} height={0.25} position={bank.label} color="#fff6dc" />
       {Array.from({ length: MOST_GOLD }, (_, i) => {
         const mine = i < view.gold;
         return (

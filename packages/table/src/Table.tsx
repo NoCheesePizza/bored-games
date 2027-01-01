@@ -12,6 +12,7 @@ import { DAYLIGHT, LightContext, Sky, type TableLight } from "./light.js";
 import { Sea, type SeaLook } from "./Sea.js";
 import { FinishContext, type CardFinish } from "./finish.js";
 import { LessonHighlight } from "./Highlight.js";
+import { NotePopup } from "./Note.js";
 import type { Face } from "./face.js";
 import { TableContext, TableStore, useTable, useTableState } from "./store.js";
 
@@ -99,6 +100,7 @@ export function Table({ home, places, field, tilt = 0.32, color = "#16302a", sur
         </Canvas>
         {mood.corners > 0 && <div style={{ ...styles.corners, opacity: mood.corners }} />}
         <Controls store={store} places={places} />
+        <NotePopup />
         {overlay && (
           <div style={styles.overlay}>
             <div style={{ pointerEvents: "auto" }}>{overlay}</div>

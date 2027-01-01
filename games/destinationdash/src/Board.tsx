@@ -631,8 +631,8 @@ function Destination({ id, closed, at: [x, y, z], view, stamped, onTap, children
         onTap={onTap}
       />
       {stamped && <Stamp position={[x, y + CARD_THICKNESS + 0.012, z]} width={CARD_WIDTH} />}
-      <Words text={`${fuel} fuel`} width={CARD_WIDTH} height={0.27} color={view.fuel >= fuel ? GOOD : CREAM} position={[x, 0.02, z + 1.03]} />
-      <Words text={`${least}-${most} people`} width={CARD_WIDTH} height={0.27} color={enough ? GOOD : CREAM} position={[x, 0.02, z + 1.28]} />
+      <Words text={`Fuel: ${fuel}`} width={CARD_WIDTH} height={0.27} color={view.fuel >= fuel ? GOOD : CREAM} position={[x, 0.02, z + 1.03]} />
+      <Words text={`People: ${least}-${most}`} width={CARD_WIDTH} height={0.27} color={enough ? GOOD : CREAM} position={[x, 0.02, z + 1.28]} />
       {children}
     </>
   );
@@ -690,10 +690,10 @@ const Stand = ({ size, position }: { size: [number, number]; position: Vec3 }) =
 /** Marked places and their names, which never move. */
 function Scenery({ layout, view }: { layout: Layout; view: View }) {
   const { tank, play, plane, gauge } = layout;
-  const place = (name: string, { at: [x, , z], scale }: { at: Vec3; scale: number }, width = CARD_WIDTH * scale) => (
+  const place = (name: string, note: string, { at: [x, , z], scale }: { at: Vec3; scale: number }, width = CARD_WIDTH * scale) => (
     <group key={name}>
       <Stand size={[width, CARD_HEIGHT * scale]} position={[x, 0, z]} />
-      <Words text={name} width={Math.max(width, 0.86)} height={0.24} color={CREAM} position={[x, 0.02, z + (CARD_HEIGHT * scale) / 2 + 0.16]} />
+      <Words text={name} note={note} width={Math.max(width + 0.22, 1.05)} height={0.24} color={CREAM} position={[x, 0.02, z + (CARD_HEIGHT * scale) / 2 + 0.16]} />
     </group>
   );
   return (
@@ -701,17 +701,17 @@ function Scenery({ layout, view }: { layout: Layout; view: View }) {
       {[0, 1, 2].map((i) => (
         <Stand key={i} size={[CARD_WIDTH, CARD_HEIGHT]} position={layout.itinerary(i)} />
       ))}
-      {place(`Map ${view.map.count}`, layout.map)}
-      {place(`Log ${view.log.length} of 8`, layout.log)}
-      {place(`Boneyard ${view.boneyard.count}`, layout.boneyard)}
-      {place(`Scrapyard ${view.scrapyard.length}`, layout.scrapyard)}
-      {place("In effect", play, play.width)}
-      {view.hangar.length > 0 && place("Your plane", layout.hangar)}
-      {place(`Fuel Tank: ${view.fuel}`, tank, tank.width)}
+      {place(`Map: ${view.map.count}`, "Destinations still to come. When you fly to one, the next card from here takes its place.", layout.map)}
+      {place(`Log: ${view.log.length}/${Object.keys(DESTINATIONS).length}`, "Your travel log: every destination you have been to. Fill it to win.", layout.log)}
+      {place(`Boneyard: ${view.boneyard.count}`, "The draw pile. Your new cards come from here. When it is empty, the Scrapyard is shuffled and becomes the new one.", layout.boneyard)}
+      {place(`Scrapyard: ${view.scrapyard.length}`, "The discard pile. Used and discarded cards go here. Tap it to look through them.", layout.scrapyard)}
+      {place("In effect", "Drag a fortune here to play it. Cards that last, and a crisis that is happening, stay here until they are over.", play, play.width)}
+      {view.hangar.length > 0 && place("Your plane", "The model you are flying, and its ability. When it is destroyed, you get the next one.", layout.hangar)}
+      {place(`Fuel Tank: ${view.fuel}`, "Drag fuel canisters here to fill your plane. Flying uses up all of it.", tank, tank.width)}
       <Cabin position={plane} />
       <Block size={[CABIN.width, CABIN.depth]} height={CABIN.seat} position={plane} />
       <Dial value={view.fuel} most={16} step={4} radius={gauge.radius} icon={faGasPump} position={gauge.at} />
-      <Words text={`${view.passengers} of ${SEATS} passengers`} width={1.9} height={0.24} color={CREAM} position={[plane[0], 0.02, plane[2] + CABIN.depth / 2 + 0.17]} />
+      <Words text={`Passengers: ${view.passengers}/${SEATS}`} note={`Everyone on your plane. More board each turn, as many as the die shows. With more than ${SEATS}, the plane is destroyed.`} width={1.9} height={0.24} color={CREAM} position={[plane[0], 0.02, plane[2] + CABIN.depth / 2 + 0.17]} />
     </>
   );
 }

@@ -43,7 +43,7 @@ is in [AGENTS.md](../../AGENTS.md). `games/lostcities` is a complete example.
 | `Slab` | A flat piece with rounded corners: a tile, board, plank or name plate. |
 | `Block` | Something unseen that pieces bump into. Piles have one already, and a `Slab` can be `solid`. |
 | `Disc` | A coin, counter or stepping stone. Set `solid` if pieces stand on it. |
-| `Label` | Words lying on the table. |
+| `Label` | Words lying on the table. Give every named place a `note` that says what it is for: a small question mark after the words opens it under the mouse, or with a tap (`NoteSpot`, `NotePopup`). Write counts as `Map: 5` or `Log: 0/8`. |
 | `usePicked` | The card or piece the player has tapped, to describe it and offer buttons in the `tray`. |
 | `useWide` | Whether the space is wider than tall, to choose a layout. |
 | `FloatingCard`, `CloseUpScreen` | The two halves of `closeUp`. `Table` uses them itself, so set that instead. |

@@ -108,13 +108,13 @@ export function printParagraph(
   wrap(size).forEach((line, i) => canvas.fillText(line, x, y + i * size * 1.22));
 }
 
-/** Text in the middle, shrunk to fit. */
+/** Text in the middle, shrunk to fit. Gives how wide it became. */
 export function printText(
   canvas: CanvasRenderingContext2D,
   text: string,
   options: { x: number; y: number; size: number; maxWidth: number; color: string; font?: string },
-): void {
-  const { x, y, size, maxWidth, color, font = "Georgia, 'Times New Roman', serif" } = options;
+): number {
+  const { x, y, size, maxWidth, color, font = SERIF } = options;
   canvas.textAlign = "center";
   canvas.textBaseline = "alphabetic";
   canvas.fillStyle = color;
@@ -124,4 +124,14 @@ export function printText(
   canvas.font = `700 ${fitted}px ${font}`;
   const { actualBoundingBoxAscent: up, actualBoundingBoxDescent: down } = canvas.measureText(text);
   canvas.fillText(text, x, y + (up - down) / 2);
+  return Math.min(wide, maxWidth);
+}
+
+const SERIF = "Georgia, 'Times New Roman', serif";
+let ruler: CanvasRenderingContext2D | null = null;
+/** How wide `printText` makes this, in any unit. */
+export function textWidth(text: string, { size, maxWidth, font = SERIF }: { size: number; maxWidth: number; font?: string | undefined }): number {
+  ruler ??= document.createElement("canvas").getContext("2d")!;
+  ruler.font = `700 100px ${font}`;
+  return Math.min((ruler.measureText(text).width / 100) * size, maxWidth);
 }

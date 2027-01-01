@@ -184,10 +184,11 @@ function Everything(props: Props & { others: PlayerInfo[]; look: (card: Card) =>
       ))}
 
       <Label
-        text={`${view.deck} ${view.deck === 1 ? "card" : "cards"} left`}
-        width={1.5}
-        height={0.3}
-        position={[layout.deck[0], 0.02, layout.deck[2] + 1.08]}
+        text={`Deck: ${view.deck}`}
+        note="Draw a card from here, or from a discard pile, to finish your turn. The game ends when the deck runs out."
+        width={1.6}
+        height={0.36}
+        position={[layout.deck[0], 0.02, layout.deck[2] + 1.1]}
       />
       <Pile
         count={view.deck}
@@ -278,7 +279,7 @@ function Scenery({ layout, playing, found }: { layout: Layout; playing: boolean;
           </group>
         );
       })}
-      <Label text="Discard piles, shared by everyone" width={5} height={0.36} position={layout.discardLabel} />
+      <Label text="Discard piles" note="Shared by everyone. Put a card here if you do not want to play one. Anyone can draw the top card of a pile." width={5} height={0.36} position={layout.discardLabel} />
       {Array.from({ length: CROSSINGS_TO_END }, (_, i) => (
         <Disc key={i} radius={0.17} height={0.05} color="#8b8f88" position={layout.peg(i)} />
       ))}

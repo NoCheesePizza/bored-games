@@ -1,4 +1,5 @@
 import type { LitArea } from "./Highlight.js";
+import type { Note } from "./Note.js";
 import { playSound } from "@bored/ui";
 import type { CameraControls } from "@react-three/drei";
 import { createContext, useContext, useEffect, useSyncExternalStore, type RefObject } from "react";
@@ -56,6 +57,8 @@ export interface TableState {
   hovered: string | null;
   /** The card floating in front of the player. */
   closeUp: string | null;
+  /** Opened from a question mark. */
+  note: Note | null;
 }
 
 /** How long a thing that disappeared is remembered, so it can reappear elsewhere and fly there. */
@@ -80,12 +83,14 @@ export class TableStore {
   readonly hoverable = new Map<string, (pointer: Pointer) => number | null>();
   /** Where the mouse is, if there is one. */
   mouse: Pointer | null = null;
+  /** The note that the finger now on the screen has closed. */
+  closedNote: Note | null = null;
   /** How the card floating in front of the player is turned. */
   turning: Turning = facingPlayer();
   readonly #poses = new Map<string, Pose & { at: number }>();
   readonly #listeners = new Set<() => void>();
   readonly #raycaster = new Raycaster();
-  #state: TableState = { active: null, dragging: false, over: null, reason: null, hovered: null, closeUp: null };
+  #state: TableState = { active: null, dragging: false, over: null, reason: null, hovered: null, closeUp: null, note: null };
 
   subscribe = (listener: () => void) => {
     this.#listeners.add(listener);
