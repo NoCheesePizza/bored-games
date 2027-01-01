@@ -38,6 +38,26 @@ it("plays better on medium than on easy", () => {
   expect(medium).toBeGreaterThan(easy! * 2);
 }, 60_000);
 
+it("gets explorers over bridges instead of leaving them on every path", () => {
+  const random = seededRandom(3);
+  const config = { descending: false, crossings: 5 };
+  let crossings = 0;
+  let stuck = 0;
+  for (let round = 0; round < 10; ++round) {
+    const session = new GameSession(game, { players: ["a", "b"], config, random });
+    while (!session.result) {
+      const me = session.snapshot(null).active[0]!;
+      session.act(me, decide(level("medium"), { me, view: session.snapshot(me).view as View, config, random }));
+    }
+    const view = session.snapshot(null).view as View;
+    crossings += view.crossings.length;
+    stuck += view.explorers.filter((e) => e.color && e.stone <= 3).length;
+  }
+  // On average for both players together.
+  expect(crossings / 10).toBeGreaterThan(2);
+  expect(stuck / 10).toBeLessThan(6);
+}, 60_000);
+
 it("thinks ahead on hard, and stops when it has to hurry", () => {
   play(["hard", "medium"], 1);
   const session = new GameSession(game, { players: ["a", "b"], config: game.defaultConfig, random: seededRandom(1) });

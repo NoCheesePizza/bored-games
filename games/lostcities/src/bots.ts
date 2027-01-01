@@ -1,6 +1,5 @@
 import { quickRandom, withBots, type BotLevel, type GameContext, type PlayerId, type Random } from "@bored/engine";
 import {
-  ARTIFACT_TRACK,
   BRIDGE_STONE,
   byColor,
   canStep,
@@ -22,27 +21,38 @@ import {
   type View,
 } from "./rules.js";
 
-/** How a bot weighs things up, in points. */
+/** How a bot weighs things up, roughly in points. */
 interface Habits {
-  /** How many of the useful cards still in the deck it expects to get, compared with its fair share. */
+  /** What each value it skips on a path costs. The cards in between can never go there any more. */
+  gap: number;
+  /** For going on with a path, however little that brings right now. */
+  play: number;
+  /** How much the points on the next stone count. */
+  gain: number;
+  /** Added to what a new path looks worth. */
+  start: number;
+  /** How many cards it hopes to get for a path in each turn. */
   luck: number;
-  /** Added to what a path that has not been started looks worth. */
-  eager: number;
+  /** How many cards of a colour are enough to send the researcher. */
+  strong: number;
+  /** What each card of a colour it has not started is worth keeping. */
+  hold: number;
   /** How much it minds discarding something that helps an opponent. */
-  guarded: number;
+  gift: number;
   /** What a card from the deck is worth on average. */
   deck: number;
-  arrow: number;
-  /** Turns it takes an opponent to move one stone. */
-  pace: number;
   /** How far off its judgement can be. */
   sloppy: number;
 }
 
-const SENSIBLE: Habits = { luck: 0.62, eager: 6, guarded: 1, deck: 3, arrow: 6, pace: 1.3, sloppy: 0 };
-const CARELESS: Habits = { ...SENSIBLE, luck: 1.3, eager: 15, guarded: 0, sloppy: 10 };
+const SENSIBLE: Habits = { gap: 2.5, play: 8, gain: 0.3, start: -1, luck: 0.12, strong: 4, hold: 2.5, gift: 0.6, deck: 3, sloppy: 0 };
+const CARELESS: Habits = { ...SENSIBLE, gap: 1, start: 25, luck: 0.3, hold: 0.5, gift: 0, sloppy: 8 };
 
 const VALUES = 11;
+const ARTIFACT = 12;
+const ARROW = 8;
+/** Turns it takes an opponent to move one stone. */
+const PACE = 1.3;
 
 /** Points for being at a stone, or somewhere between two. */
 function worth(stone: number): number {
@@ -53,35 +63,8 @@ function worth(stone: number): number {
   return from + (STONES[below]! - from) * (stone - below);
 }
 
-/** One player's path of a colour, as far as a bot cares. */
-interface Path {
-  stone: number;
-  researcher: boolean;
-  /** Which cards can still go on it. While it can go either way, both are true. */
-  up: boolean;
-  down: boolean;
-  last: number;
-  /** How many cards of each value are in their hand, and how many could be in the deck. */
-  hand: number[];
-  unseen: number[];
-  tiles: { stone: number; kind: "artifact" | "arrow" | "points"; value: number }[];
-}
-
-interface Outlook {
-  paths: Path[];
-  researcherFree: boolean;
-  artifacts: number;
-  points: number;
-  /** Every card that could be in the deck, or in someone else's hand. */
-  unseen: number;
-  /** With fewer players, more of the cards they want reach them in the end. */
-  room: number;
-  /** Turns they can still expect to have, after this one. */
-  turns: number;
-}
-
 /** Turns until somebody makes the last crossing, or the deck runs out. */
-function turnsLeft(state: State, habits: Habits): number {
+function turnsLeft(state: State): number {
   const players = state.order.length;
   const toCross: number[] = [];
   for (const id of state.order) {
@@ -93,118 +76,15 @@ function turnsLeft(state: State, habits: Habits): number {
     for (const distance of distances) toCross.push((total += distance));
   }
   toCross.sort((a, b) => a - b);
-  const bridges = (toCross[lastCrossing(state) - state.crossings.length - 1] ?? Infinity) * habits.pace;
+  const bridges = (toCross[lastCrossing(state) - state.crossings.length - 1] ?? Infinity) * PACE;
   return Math.max(0, Math.min(state.deck.length / players, bridges) - 0.5);
 }
 
-/** Only looks at what this player can see. */
-function outlook(state: State, me: PlayerId, habits: Habits): Outlook {
-  const seat = state.seats[me]!;
-  const unseen = COLORS.map(() => new Array<number>(VALUES).fill(2));
-  const paths = COLORS.map((color, c): Path => {
-    for (const id of state.order) for (const card of state.seats[id]!.columns[color]) --unseen[c]![card.value]!;
-    const top = state.discards[color].at(-1);
-    if (top) --unseen[c]![top.value]!;
-    const column = seat.columns[color];
-    const { min, max } = limits(column, state.descending);
-    const explorer = state.explorers.find((e) => e.owner === me && e.color === color);
-    return {
-      stone: explorer?.stone ?? 0,
-      researcher: explorer?.researcher ?? false,
-      up: max === VALUES - 1,
-      down: state.descending && min === 0,
-      last: column.at(-1)?.value ?? -1,
-      hand: new Array<number>(VALUES).fill(0),
-      unseen: unseen[c]!,
-      tiles: state.tiles
-        .filter((t) => t.color === color)
-        .map(({ stone, tile }) => ({ stone, kind: tile.kind, value: tile.kind === "points" ? tile.value : 0 })),
-    };
-  });
-  for (const { color, value } of seat.hand) {
-    const path = paths[COLORS.indexOf(color)]!;
-    ++path.hand[value]!;
-    --path.unseen[value]!;
-  }
-  let total = 0;
-  for (const counts of unseen) for (const count of counts) total += count;
-  return {
-    paths,
-    researcherFree: state.explorers.some((e) => e.owner === me && e.researcher && !e.color),
-    artifacts: seat.artifacts.length,
-    points: seat.points.reduce((sum, p) => sum + p.value, 0),
-    unseen: total,
-    room: 1 + (4 - state.order.length) * 0.2,
-    turns: turnsLeft(state, habits),
-  };
-}
-
-/** How many of these cards can still go on a path. */
-function usable({ up, down, last }: Path, counts: number[]): number {
-  let above = 0;
-  let below = 0;
-  for (let value = 0; value < VALUES; ++value) {
-    if (value >= last) above += counts[value]!;
-    if (last < 0 || value <= last) below += counts[value]!;
-  }
-  return Math.max(up ? above : 0, down ? below : 0);
-}
-
-const artifactWorth = (count: number) => ARTIFACT_TRACK[Math.min(count, ARTIFACT_TRACK.length - 1)]!;
-
-/** What a path is worth if it gets this many more cards, not counting artifacts. */
-function pathWorth(path: Path, gain: number, habits: Habits): number {
-  const end = Math.min(LAST_STONE, path.stone + gain);
-  let total = worth(end) * (path.researcher ? 2 : 1);
-  for (const { stone, kind, value } of path.tiles) {
-    if (stone <= path.stone || kind === "artifact") continue;
-    total += chance(stone, end) * (kind === "points" ? value : habits.arrow);
-  }
-  // More cards for a path that is done move other explorers.
-  return total + Math.max(0, path.stone + gain - LAST_STONE) * habits.arrow;
-}
-
-/** How likely they are to reach a stone if they expect to end up at another. */
-const chance = (stone: number, end: number) => Math.max(0, Math.min(1, end + 0.5 - stone));
-
-const gains = COLORS.map(() => 0);
-
-/** Roughly how many points they will end up with. Runs very often, so it avoids making objects. */
-function prospects(look: Outlook, habits: Habits): number {
-  const { paths, turns } = look;
-  const draws = (Math.min(turns, 20) * habits.luck * look.room) / Math.max(1, look.unseen);
-  let needed = 0;
-  for (let c = 0; c < paths.length; ++c) {
-    const path = paths[c]!;
-    const gain = usable(path, path.hand) + usable(path, path.unseen) * draws;
-    const goes = path.stone > 0 || pathWorth(path, gain, habits) + habits.eager > 0;
-    gains[c] = goes ? gain : -1;
-    if (goes) needed += gain;
-  }
-  const share = Math.min(1, turns / Math.max(1, needed));
-
-  let total = look.points;
-  let bestNew = 0;
-  let artifacts = look.artifacts;
-  for (let c = 0; c < paths.length; ++c) {
-    if (gains[c]! < 0) continue;
-    const path = paths[c]!;
-    const gain = gains[c]! * share;
-    const points = pathWorth(path, gain, habits);
-    if (path.stone === 0) {
-      if (points + habits.eager <= 0) continue;
-      bestNew = Math.max(bestNew, points);
-    }
-    total += points;
-    for (const { stone, kind } of path.tiles) {
-      // Someone else may get there first.
-      if (kind === "artifact" && stone > path.stone) artifacts += 0.75 * chance(stone, path.stone + gain);
-    }
-  }
-  if (look.researcherFree) total += bestNew;
-  const whole = Math.floor(artifacts);
-  const from = artifactWorth(whole);
-  return total + from + (artifactWorth(whole + 1) - from) * (artifacts - whole);
+/** What moving onto the next stone brings. */
+function stepWorth(state: State, color: Color, stone: number, researcher: boolean): number {
+  const points = (STONES[stone]! - (stone > 0 ? STONES[stone - 1]! : 0)) * (researcher ? 2 : 1);
+  const tile = state.tiles.find((t) => t.color === color && t.stone === stone + 1)?.tile;
+  return points + (!tile ? 0 : tile.kind === "points" ? tile.value : tile.kind === "artifact" ? ARTIFACT : ARROW);
 }
 
 /** How much a discarded card helps the players after this one. */
@@ -244,92 +124,84 @@ const WIN = 1000;
 
 /** What the player would like to do most, best first. Only uses what they can see. */
 function rank(state: State, me: PlayerId, habits: Habits, random: Random): { action: Action; value: number }[] {
-  const look = outlook(state, me, habits);
+  const { hand, columns } = state.seats[me]!;
   const options: { action: Action; value: number }[] = [];
   const add = (action: Action, value: number) => {
     const slip = habits.sloppy ? ((random.int(2001) - 1000) / 1000) * habits.sloppy : 0;
     options.push({ action, value: value + slip });
   };
+  const turns = turnsLeft(state);
 
-  /** The outlook after an explorer moves one stone. */
-  const stepped = (c: number, run: () => number): number => {
-    const path = look.paths[c]!;
-    ++path.stone;
-    const tile = path.tiles.find((t) => t.stone === path.stone);
-    const { artifacts, points } = look;
-    if (tile?.kind === "artifact") ++look.artifacts;
-    if (tile?.kind === "points") look.points += tile.value;
-    const value = run() + (tile?.kind === "arrow" ? habits.arrow : 0);
-    Object.assign(look, { artifacts, points });
-    --path.stone;
-    return value;
+  /** One for each colour: where this player is on it, and what they could still add to it. */
+  const paths = COLORS.map((color) => {
+    const column = columns[color];
+    const { min, max } = limits(column, state.descending);
+    const cards = hand.filter((card) => card.color === color && card.value >= min && card.value <= max);
+    return { color, explorer: state.explorers.find((e) => e.owner === me && e.color === color), last: column.at(-1)?.value, min, max, cards };
+  });
+  const pathOf = (color: Color) => paths[COLORS.indexOf(color)]!;
+  let ready = 0;
+  for (const path of paths) if (path.explorer) ready += path.cards.length;
+  /** Below one if there are more cards to play than turns, so that skipping some does not matter. */
+  const calm = Math.min(1, (turns + 1) / Math.max(1, ready));
+  const fits = ({ min, max }: (typeof paths)[number], value: number) => value >= min && value <= max;
+  const gapTo = ({ last }: (typeof paths)[number], value: number) =>
+    last === undefined ? (state.descending ? Math.min(value, VALUES - 1 - value) : value) : Math.abs(value - last);
+  /** What a new path could come to, with this many cards for it in hand. */
+  const promise = (count: number): number => {
+    const stones = Math.min(count + habits.luck * turns, turns + 1 - ready * 0.7, LAST_STONE);
+    const researcher = count >= habits.strong && state.explorers.some((e) => e.owner === me && e.researcher && !e.color);
+    return stones <= 0 ? -40 : worth(stones) * (researcher ? 1.6 : 1) + 4 * Math.max(0, stones - 2);
   };
-  const explorerOn = (color: Color) => state.explorers.find((e) => e.owner === me && e.color === color);
-  const judge = () => prospects(look, habits);
-  const moving = (color: Color, run = judge): number => {
-    const explorer = explorerOn(color);
-    const wins = explorer ? finish(state, me, explorer) : null;
-    return wins === null ? stepped(COLORS.indexOf(color), run) : wins ? WIN : -WIN;
+  /** What a card is good for to this player. */
+  const use = (card: Card, count: number): number => {
+    const path = pathOf(card.color);
+    if (!fits(path, card.value)) return 0;
+    if (path.explorer) return path.explorer.stone === LAST_STONE ? ARROW * calm : Math.max(1, habits.play + 4 - gapTo(path, card.value)) * calm;
+    return habits.hold * count * Math.min(1, turns / 12);
+  };
+  const moving = (explorer: State["explorers"][number]): number => {
+    const wins = finish(state, me, explorer);
+    return wins === null ? stepWorth(state, explorer.color!, explorer.stone, explorer.researcher) : wins ? WIN : -WIN;
   };
 
   switch (state.phase.name) {
-    case "play": {
-      const seen = new Set<string>();
-      for (const card of state.seats[me]!.hand) {
-        const kind = `${card.color}${card.value}`;
-        if (seen.has(kind)) continue;
-        seen.add(kind);
-        const c = COLORS.indexOf(card.color);
-        const path = look.paths[c]!;
-        --path.hand[card.value]!;
-        // A discarded card is gone, and might help someone.
-        add({ type: "discard", card: card.id }, judge() - habits.guarded * gift(state, me, card));
-
-        const { min, max } = limits(state.seats[me]!.columns[card.color], state.descending);
-        if (card.value >= min && card.value <= max) {
-          const { up, down, last } = path;
-          const after = limits([...state.seats[me]!.columns[card.color], card], state.descending);
-          Object.assign(path, { up: after.max === VALUES - 1, down: state.descending && after.min === 0, last: card.value });
-          const value =
-            path.stone === LAST_STONE ? judge() + habits.arrow : path.stone === 0 ? stepped(c, judge) + habits.eager : moving(card.color);
-          add({ type: "play", card: card.id }, value);
-          Object.assign(path, { up, down, last });
+    case "play":
+      for (const card of hand) {
+        const path = pathOf(card.color);
+        add({ type: "discard", card: card.id }, -use(card, path.cards.length) - habits.gift * gift(state, me, card));
+        if (!fits(path, card.value)) continue;
+        const skipped = habits.gap * gapTo(path, card.value);
+        const play: Action = { type: "play", card: card.id };
+        if (!path.explorer) add(play, habits.start + 0.3 * promise(path.cards.length) - skipped);
+        else if (path.explorer.stone === LAST_STONE) add(play, ARROW - skipped * calm);
+        else {
+          const brings = moving(path.explorer);
+          add(play, Math.abs(brings) === WIN ? brings : habits.play + habits.gain * brings - skipped * calm);
         }
-        ++path.hand[card.value]!;
       }
       break;
-    }
     case "start": {
-      const c = COLORS.indexOf(state.phase.color);
-      const waiting = state.explorers.filter((e) => e.owner === me && !e.color);
+      const count = pathOf(state.phase.color).cards.length + 1;
       for (const researcher of [true, false]) {
-        const explorer = waiting.find((e) => e.researcher === researcher);
-        if (!explorer) continue;
-        look.paths[c]!.researcher = researcher;
-        look.researcherFree = !researcher;
-        add({ type: "move", explorer: explorer.id }, stepped(c, judge));
+        const explorer = state.explorers.find((e) => e.owner === me && !e.color && e.researcher === researcher);
+        if (explorer) add({ type: "move", explorer: explorer.id }, researcher === count >= habits.strong ? 10 : 0);
       }
       break;
     }
     case "arrow":
     case "city":
-      add({ type: "stay" }, judge());
+      add({ type: "stay" }, 0);
       for (const explorer of state.explorers) {
-        if (explorer.owner === me && canStep(explorer)) add({ type: "move", explorer: explorer.id }, moving(explorer.color!));
+        if (explorer.owner === me && canStep(explorer)) add({ type: "move", explorer: explorer.id }, moving(explorer));
       }
       break;
-    case "draw": {
-      const before = judge();
-      add({ type: "draw", from: "deck" }, before + habits.deck + Math.max(0, stalling(state) - 15) * 0.5);
-      COLORS.forEach((color, c) => {
+    case "draw":
+      add({ type: "draw", from: "deck" }, habits.deck + Math.max(0, stalling(state) - 15) * 0.5);
+      for (const color of COLORS) {
         const card = state.discards[color].at(-1);
-        if (!card) return;
-        const { hand } = look.paths[c]!;
-        ++hand[card.value]!;
-        add({ type: "draw", from: color }, judge());
-        --hand[card.value]!;
-      });
-    }
+        if (card) add({ type: "draw", from: color }, use(card, pathOf(color).cards.length + 1));
+      }
   }
   return options.sort((a, b) => b.value - a.value);
 }
@@ -411,31 +283,27 @@ const simple = (id: string, name: string, habits: Habits): BotLevel<View, Action
 /** Being a little ahead matters most. Winning by even more is hardly better. */
 const leadWorth = (lead: number) => Math.tanh(lead / 60);
 
-/**
- * Tries its best ideas in imagined games, where everyone plays sensibly for some rounds. `trust` is how many of those
- * games its first impression counts for.
- */
-const thinker = (id: string, name: string, { ideas = 5, games = 40, rounds = 10, trust = 8, habits = SENSIBLE } = {}): BotLevel<View, Action, Config> => ({
+/** Tries its best ideas in imagined games, where everyone plays sensibly to the end. `trust` is how many of those games its first impression counts for. */
+const thinker = (id: string, name: string, { ideas = 3, games = 40, trust = 15, habits = SENSIBLE } = {}): BotLevel<View, Action, Config> => ({
   id,
   name,
   *choose(seat) {
     const { view, me } = seat;
     const random = quickRandom(seat.random);
     const options = rank(imagine(view, me, random), me, habits, random).slice(0, ideas);
-    const totals = options.map(({ value }) => trust * leadWorth(value - options[0]!.value));
     if (options.length === 1) return options[0]!.action;
+    const totals = options.map(({ value }) => trust * leadWorth(value - options[0]!.value));
     for (let game = 0; game < games && !seat.hurry; ++game) {
       // Every idea is tried with the same hidden cards, so that luck does not decide.
       const start = imagine(view, me, random);
       for (const [i, { action }] of options.entries()) {
         const state = copy(start);
         lostcities.act(state, me, action, NO_CONTEXT);
-        const end = state.turn + rounds * state.order.length;
-        while (!state.ended && state.turn < end) {
+        for (let moves = 0; !state.ended && moves < 1000; ++moves) {
           const player = current(state);
           lostcities.act(state, player, rank(state, player, habits, random)[0]!.action, NO_CONTEXT);
         }
-        const points = (id: PlayerId) => (state.ended ? score(state, id).total : Math.max(0, prospects(outlook(state, id, habits), habits)));
+        const points = (id: PlayerId) => score(state, id).total;
         totals[i]! += leadWorth(points(me) - Math.max(...state.order.filter((id) => id !== me).map(points)));
         yield;
       }
@@ -446,7 +314,7 @@ const thinker = (id: string, name: string, { ideas = 5, games = 40, rounds = 10,
 
 const levels = [
   simple("easy", "Easy", CARELESS),
-  simple("medium", "Medium", SENSIBLE),
+  simple("medium", "Medium", { ...SENSIBLE, sloppy: 7 }),
   thinker("hard", "Hard"),
 ];
 
