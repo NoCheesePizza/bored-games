@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from "react";
 import { calamityOf, cardOf, COLORS, seasonOf, SUMMER, WINTER, type Color, type Step } from "./cards.js";
 import { Ground, Idol, IdolLight, Nature, SEAS, SKIES, snowFace } from "./island.js";
 import { makeLayout, RADIUS, SHELF_HEIGHT, TILE_HEIGHT, type Layout } from "./layout.js";
-import { calamityBack, calamityFace, CARD_BACK, cardFace, ICONS, nameOf, POWER_ICON, slotFace, TILE_DIE, tileFace, WOOD } from "./look.js";
+import { calamityBack, calamityFace, CARD_BACK, cardFace, ICONS, nameOf, POWER_ICON, SLOT, TILE_DIE, tileFace, WOOD } from "./look.js";
 import {
   besideLocusts, CELLS, eatenBy, flightDistance, flights, harmful, HEALTH, IDOL_COST, left, MIDDLE, MOST_GOLD, neighbours, nextSteps, walks, worth, YEARS,
   type Action, type Config, type Flight, type View,
@@ -108,7 +108,9 @@ export default function Board(props: Props) {
   );
 }
 
-const pictureOf = (view: View, id: string) => faceImage(cardFace(id, view.idols[cardOf(id).color]), CARD_WIDTH / CARD_HEIGHT);
+const faceOf = (view: View, id: string) => cardFace(id, view.idols[cardOf(id).color], !canUse(view, id));
+const pictureOf = (view: View, id: string) => faceImage(faceOf(view, id), CARD_WIDTH / CARD_HEIGHT);
+const TOO_SLIPPERY = "Slippery Slope: no cards with a wildcard for the rest of winter";
 
 const WORDS: Record<Step, string> = { leaf: "leaf", sun: "sun", water: "water", wild: "any colour" };
 const listed = (steps: readonly Step[]) => {
@@ -126,7 +128,7 @@ function describe(view: View, id: string): string {
   const { color, power } = cardOf(id);
   const end = view.idols[color].lesser ? "End on any of them." : `End on ${color}.`;
   const what = power && (view.idols[color].greater ? `Power: ${power.text}` : `Power, locked until you own the greater ${color} idol: ${power.text}`);
-  return [stepsText(cardOf(id).steps), end, what].filter(Boolean).join(" ");
+  return [!canUse(view, id) && `${TOO_SLIPPERY}.`, stepsText(cardOf(id).steps), end, what].filter(Boolean).join(" ");
 }
 
 /** A card up close, with buttons to use it. */
@@ -137,6 +139,7 @@ function closeUpOf({ view, canAct, act, id, setDraft, refusal, onClose }: Props 
   const instead = mine && usable && cardOf(id).power?.instead && isUnlocked(view, id) && (id !== "rainbows" || view.calamities.length > 0);
   const buttons = (
     <>
+      {mine && !usable && <span className="bg-notice">{TOO_SLIPPERY}</span>}
       {mine && refusal && <span className="bg-notice">{refusal}</span>}
       {mine && walkable && !refusal && (
         <Button
@@ -164,7 +167,7 @@ function closeUpOf({ view, canAct, act, id, setDraft, refusal, onClose }: Props 
       )}
     </>
   );
-  return { id, face: cardFace(id, view.idols[cardOf(id).color]), back: CARD_BACK, label: `${nameOf(id)}. ${describe(view, id)}`, onClose, children: buttons };
+  return { id, face: faceOf(view, id), back: CARD_BACK, label: `${nameOf(id)}. ${describe(view, id)}`, onClose, children: buttons };
 }
 
 type Calamity = View["calamities"][number];
@@ -194,7 +197,7 @@ function foretell(view: View, { id, direction, tile }: View["calamities"][number
     return `All locusts move ${distance} ${HEX_DIRECTIONS[direction]!.name}, and come back in on the other side.`;
   }
   if (tile) return id === "blizzard" ? `Every ${tile} tile is harmful.` : `Every tile except ${tile} is harmful.`;
-  return calamityOf(id!).text;
+  return id === "slope" ? "After this turn, cards with a wildcard cannot be used for the rest of winter." : calamityOf(id!).text;
 }
 const isUnlocked = (view: View, id: string) => !!cardOf(id).power && view.idols[cardOf(id).color].greater;
 const canUse = (view: View, id: string) => !(view.slippery && cardOf(id).wild);
@@ -372,7 +375,15 @@ function Everything({ view, me, canAct, act, draft, setDraft, look }: Props & Lo
   const shown = view.calamities.at(-1);
   const { moves, eaten } = forecast(view, draft);
 
-  const owned = (id: string) => view.idols[cardOf(id).color];
+  // Those that are still in effect lie apart from the ones that are over. Older saves do not remember which card it was.
+  const lasting = view.lasting.map((id) => view.past.find((c) => c.id === id) ?? { key: `lasting ${id}`, id, direction: null, tile: null });
+  const past = view.past.filter((c) => !lasting.includes(c));
+  const pastTop = past.at(-1);
+  const { signs } = layout;
+  const sign = (place: keyof typeof signs.places, long: string, short: string) => (
+    <Label text={signs.short ? short : long} position={signs.places[place].at} width={signs.places[place].width} height={signs.height} color="#fff6dc" />
+  );
+
   const newest = view.used.at(-1);
   const flatter = (scale: number): [number, number] => [CARD_WIDTH * scale, CARD_HEIGHT * scale];
   const usedHeight = view.used.length * 0.024 * layout.used.scale;
@@ -407,7 +418,8 @@ function Everything({ view, me, canAct, act, draft, setDraft, look }: Props & Lo
             if (held.kind === "tile") return swapping && held.data !== cell;
             if (!moving) return false;
             if (held.kind === "pawn") return draft ? reachable(draft).includes(cell) : cell !== view.at && "Choose a card first";
-            if (held.kind !== "card" || !view.hand.includes(held.data) || !canUse(view, held.data)) return false;
+            if (held.kind !== "card" || !view.hand.includes(held.data)) return false;
+            if (!canUse(view, held.data)) return TOO_SLIPPERY;
             return reachable(starting(held.data)).includes(cell);
           }}
           onDrop={(held) => {
@@ -495,15 +507,21 @@ function Everything({ view, me, canAct, act, draft, setDraft, look }: Props & Lo
       })}
       <Purse view={view} layout={layout} spending={shopping} />
 
-      <Slab size={flatter(layout.used.scale)} thickness={0.004} radius={0.08} face={slotFace("Used cards")} position={layout.used.at} shadow={false} />
-      <Slab size={flatter(layout.past.scale)} thickness={0.004} radius={0.08} face={slotFace("Past calamities")} position={layout.past.at} shadow={false} />
+      <Slab size={flatter(layout.used.scale)} thickness={0.004} radius={0.08} face={SLOT} position={layout.used.at} shadow={false} />
+      <Slab size={flatter(layout.past.scale)} thickness={0.004} radius={0.08} face={SLOT} position={layout.past.at} shadow={false} />
+      <Slab size={flatter(layout.lasting(0).scale)} thickness={0.004} radius={0.08} face={SLOT} position={layout.lasting(0).at} shadow={false} />
+      {sign("used", "Used cards", "Used")}
+      {sign("past", "Happened", "Past")}
+      {sign("lasting", `All ${stormy ?? "season"}`, "Lasting")}
+      {shown && sign("next", view.cover > 0 ? "Will be ignored" : "Happens after your move", view.cover > 0 ? "Ignored" : "Next")}
+      {view.calamities.length > 1 && sign("later", `Still to come: ${view.calamities.length - 1}`, `To come: ${view.calamities.length - 1}`)}
 
       <Pile
         count={view.used.length}
         position={layout.used.at}
         scale={layout.used.scale}
         back={CARD_BACK}
-        top={newest ? { id: newest, face: cardFace(newest, owned(newest)) } : null}
+        top={newest ? { id: newest, face: faceOf(view, newest) } : null}
         kind="look"
         grab
         onTap={() => look(view.used.length === 1 ? { card: newest! } : { title: "Used cards, newest first", pictures: cardPictures(view, view.used.toReversed()) })}
@@ -514,7 +532,7 @@ function Everything({ view, me, canAct, act, draft, setDraft, look }: Props & Lo
           kind="look"
           grab
           onTap={() => look({ card: draft.card })}
-          face={cardFace(draft.card, owned(draft.card))}
+          face={faceOf(view, draft.card)}
           back={CARD_BACK}
           position={[layout.used.at[0], usedHeight + 0.05, layout.used.at[2]]}
           scale={layout.used.scale}
@@ -542,12 +560,11 @@ function Everything({ view, me, canAct, act, draft, setDraft, look }: Props & Lo
           );
         })}
       {stormy &&
-        view.lasting.map((id, i) => {
+        lasting.map((calamity, i) => {
           const { at: position, scale } = layout.lasting(i);
-          const calamity = { key: `lasting ${id}`, id, direction: null, tile: null };
           return (
             <CardThing
-              key={id}
+              key={calamity.key}
               id={calamity.key}
               kind="look"
               grab
@@ -570,16 +587,16 @@ function Everything({ view, me, canAct, act, draft, setDraft, look }: Props & Lo
           toy
         />
       ))}
-      {view.past.length > 0 && (
+      {pastTop && (
         <Pile
-          count={view.past.length}
+          count={past.length}
           position={layout.past.at}
           scale={layout.past.scale}
-          back={calamityBack(seasonOf(view.past.at(-1)!.id))}
-          top={{ id: view.past.at(-1)!.key, face: calamityFaceOf(view.past.at(-1)!) }}
+          back={calamityBack(seasonOf(pastTop.id))}
+          top={{ id: pastTop.key, face: calamityFaceOf(pastTop) }}
           kind="look"
           grab
-          onTap={() => look(view.past.length === 1 ? { calamity: view.past[0]! } : { title: "Past calamities, newest first", pictures: view.past.toReversed().map(calamityPicture) })}
+          onTap={() => look(past.length === 1 ? { calamity: past[0]! } : { title: "Past calamities, newest first", pictures: past.toReversed().map(calamityPicture) })}
         />
       )}
       <Dice shown={shown} places={layout.dice} />
@@ -591,7 +608,7 @@ function Everything({ view, me, canAct, act, draft, setDraft, look }: Props & Lo
         <Hand
           back={CARD_BACK}
           onTap={({ id }) => look({ card: id })}
-          cards={view.hand.filter((id) => id !== draft?.card).map((id) => ({ id, data: id, face: cardFace(id, owned(id)) }))}
+          cards={view.hand.filter((id) => id !== draft?.card).map((id) => ({ id, data: id, face: faceOf(view, id) }))}
         />
       )}
     </>

@@ -79,22 +79,32 @@ const POWER_ICONS: Record<string, IconDefinition> = {
   "clear-skies": faEye, laminar: faWind, rejuvenate: faRotate, sands: faArrowsLeftRight,
 };
 
-/** The four steps go down the left edge, which stays in view when other cards cover the rest. */
-export const cardFace = (id: string, { lesser, greater }: Idols): Face => ({
-  key: `jubilee card ${id} ${lesser} ${greater}`,
+const LOCKED = { strip: "#6f6a62", step: "#a39d92", paper: "#c9c4bb", line: "#8b857a", ink: "#57524a" };
+/** At the bottom of a box that cannot be used now. */
+function printLocked(c: CanvasRenderingContext2D, text: string, w: number, h: number) {
+  printIcon(c, faLock, { x: w * 0.42, y: h * 0.905, size: h * 0.06, color: LOCKED.ink });
+  printText(c, text, { x: w * 0.69, y: h * 0.905, size: h * 0.055, maxWidth: w * 0.44, color: LOCKED.ink, font: "system-ui, sans-serif" });
+}
+
+/** The four steps go down the left edge, which stays in view when other cards cover the rest. A locked card cannot be used at all. */
+export const cardFace = (id: string, { lesser, greater }: Idols, locked = false): Face => ({
+  key: `jubilee card ${id} ${lesser} ${greater} ${locked}`,
   pixels: 560,
   draw: (c, w, h) => {
     const { steps, color, power } = cardOf(id);
-    c.fillStyle = PALE;
+    c.fillStyle = locked ? LOCKED.paper : PALE;
     c.fillRect(0, 0, w, h);
-    c.fillStyle = CARVED[color];
+    c.fillStyle = locked ? LOCKED.strip : CARVED[color];
     c.fillRect(0, 0, w * 0.29, h);
     steps.forEach((step, i) => {
       const [x, y] = [w * 0.145, h * (0.125 + i * 0.222)];
-      c.fillStyle = step === "wild" ? "#f4ead2" : WOOD[step];
+      const wild = step === "wild";
+      c.fillStyle = wild ? "#f4ead2" : locked ? LOCKED.step : WOOD[step];
       hexPath(c, x, y, w * 0.125);
       c.fill();
-      printIcon(c, ICONS[step], { x, y, size: w * 0.125, color: step === "wild" ? "#7a2f8f" : CARVED[step] });
+      // The lock is where it can be seen in a hand full of cards.
+      if (wild && locked) printIcon(c, faLock, { x, y, size: w * 0.14, color: "#b3231d" });
+      else printIcon(c, ICONS[step], { x, y, size: w * 0.125, color: wild ? "#7a2f8f" : locked ? LOCKED.ink : CARVED[step] });
       // The walk has to end here. The flag is on the side that stays in view when other cards cover the rest.
       if (i === steps.length - 1 && !lesser) {
         c.save();
@@ -105,6 +115,19 @@ export const cardFace = (id: string, { lesser, greater }: Idols): Face => ({
       }
     });
     const middle = w * 0.645;
+    if (!power && locked) {
+      c.beginPath();
+      c.roundRect(w * 0.325, h * 0.035, w * 0.64, h * 0.93, w * 0.04);
+      c.strokeStyle = LOCKED.line;
+      c.lineWidth = w * 0.012;
+      c.setLineDash([w * 0.035, w * 0.025]);
+      c.stroke();
+      c.setLineDash([]);
+      printIcon(c, CALAMITY_ICONS.slope, { x: middle, y: h * 0.25, size: w * 0.3, color: LOCKED.line });
+      printParagraph(c, "Slippery Slope: no wildcards for the rest of winter", { x: middle, y: h * 0.45, width: w * 0.58, height: h * 0.38, size: h * 0.068, color: LOCKED.ink });
+      printLocked(c, "Card locked", w, h);
+      return;
+    }
     if (!power) {
       printIcon(c, ICONS.wild, { x: middle, y: h * 0.36, size: w * 0.34, color: "#7a2f8f" });
       printParagraph(c, "One step on any colour", { x: middle, y: h * 0.6, width: w * 0.6, height: h * 0.3, size: h * 0.075, color: INK, font: FONT });
@@ -115,24 +138,22 @@ export const cardFace = (id: string, { lesser, greater }: Idols): Face => ({
     const [left, top, width, height] = [w * 0.325, h * 0.25, w * 0.64, h * 0.715];
     c.beginPath();
     c.roundRect(left, top, width, height, w * 0.04);
-    c.fillStyle = greater ? "#fff6dc" : "#c9c4bb";
+    c.fillStyle = greater ? "#fff6dc" : LOCKED.paper;
     c.fill();
-    c.strokeStyle = greater ? CARVED[color] : "#8b857a";
+    c.strokeStyle = greater ? CARVED[color] : LOCKED.line;
     c.lineWidth = w * 0.012;
     if (!greater) c.setLineDash([w * 0.035, w * 0.025]);
     c.stroke();
     c.setLineDash([]);
-    printIcon(c, POWER_ICONS[id]!, { x: middle, y: h * 0.35, size: w * 0.22, color: greater ? CARVED[color] : "#8b857a" });
-    printParagraph(c, power.text, { x: middle, y: h * 0.455, width: width * 0.9, height: h * (greater ? 0.48 : 0.37), size: h * 0.06, color: greater ? INK : "#57524a" });
-    if (greater) return;
-    printIcon(c, faLock, { x: w * 0.42, y: h * 0.905, size: h * 0.06, color: "#57524a" });
-    printText(c, "Power locked", { x: w * 0.69, y: h * 0.905, size: h * 0.055, maxWidth: w * 0.44, color: "#57524a", font: "system-ui, sans-serif" });
+    printIcon(c, POWER_ICONS[id]!, { x: middle, y: h * 0.35, size: w * 0.22, color: greater ? CARVED[color] : LOCKED.line });
+    printParagraph(c, power.text, { x: middle, y: h * 0.455, width: width * 0.9, height: h * (greater ? 0.48 : 0.37), size: h * 0.06, color: greater ? INK : LOCKED.ink });
+    if (!greater) printLocked(c, "Power locked", w, h);
   },
 });
 
 /** Marks an empty place for cards. */
-export const slotFace = (name: string): Face => ({
-  key: `jubilee slot ${name}`,
+export const SLOT: Face = {
+  key: "jubilee slot",
   draw: (c, w, h) => {
     c.fillStyle = "#2b2018";
     c.fillRect(0, 0, w, h);
@@ -141,9 +162,8 @@ export const slotFace = (name: string): Face => ({
     c.setLineDash([w * 0.07, w * 0.05]);
     c.strokeRect(w * 0.07, w * 0.07, w * 0.86, h - w * 0.14);
     c.setLineDash([]);
-    printParagraph(c, name, { x: w / 2, y: h * 0.38, width: w * 0.76, height: h * 0.4, size: h * 0.11, color: "#e6d3ac", font: FONT, weight: 700 });
   },
-});
+};
 
 export const CARD_BACK: Face = {
   key: "jubilee back",

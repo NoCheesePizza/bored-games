@@ -174,9 +174,8 @@ const isUnlocked = (state: Pick<State, "idols">, id: string) => {
   return !!power && state.idols[color].greater;
 };
 
-/** Slippery Slope counts from the moment it is shown, unless it is about to be ignored. */
-const isSlippery = ({ lasting, calamities, cover }: State) =>
-  lasting.includes("slope") || (calamities.at(-1)?.id === "slope" && calamities.at(-1)!.shown && cover === 0);
+/** Like every calamity, Slippery Slope happens after the player's move, so that move can still use a wildcard. */
+const isSlippery = ({ lasting }: State) => lasting.includes("slope");
 
 /** Why a card cannot be used at all right now, or null. */
 function blocked(state: State, id: string): string | null {

@@ -21,6 +21,9 @@ interface Coins {
   label: Vec3;
 }
 
+/** Every place for cards has words that say what lies there. */
+type CardPlace = "next" | "later" | "lasting" | "used" | "past";
+
 export interface Layout {
   home: Area;
   /** The calamity that happens next. */
@@ -31,6 +34,8 @@ export interface Layout {
   lasting: (index: number) => Place;
   used: Place;
   past: Place;
+  /** Above or below the cards, in short words where there is little room. */
+  signs: { places: Record<CardPlace, { at: Vec3; width: number }>; height: number; short: boolean };
   decks: Record<"summer" | "winter", Place>;
   dice: Record<"direction" | "tile", Vec3>;
   /** Where the season is written when there are no calamities. */
@@ -66,12 +71,23 @@ const dock = (left: number, right: number, far: number, near: number): Flat => (
 
 const ROW = -5.55;
 const tall: Layout = {
-  home: { left: -4.45, right: 4.45, far: -6.75, near: 6.05 },
+  home: { left: -4.45, right: 4.45, far: -7, near: 6.05 },
   next: { at: [2.35, 0, ROW], scale: 1.1 },
   later: (index, count) => ({ at: [1.15 - index * Math.min(0.7, 1.9 / Math.max(1, count - 1)), 0.03 * (6 - index), ROW + 0.1], scale: 0.8 }),
   lasting: (index) => ({ at: [-1.75 + index * 0.2, 0.01 + index * 0.03, ROW + 0.1], scale: 0.6 }),
   used: { at: [-3.85, 0, ROW + 0.1], scale: 0.8 },
   past: { at: [-2.72, 0, ROW + 0.1], scale: 0.72 },
+  signs: {
+    places: {
+      next: { at: [2.35, 0.02, -6.76], width: 1.5 },
+      later: { at: [0.3, 0.02, -6.62], width: 1.7 },
+      lasting: { at: [-1.7, 0.02, -6.42], width: 1 },
+      used: { at: [-3.85, 0.02, -6.42], width: 1 },
+      past: { at: [-2.72, 0.02, -6.42], width: 1 },
+    },
+    height: 0.36,
+    short: true,
+  },
   decks: { summer: { at: [-4, 0, -3.4], scale: 0.6 }, winter: { at: [-3.15, 0, -3.4], scale: 0.6 } },
   dice: { direction: [3.2, 0, 5.3], tile: [3.95, 0, 5.3] },
   season: [0.4, 0.02, ROW + 0.1],
@@ -83,7 +99,7 @@ const tall: Layout = {
   purse: coins(3.55, 3.5, 0.36),
   bank: coins(3.55, -3.55, 0.36, true),
   plant: plants(-3.5, 3.5),
-  docks: [dock(-4.75, 4.75, -6.95, -4.5), dock(-4.6, -2.6, -4.1, -2.75), dock(2.5, 4.65, -4.4, -2.9), dock(-4.75, 4.75, 4.5, 6.35), dock(2.5, 4.65, 2.85, 4.4), dock(-4.5, -2.55, 2.85, 4.15)],
+  docks: [dock(-4.75, 4.75, -7.15, -4.5), dock(-4.6, -2.6, -4.1, -2.75), dock(2.5, 4.65, -4.4, -2.9), dock(-4.75, 4.75, 4.5, 6.35), dock(2.5, 4.65, 2.85, 4.4), dock(-4.5, -2.55, 2.85, 4.15)],
 };
 const LEFT = -5.75;
 const wide: Layout = {
@@ -93,6 +109,17 @@ const wide: Layout = {
   lasting: (index) => ({ at: [8 + index * 0.4, 0.01 + index * 0.03, 2.9], scale: 0.8 }),
   used: { at: [5.3, 0, 2.9], scale: 0.9 },
   past: { at: [6.65, 0, 2.9], scale: 0.9 },
+  signs: {
+    places: {
+      next: { at: [6.35, 0.02, -4.36], width: 3.2 },
+      later: { at: [7, 0.02, -0.5], width: 2.6 },
+      lasting: { at: [8.1, 0.02, 3.97], width: 1.5 },
+      used: { at: [5.38, 0.02, 3.97], width: 1.2 },
+      past: { at: [6.65, 0.02, 3.97], width: 1.34 },
+    },
+    height: 0.38,
+    short: false,
+  },
   decks: { summer: { at: [3.2, 0, -3.55], scale: 0.65 }, winter: { at: [4.15, 0, -3.55], scale: 0.65 } },
   dice: { direction: [8.5, 0, -3], tile: [8.5, 0, -1.9] },
   season: [6.4, 0.02, -1.7],

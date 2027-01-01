@@ -345,18 +345,22 @@ describe("winter calamities", () => {
     expect(g.session.result).toMatchObject({ winners: [], reason: "You did not survive the winter of year 1" });
   });
 
-  it("forbids wildcards as soon as Slippery Slope is shown", () => {
+  it("forbids wildcards only after the turn in which Slippery Slope is shown", () => {
     const set = (s: State) => {
       season(s, "winter", "slope", "tornado", "tornado");
       paint(s, "leaf", at(0, -1), at(1, -1));
     };
     const path = [at(0, -1), at(1, -1), at(1, 0), at(2, 0)];
+    const last = game(set);
+    expect(last.see().slippery).toBe(false);
+    last.act({ type: "walk", card: "wild-sun", path });
+    expect(last.see().slippery).toBe(true);
     const g = game(set);
-    expect(g.see().slippery).toBe(true);
-    expect(() => g.act({ type: "walk", card: "wild-sun", path })).toThrow("Too slippery");
     g.act({ type: "stay" });
     expect(() => g.act({ type: "walk", card: "wild-sun", path })).toThrow("Too slippery");
     const covered = game((s) => (set(s), (s.cover = 1)));
+    covered.act({ type: "stay" });
+    expect(covered.see().slippery).toBe(false);
     covered.act({ type: "walk", card: "wild-sun", path });
   });
 });
