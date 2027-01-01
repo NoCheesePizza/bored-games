@@ -3,7 +3,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { AdditiveBlending, MathUtils, ShaderMaterial, type Group, type PerspectiveCamera } from "three";
 import type { Face } from "./face.js";
-import { closeUpHeight } from "./layout.js";
+import { BUTTONS, closeUpHeight } from "./layout.js";
 import { CARD_HEIGHT, CARD_THICKNESS, CARD_RADIUS, CardBody, flat, useCardWidth } from "./parts.js";
 import { copyPose, easeOut, facing, type Pose } from "./pose.js";
 import { useTable } from "./store.js";
@@ -75,7 +75,7 @@ export function FloatingCard({ id, face, back }: Pick<CloseUpProps, "id" | "face
     // Never quite still, so that the light keeps playing over it.
     const sway = Math.sin(clock.elapsedTime * 1.1) * 0.05;
     const goal = facing(camera, size, {
-      x: size.width / 2, y: size.height * 0.44, height, unitHeight: CARD_HEIGHT, depth: 1.4, lean: [turn.pitch + sway * 0.6, turn.yaw + sway],
+      x: size.width / 2, y: (size.height - BUTTONS) / 2 + 4, height, unitHeight: CARD_HEIGHT, depth: 1.4, lean: [turn.pitch + sway * 0.6, turn.yaw + sway],
     });
     progress.current = Math.min(1, progress.current + delta / RISE_SECONDS);
     const t = easeOut(progress.current);

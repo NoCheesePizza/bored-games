@@ -324,6 +324,9 @@ export function ExplorerBody({ color, researcher }: { color: string; researcher:
   );
 }
 
+/** How much room the lantern takes. */
+export const LANTERN = { radius: 0.3, height: 0.9 };
+
 /** Stands beside whoever is playing, and lights their side of the table. */
 export function Lantern() {
   const flame = useRef<Group>(null);

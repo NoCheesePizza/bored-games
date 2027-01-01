@@ -1,6 +1,6 @@
 import {
-  CardThing, cluster, Disc, DropZone, Hand, Label, Lamp, Piece, Pile, Sheet, Slab, Table, Thing, useWide,
-  CARD_HEIGHT, CARD_THICKNESS, CARD_WIDTH, plainBack, Spotlight, type CloseUpProps, type LitArea, type Item, type TableLight, type Vec3,
+  CardThing, cluster, Disc, DropZone, Hand, Label, Lamp, OtherHand, Piece, Pile, Sheet, Slab, Table, Thing, useWide,
+  CARD_HEIGHT, CARD_THICKNESS, CARD_WIDTH, Spotlight, type CloseUpProps, type LitArea, type Item, type TableLight, type Vec3,
 } from "@bored/table";
 import { faBan, faHatCowboy, faPersonHiking, faPlay, faTrash } from "@fortawesome/free-solid-svg-icons";
 import { Button, Prompt, useColor, useSoundWhen, type BoardProps, type PlayerInfo } from "@bored/ui";
@@ -8,7 +8,7 @@ import { useMemo, useState } from "react";
 import { makeLayout, type Layout } from "./layout.js";
 import { BRASS, cardFace, coinFace, INK, PAINT, PARCHMENT, slotFace, stoneFace, tileFace } from "./look.js";
 import { mapFace, planksFace } from "./map.js";
-import { City, EXPLORER, ExplorerBody, Flag, Lantern, RopeBridge } from "./models.js";
+import { City, EXPLORER, ExplorerBody, Flag, LANTERN, Lantern, RopeBridge } from "./models.js";
 import { CardMagic, Landing, Sparkle, Splash } from "./weather.js";
 import {
   COLORS, CROSSINGS_TO_END, LAST_STONE, refusal, STONES,
@@ -239,9 +239,9 @@ function Everything(props: Props & { others: PlayerInfo[]; look: (card: Card) =>
         );
       })}
 
-      <Thing id="lantern" position={turn === me ? layout.lantern : [ax - 2.8, 0, az + 0.6]}>
+      <Piece id="lantern" kind="lantern" position={turn === me ? layout.lantern : [ax - 2.8, 0.02, az + 0.6]} solid={LANTERN}>
         <Lantern />
-      </Thing>
+      </Piece>
 
       {me && (
         <Hand
@@ -465,11 +465,7 @@ function OtherPlayer({ player, view, centre: [x, , z] }: { player: PlayerInfo; v
     <>
       <Slab size={[6.2, 4.4]} thickness={0.02} radius={0.3} color="#3a2418" position={[x, 0, z]} />
       <Label text={player.name} width={2.4} height={0.5} color={INK} background={color} position={[x - 1.7, 0.04, z - 1.8]} />
-      {Array.from({ length: seat.cards }, (_, i) => (
-        <group key={i} position={[x + 0.2 + i * 0.32, 0.04 + i * 0.012, z - 1.75]} scale={0.42}>
-          <Slab size={[CARD_WIDTH, CARD_HEIGHT]} thickness={0.024} radius={0.1} color="#d8c9a4" face={plainBack} />
-        </group>
-      ))}
+      <OtherHand player={player.id} count={seat.cards} position={[x + 0.2, 0.03, z - 1.75]} />
       {COLORS.flatMap((path, column) =>
         seat.columns[path].map((card, i, all) => (
           <CardThing

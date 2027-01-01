@@ -78,7 +78,7 @@ export function CardThing({ hover = "read", ...card }: CardThingProps) {
     ...((hovered || before.current) && { sound: undefined }),
   };
   if (!hovered || hover === "none") return <PlainCard {...card} {...moving} />;
-  if (hover === "hop" || faceDown) return <PlainCard {...card} {...moving} position={[x, y + HOP, z]} scale={scale * 1.08} />;
+  if (hover === "hop" || faceDown) return <PlainCard {...card} {...moving} position={[x, y + HOP * scale, z]} scale={scale * 1.08} />;
 
   /** Held up to the player, over its place. */
   const held = () => {
@@ -233,6 +233,34 @@ export function Hand({ cards, back, kind = "card", accepts, onDrop, onTap }: Han
       />
     );
   });
+}
+
+export interface OtherHandProps {
+  /** Whose hand it is, so that every card has an id of its own. */
+  player: string;
+  /** How many cards they hold. */
+  count: number;
+  /** The first card. The others lie to its right. */
+  position: Vec3;
+  scale?: number;
+  /** From one card to the next. */
+  spacing?: number;
+  back?: Face;
+}
+
+/** Another player's cards, face down in a row. They only stir under the mouse. */
+export function OtherHand({ player, count, position: [x, y, z], scale = 0.42, spacing = 0.32, back }: OtherHandProps) {
+  return Array.from({ length: count }, (_, i) => (
+    <CardThing
+      key={i}
+      id={`hand of ${player} ${i}`}
+      position={[x + i * spacing, y + CARD_THICKNESS * scale * (i + 1), z]}
+      rotation={FACE_DOWN}
+      scale={scale}
+      hover="hop"
+      {...(back && { back })}
+    />
+  ));
 }
 
 export interface PileProps {

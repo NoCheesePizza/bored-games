@@ -18,6 +18,7 @@ const fragmentShader = `
 uniform vec3 color;
 uniform int look;
 uniform float dense;
+uniform float strength;
 varying float bright;
 void main() {
   float away = length(gl_PointCoord - 0.5) * 2.0;
@@ -34,7 +35,7 @@ void main() {
     float twig = smoothstep(0.1, 0.03, abs(arm.y - (arm.x - 0.45) * 0.9)) * step(0.45, arm.x);
     amount = max(line, twig) * smoothstep(1.0, 0.85, away);
   }
-  gl_FragColor = vec4(color, amount * bright);
+  gl_FragColor = vec4(color, amount * bright * strength);
 }`;
 
 const makeMaterial = (vertexShader: string, look: ParticleLook, color: string, size: number, uniforms: Record<string, unknown>) =>
@@ -97,12 +98,16 @@ export interface MotesProps {
   /** For smoke: how much larger it gets on its way up, and how far it bends. */
   grow?: number;
   lean?: [right: number, near: number];
+  /** How clearly it shows, from 0 to 1. */
+  strength?: number;
+  /** 1 is normal, and 0.5 does everything at half speed. */
+  pace?: number;
 }
 
 const STILL: [number, number] = [0, 0];
 
 /** Things that are always in the air over some area: fireflies, sparks, snow, bubbles, blowing sand or smoke. */
-export function Motes({ area, heights = [0.3, 2.2], count, color = "#ffd98a", size = 0.05, look = "light", rise = 0, wind = STILL, wander = 0.45, grow = 0, lean = STILL }: MotesProps) {
+export function Motes({ area, heights = [0.3, 2.2], count, color = "#ffd98a", size = 0.05, look = "light", rise = 0, wind = STILL, wander = 0.45, grow = 0, lean = STILL, strength = 1, pace = 1 }: MotesProps) {
   const { simpleGraphics } = usePrefs();
   const { left, right, far, near } = area;
   const [low, high] = heights;
@@ -114,13 +119,13 @@ export function Motes({ area, heights = [0.3, 2.2], count, color = "#ffd98a", si
     [left, right, far, near, low, high, count],
   );
   const material = useMemo(
-    () => makeMaterial(motesShader, look, color, size, { time: 0, size, rise, wind, wander, grow, lean, low: [left, low, far], room: [right - left, high - low, near - far] }),
-    [look, color, size, rise, wind.join(), wander, grow, lean.join(), left, right, far, near, low, high],
+    () => makeMaterial(motesShader, look, color, size, { time: 0, strength, size, rise, wind, wander, grow, lean, low: [left, low, far], room: [right - left, high - low, near - far] }),
+    [look, color, strength, size, rise, wind.join(), wander, grow, lean.join(), left, right, far, near, low, high],
   );
   useEffect(() => () => geometry.dispose(), [geometry]);
   useEffect(() => () => material.dispose(), [material]);
   useFrame(({ clock, gl }) => {
-    material.uniforms.time!.value = clock.elapsedTime;
+    material.uniforms.time!.value = clock.elapsedTime * pace;
     material.uniforms.screen!.value = gl.domElement.height;
   });
   if (simpleGraphics) return null;
@@ -165,10 +170,12 @@ export interface BurstProps {
   /** How fast it falls back down. */
   fall?: number;
   seconds?: number;
+  /** How clearly it shows, from 0 to 1. */
+  strength?: number;
 }
 
 /** A puff, splash or shower of sparks when something happens. */
-export function Burst({ position, when, delay = 0, count = 24, color = "#ffd98a", size = 0.08, look = "light", out = 2, up = 3, fall = 3, seconds = 1.2 }: BurstProps) {
+export function Burst({ position, when, delay = 0, count = 24, color = "#ffd98a", size = 0.08, look = "light", out = 2, up = 3, fall = 3, seconds = 1.2, strength = 1 }: BurstProps) {
   const { simpleGraphics } = usePrefs();
   const points = useRef<Points>(null);
   const before = useRef(when);
@@ -182,7 +189,7 @@ export function Burst({ position, when, delay = 0, count = 24, color = "#ffd98a"
       .setAttribute("position", new BufferAttribute(many(count, thrown), 3))
       .setAttribute("luck", new BufferAttribute(many(count, () => [Math.random()]), 1));
   }, [count, out, up]);
-  const material = useMemo(() => makeMaterial(burstShader, look, color, size, { age: 0, seconds, size, fall }), [look, color, seconds, size, fall]);
+  const material = useMemo(() => makeMaterial(burstShader, look, color, size, { age: 0, strength, seconds, size, fall }), [look, color, strength, seconds, size, fall]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   useEffect(() => () => material.dispose(), [material]);
   useEffect(() => {

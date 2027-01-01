@@ -108,9 +108,9 @@ export function cluster(count: number, index: number, radius: number): [x: numbe
 }
 
 /** Room for the buttons under a card held up close. */
-const BUTTONS = 72;
+export const BUTTONS = 72;
 
-/** How tall a card held up close is, in pixels: easy to read, with the table still showing around it. */
+/** How tall a card held up close is, in pixels: as tall as fits, but at most 80% of a narrow screen's width. */
 export function closeUpHeight(width: number, height: number, shape: number): number {
-  return Math.min((height - BUTTONS) * 0.6, (width * 0.68) / shape, 460);
+  return Math.min(height - BUTTONS - 24, (width * 0.8) / shape, 720);
 }
