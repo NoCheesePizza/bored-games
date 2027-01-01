@@ -1,10 +1,11 @@
 import { playSound, type Sound } from "@bored/ui";
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
-import { MathUtils, type Group } from "three";
+import { MathUtils, type Group, type Vector3 } from "three";
 import { useDrag } from "./drag.js";
 import { CARD_HEIGHT } from "./parts.js";
 import { copyPose, easeOut, makePose, springOut, type Pose, type Vec3 } from "./pose.js";
+import { Dive } from "./splash.js";
 import { useNamed, useTable, type Pointer, type Zone } from "./store.js";
 
 const MOVE_SECONDS = 0.45;
@@ -43,6 +44,8 @@ export interface ThingProps {
   toy?: boolean;
   /** How long it takes to get to its next place. */
   seconds?: number;
+  /** How far it swings out to its left on the way, and how high it rises. Two that trade places then circle around each other. */
+  swing?: { out: number; up: number };
   /** Goes to its next place quickly and with a bounce. */
   spring?: boolean;
   /** Wobbles whenever `key` changes, unless that is null. `strength` is in radians and `delay` in seconds. */
@@ -63,7 +66,7 @@ export function Thing(props: ThingProps) {
   const group = useRef<Group>(null);
   const key = props.poseKey ?? [...position, ...rotation, scale].join();
   const fixed = useMemo(() => makePose(position, rotation, scale), [key]);
-  const motion = useRef<{ now: Pose; start: Pose; progress: number; waiting: Pose | null; spring: boolean } | null>(null);
+  const motion = useRef<{ now: Pose; start: Pose; progress: number; waiting: Pose | null; spring: boolean; aim?: Vector3 | null; dive?: Dive | null } | null>(null);
   const latest = useRef(props);
   latest.current = props;
   const target = () => motion.current?.waiting ?? latest.current.pose?.() ?? fixed;
@@ -80,9 +83,19 @@ export function Thing(props: ThingProps) {
   const glide = () => {
     const m = motion.current;
     if (!m) return;
+    m.aim = m.dive = null;
     m.start = copyPose(m.now);
     m.progress = 0;
     m.spring = latest.current.spring ?? false;
+  };
+
+  /** Let go where nothing takes it. Over water it falls in first. */
+  const drop = (at: Vector3 | null) => {
+    const m = motion.current;
+    if (!m) return;
+    glide();
+    // After a quick flick it still has to get there.
+    if (at && table.wet(at.x, at.z)) m.aim = at;
   };
 
   useLayoutEffect(() => {
@@ -111,15 +124,15 @@ export function Thing(props: ThingProps) {
   }, [shakeKey]);
 
   /** Another player is dragging it around. */
-  const carried = useRef(false);
+  const carried = useRef<Vector3 | null>(null);
   const raised = useRef(0);
 
-  const release = (zone: Zone | null) => {
+  const release = (zone: Zone | null, pointer: Pointer) => {
     const m = motion.current;
     if (!m) return;
     m.waiting = zone?.restingPose({ id, kind, data: latest.current.data }) ?? null;
+    if (!zone) return drop(table.inHand(pointer) ? null : table.heldPosition(pointer));
     glide();
-    if (!zone) return;
     const stay = m.waiting;
     const giveUp = () => {
       // Only if nothing newer has happened to it since.
@@ -165,11 +178,16 @@ export function Thing(props: ThingProps) {
     const pointer = drag.held.current;
     const handled = pointer ? null : table.handled(id);
     const carriedTo = handled?.to;
-    if (carried.current && !carriedTo) glide();
-    carried.current = !!carriedTo;
-    if (pointer || carriedTo) {
+    if (carried.current && !carriedTo) drop(carried.current);
+    carried.current = carriedTo ?? null;
+    if (pointer || carriedTo) m.aim = m.dive = null;
+    if (m.dive) {
+      if (m.dive.step(m.now.position, m.now.quaternion, Math.min(delta, 0.05))) glide();
+      else group.current.visible = !m.dive.hidden;
+      group.current.quaternion.copy(m.now.quaternion);
+    } else if (pointer || carriedTo || m.aim) {
       const turned = makePose([0, 0, 0], rotation);
-      let goal: Pose = { ...turned, position: carriedTo ?? table.heldPosition(pointer!) };
+      let goal: Pose = { ...turned, position: carriedTo ?? m.aim ?? table.heldPosition(pointer!) };
       if (pointer && table.inHand(pointer) && table.hand) {
         goal = table.hand.poseAt(pointer);
         // Not the player's card, so they do not get to see its other side.
@@ -181,6 +199,7 @@ export function Thing(props: ThingProps) {
       m.now.position.lerp(goal.position, amount);
       m.now.quaternion.slerp(goal.quaternion, amount);
       m.now.scale = MathUtils.lerp(m.now.scale, goal.scale, amount);
+      if (m.aim && m.now.position.distanceTo(m.aim) < 0.15) m.dive = new Dive(table, group.current);
       // Lean into the movement a little, as if held by one edge.
       const lean = m.now.position.clone().sub(before).multiplyScalar(0.06 / Math.max(delta, 0.004));
       group.current.quaternion.copy(m.now.quaternion);
@@ -189,12 +208,22 @@ export function Thing(props: ThingProps) {
     } else {
       const goal = target();
       m.progress = Math.min(1, m.progress + delta / (m.spring ? SPRING_SECONDS : (props.seconds ?? MOVE_SECONDS)));
-      const t = m.spring ? springOut(m.progress) : easeOut(m.progress);
+      const { swing } = props;
+      // Starts slowly when it swings, so that people see what is about to move.
+      const t = m.spring ? springOut(m.progress) : swing ? MathUtils.smootherstep(m.progress, 0, 1) : easeOut(m.progress);
       m.now.position.lerpVectors(m.start.position, goal.position, t);
       m.now.quaternion.slerpQuaternions(m.start.quaternion, goal.quaternion, Math.min(1, t));
       m.now.scale = MathUtils.lerp(m.start.scale, goal.scale, t);
       group.current.quaternion.copy(m.now.quaternion);
-      const hop = Math.min(1.2, m.start.position.distanceTo(goal.position) * 0.12) * Math.sin(Math.PI * t);
+      const hop = (swing?.up ?? Math.min(1.2, m.start.position.distanceTo(goal.position) * 0.12)) * Math.sin(Math.PI * t);
+      const dx = goal.position.x - m.start.position.x;
+      const dz = goal.position.z - m.start.position.z;
+      const length = Math.hypot(dx, dz);
+      if (swing && length > 0.01) {
+        const out = swing.out * Math.sin(Math.PI * t);
+        m.now.position.x += (dz / length) * out;
+        m.now.position.z -= (dx / length) * out;
+      }
       if (!props.pose) {
         if (!m.spring) m.now.position.y += hop;
         // A spring goes a little too far, which would push it through whatever it lies on.

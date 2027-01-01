@@ -33,7 +33,7 @@ const card = (id: string, letters: string, name?: string, text?: string, instead
 
 export const CARDS = [
   card("fountain", "BGGG", "Fountain of Youth", "Recover 1 health."),
-  card("growth", "YYGG", "Growth Formula", "Plant on the leaf tile you end on and every leaf tile next to it."),
+  card("growth", "YYGG", "Growth Formula", "Plant on the leaf tile you end on and every leaf tile next to it. Harvested plants get their gold back."),
   card("reap", "BYGG", "Reap What You Sow", "Harvests give twice as much gold during this move."),
   card("wild-leaf", "WBBG"),
   card("rainbows", "GYYY", "Sunshine and Rainbows", "Instead of moving, ignore the next two calamities.", true),

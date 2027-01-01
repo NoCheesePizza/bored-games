@@ -48,7 +48,7 @@ Not built yet, so the first game to need one should add it: hex cells.
 ## Sounds
 
 `playSound(name)` plays a shared sound, and `useSoundWhen(name, value)` plays one when a number goes up or
-a condition becomes true. The names are in `src/sound.ts`: `click`, `pick`, `card`, `flick`, `place`, `steps`, `knock`, `coin`,
+a condition becomes true. The names are in `src/sound.ts`: `click`, `pick`, `card`, `flick`, `place`, `steps`, `knock`, `splash`, `coin`,
 `chime`, `clink`, `alarm`, `crash`, `rumble`, `takeoff`, `stamp`, `verdict`, `turn`, `join`, `refuse`, `win` and `end`. Sounds are described as notes, so add new ones there
 instead of audio files. Players can turn sound off in the bar or in their settings.
 

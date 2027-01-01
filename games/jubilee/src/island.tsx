@@ -68,6 +68,18 @@ export const SEAS: Record<Season, SeaLook> = {
   winter: { deep: "#2a4a66", shallow: "#86a9be", sand: "#d3d9e0", level: LEVEL, shore, ice: 0.5 },
 };
 
+/** Where the beach ends. */
+const BEACH = 0.45;
+const SIDES = [1, 3, 5].map((k) => [Math.cos((k * Math.PI) / 6), Math.sin((k * Math.PI) / 6)] as const);
+
+/** Whether there is nothing but water here. */
+export const isOpenSea = (docks: Layout["docks"], x: number, z: number) =>
+  docks.every(({ position: [dx, , dz], size: [width, height] }) => Math.abs(x - dx) > width / 2 || Math.abs(z - dz) > height / 2) &&
+  CELLS.every((cell) => {
+    const [cx, , cz] = hexPlace(cell, RADIUS);
+    return SIDES.some(([nx, nz]) => Math.abs((x - cx) * nx + (z - cz) * nz) > (RADIUS * Math.sqrt(3)) / 2 + BEACH);
+  });
+
 const planks = (width: number, height: number): Face => ({
   key: `jubilee dock ${width} ${height}`,
   pixels: Math.min(1400, Math.round(width * 130)),

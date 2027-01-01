@@ -7,7 +7,8 @@ import { useDrag } from "./drag.js";
 import { Glow } from "./glow.js";
 import { Ring } from "./Highlight.js";
 import { easeOut, type Vec3 } from "./pose.js";
-import { useNamed, useTable, type Zone } from "./store.js";
+import { Dive } from "./splash.js";
+import { GROUND, useNamed, useTable, type Zone } from "./store.js";
 
 // Rapier's own numbers for these.
 const DYNAMIC = 0;
@@ -62,7 +63,10 @@ export function Piece({ id, position, kind = "piece", data, grab = true, onTap, 
   useNamed(id, shape);
   const home = useMemo(() => new Vector3(...position), [position.join()]);
   const first = useRef(position);
-  const mode = useRef<"rest" | "held" | "walk" | "wait">("rest");
+  const mode = useRef<"rest" | "held" | "walk" | "wait" | "dive">("rest");
+  const dive = useRef<Dive | null>(null);
+  /** Whether it touches the table top, and not only something lying on it. */
+  const grounded = useRef(false);
   const walk = useRef({ from: new Vector3(), turned: new Quaternion(), progress: 0, arrived: 0 });
   const away = useRef({ still: 0, total: 0 });
   const speed = useRef(new Vector3());
@@ -73,7 +77,7 @@ export function Piece({ id, position, kind = "piece", data, grab = true, onTap, 
     for (let i = 0; i < b.numColliders(); ++i) b.collider(i).setCollisionGroups(on ? 0 : 0xffffffff);
   };
 
-  const goTo = (next: "held" | "walk" | "wait") => {
+  const goTo = (next: "held" | "walk" | "wait" | "dive") => {
     const b = body.current;
     if (!b) return;
     const { x, y, z } = b.translation();
@@ -81,6 +85,9 @@ export function Piece({ id, position, kind = "piece", data, grab = true, onTap, 
     walk.current = { from: new Vector3(x, y, z), turned: new Quaternion(r.x, r.y, r.z, r.w), progress: 0, arrived: 0 };
     away.current = { still: 0, total: 0 };
     mode.current = next;
+    grounded.current = false;
+    if (shape.current) shape.current.visible = true;
+    if (next === "dive") dive.current = new Dive(table, shape.current);
     b.setBodyType(KINEMATIC, true);
     // A piece walking home passes others without knocking them over.
     ghost(next !== "held");
@@ -148,7 +155,11 @@ export function Piece({ id, position, kind = "piece", data, grab = true, onTap, 
       goTo("held");
     }
     // Another player has let it go.
-    if (mode.current === "held" && !carriedTo && !drag.held.current) goTo("walk");
+    if (mode.current === "held" && !carriedTo && !drag.held.current) {
+      const { x, z } = b.translation();
+      if (table.wet(x, z)) goTo("dive");
+      else goTo("walk");
+    }
     const holding = carriedTo ?? (drag.held.current && table.heldPosition(drag.held.current));
     if (mode.current === "held" && holding) {
       const at = new Vector3().copy(b.translation() as Vector3);
@@ -160,6 +171,13 @@ export function Piece({ id, position, kind = "piece", data, grab = true, onTap, 
       b.setNextKinematicRotation(
         new Quaternion().setFromEuler(new Euler(swing(speed.current.z), 0, -swing(speed.current.x))),
       );
+    } else if (mode.current === "dive") {
+      const { from, turned } = walk.current;
+      const out = dive.current!.step(from, turned, delta);
+      b.setNextKinematicTranslation(from);
+      b.setNextKinematicRotation(turned);
+      if (shape.current) shape.current.visible = !dive.current!.hidden;
+      if (out) goTo("walk");
     } else if (mode.current === "walk") {
       const w = walk.current;
       w.progress = Math.min(1, w.progress + delta / WALK_SECONDS);
@@ -198,6 +216,7 @@ export function Piece({ id, position, kind = "piece", data, grab = true, onTap, 
         return;
       }
       calm.current.seconds = 0;
+      if (grounded.current && table.wet(at.x, at.z)) return goTo("dive");
       const v = b.linvel();
       const moving = Math.hypot(v.x, v.y, v.z) > 0.15;
       away.current.total += delta;
@@ -217,7 +236,15 @@ export function Piece({ id, position, kind = "piece", data, grab = true, onTap, 
       linearDamping={0.4}
       angularDamping={0.8}
       ccd
-      onCollisionEnter={() => {
+      onCollisionExit={({ other }) => {
+        if (other.rigidBodyObject?.name === GROUND) grounded.current = false;
+      }}
+      onCollisionEnter={({ other }) => {
+        const ground = other.rigidBodyObject?.name === GROUND;
+        if (ground) grounded.current = true;
+        const at = body.current?.translation();
+        // The splash is heard instead.
+        if (ground && at && table.wet(at.x, at.z)) return;
         if (mode.current !== "rest" || !body.current) return;
         const v = body.current.linvel();
         const speed = Math.hypot(v.x, v.y, v.z);

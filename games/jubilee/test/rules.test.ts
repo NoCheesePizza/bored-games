@@ -1,7 +1,7 @@
 import { decode, encode, GameSession, seededRandom, type GameSnapshot } from "@bored/engine";
 import { describe, expect, it } from "vitest";
 import { CARDS, COLORS, type CalamityId, type Color, type Kind } from "../src/cards.js";
-import { besideLocusts, CALAMITIES, CELLS, eatenBy, flights, harmful, jubilee, MIDDLE, neighbours, nextSteps, walks, type Action, type Season, type View } from "../src/rules.js";
+import { besideLocusts, CALAMITIES, CELLS, eatenBy, flights, goldOn, harmful, jubilee, MIDDLE, neighbours, nextSteps, walks, type Action, type Season, type View } from "../src/rules.js";
 
 type State = ReturnType<typeof jubilee.setup>;
 const at = (q: number, r: number) => CELLS.findIndex((c) => c.q === q && c.r === r);
@@ -157,16 +157,22 @@ describe("the seasons", () => {
     });
     g.act({ type: "walk", card: "fountain", path: ring });
     expect(g.see().gold).toBe(1 + 2);
-    expect(g.see().tiles.some((t) => t.plant)).toBe(false); // none planted in autumn either
+    // The plants stay, without their gold. None were planted in autumn either.
+    expect(g.see().tiles.flatMap((t, i) => (t.plant ? [[i, t.picked]] : [])).sort()).toEqual([[ring[0], true], [ring[2], true]].sort());
+    expect(goldOn(g.see().tiles, ring[0]!)).toBe(0);
+    g.act({ type: "walk", card: "wild-leaf", path: walks(g.see(), "wild-leaf").find((w) => w.includes(ring[2]!))! });
+    expect(g.see().gold).toBe(3);
+    g.act({ type: "nextSeason" });
+    expect(g.see()).toMatchObject({ season: "winter" });
+    expect(g.see().tiles.some((t) => t.plant || t.picked)).toBe(false);
   });
 
-  it("sells idols after winter, then puts everything back for the next year", () => {
+  it("sells idols after winter, then starts the next year where the last one ended", () => {
     const g = game((s) => {
       season(s, "winter", "slope");
       s.gold = 7;
       s.health = 2;
-      s.tiles.reverse();
-      s.tiles[0]!.plant = true;
+      s.at = at(2, 0);
       s.hand = [];
     });
     g.act({ type: "stay" });
@@ -178,12 +184,14 @@ describe("the seasons", () => {
     g.act({ type: "buy", color: "leaf", idol: "lesser" });
     expect(() => g.act({ type: "buy", color: "leaf", idol: "greater" })).toThrow("A greater idol costs 3 gold");
     expect(() => g.act({ type: "buy", color: "water", idol: "lesser" })).toThrow("A lesser idol costs 2 gold");
-    const layout = (decode(g.session.save().state) as State).layout.map((t) => t.id);
+    const before = g.see().tiles.map((t) => t.id);
     g.act({ type: "nextYear" });
-    expect(g.see()).toMatchObject({ year: 2, season: "spring", at: MIDDLE, gold: 0, health: 2, used: [], idols: { sun: { greater: true } } });
+    expect(g.see()).toMatchObject({ year: 2, season: "spring", at: at(2, 0), gold: 0, health: 2, used: [], idols: { sun: { greater: true } } });
     expect(g.see().hand).toHaveLength(12);
-    expect(g.see().tiles.map((t) => t.id)).toEqual(layout);
-    expect(g.see().tiles.some((t) => t.plant)).toBe(false);
+    expect(g.see().tiles.map((t) => t.id)).toEqual(
+      before.map((id, i) => (i === MIDDLE ? before[at(2, 0)] : i === at(2, 0) ? "camp" : id)),
+    );
+    expect(g.see().news).toHaveLength(1);
   });
 
   it("goes on without any cards left", () => {
@@ -401,6 +409,21 @@ describe("powers", () => {
     expect(g.see().gold).toBe(0);
   });
 
+  it("Growth Formula gives harvested plants their gold back, but nothing grows in winter", () => {
+    const grow = (name: Season) => {
+      const g = game((s) => {
+        pave(s, "growth", "leaf");
+        if (name === "winter") season(s, name, "slope");
+        else s.season = name;
+        if (name === "autumn") Object.assign(s.tiles[at(0, 1)]!, { kind: "leaf", plant: true, picked: true });
+      });
+      g.act(walk("growth"));
+      return g.see().tiles;
+    };
+    expect(goldOn(grow("autumn"), at(0, 1))).toBe(1);
+    expect(grow("winter").some((t) => t.plant)).toBe(false);
+  });
+
   it("Reap What You Sow doubles everything from the walk", () => {
     const g = game((s) => {
       pave(s, "reap", "leaf");
@@ -500,6 +523,16 @@ describe("powers", () => {
     expect(g.tile(at(-2, 0))).toMatchObject({ kind: "camp", locust: "l" });
     expect(g.tile(MIDDLE)).toMatchObject({ kind: "sun", plant: true });
     expect(walks(g.see(), "irradiate").flat()).not.toContain(at(-2, 0));
+    // It stays that way in the next year.
+    const later = game((s) => {
+      season(s, "winter", "slope");
+      [s.tiles[1], s.tiles[2]] = [s.tiles[2]!, s.tiles[1]!];
+      s.health = 3;
+    });
+    const order = later.see().tiles.map((t) => t.id);
+    later.act({ type: "stay" });
+    later.act({ type: "nextYear" });
+    expect(later.see().tiles.map((t) => t.id)).toEqual(order);
     const mine = game((s) => pave(s, "sands", "water"));
     mine.act(walk("sands"));
     mine.act({ type: "swap", cells: [at(0, 1), at(2, 0)] });

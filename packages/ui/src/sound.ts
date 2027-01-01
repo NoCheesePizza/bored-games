@@ -45,6 +45,14 @@ const SOUNDS = {
     { from: 520, to: 340, seconds: 0.06, volume: 0.32, shape: "triangle" },
     { from: 1900, seconds: 0.02, volume: 0.2, shape: "noise" },
   ],
+  /** Something falls into water, and a few drops after it. */
+  splash: [
+    { from: 340, to: 85, seconds: 0.14, volume: 0.4 },
+    { from: 1500, to: 520, seconds: 0.42, volume: 0.6, shape: "noise" },
+    { from: 3600, to: 1900, at: 0.05, seconds: 0.34, volume: 0.28, shape: "noise" },
+    { from: 620, to: 1150, at: 0.34, seconds: 0.06, volume: 0.07 },
+    { from: 760, to: 1400, at: 0.47, seconds: 0.05, volume: 0.05 },
+  ],
   coin: [
     { from: 1568, seconds: 0.09, volume: 0.13 },
     { from: 2093, at: 0.07, seconds: 0.3, volume: 0.13 },

@@ -69,8 +69,18 @@ export interface Handled {
   to: Vector3 | null;
 }
 
+/** The name of the solid table top. */
+export const GROUND = "ground";
+
 /** Clears a full deck of cards. */
 const LIFT = 0.9;
+
+/** `size` is how wide the thing is that fell in. */
+export interface Splash {
+  x: number;
+  z: number;
+  size: number;
+}
 
 /** Shared by everything on one table. */
 export class TableStore {
@@ -98,6 +108,11 @@ export class TableStore {
   /** See `WatchProps`. */
   seatOf: ((zone: string, player: string) => Vec3 | null) | null = null;
   wide = false;
+  /** Whether there is open water here. */
+  wet: (x: number, z: number) => boolean = () => false;
+  /** How high the water stands. */
+  level = 0;
+  readonly #splashed = new Set<(splash: Splash) => void>();
   /** The note that the finger now on the screen has closed. */
   closedNote: Note | null = null;
   /** How the card floating in front of the player is turned. */
@@ -106,6 +121,14 @@ export class TableStore {
   readonly #listeners = new Set<() => void>();
   readonly #raycaster = new Raycaster();
   #state: TableState = { active: null, dragging: false, over: null, reason: null, hovered: null, closeUp: null, note: null };
+
+  onSplash(listener: (splash: Splash) => void): () => void {
+    this.#splashed.add(listener);
+    return () => void this.#splashed.delete(listener);
+  }
+  splash({ x, z }: { x: number; z: number }, size: number): void {
+    for (const listener of this.#splashed) listener({ x, z, size });
+  }
 
   subscribe = (listener: () => void) => {
     this.#listeners.add(listener);

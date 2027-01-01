@@ -14,13 +14,12 @@ const tiles = (cells: readonly number[]) => cells.map((cell) => `cell ${cell}`);
 
 function lay(state: State, plants: readonly number[]): void {
   const made: Partial<Record<Kind, number>> = {};
-  state.layout = [...MAP].map((letter) => {
+  state.tiles = [...MAP].map((letter, cell) => {
     const kind = KINDS[letter]!;
     const number = made[kind] ?? 0;
     made[kind] = number + 1;
-    return { id: kind === "camp" ? "camp" : `${kind}-${number}`, kind };
+    return { id: kind === "camp" ? "camp" : `${kind}-${number}`, kind, plant: plants.includes(cell), locust: null };
   });
-  state.tiles = state.layout.map((tile, cell) => ({ ...tile, plant: plants.includes(cell), locust: null }));
 }
 
 const calamity = (number: number, id: CalamityId, direction: number | null = null, shown = true) => ({ key: `calamity-${number}`, id, shown, direction, tile: null });
@@ -141,7 +140,7 @@ export const walkthrough = defineWalkthrough({
       lessons: [
         {
           title: "Harvest time",
-          text: "Summer is over, and the surviving plants are ready. Walk over at least one with any card to earn its gold. Those with a yellow flower are next to three water tiles, and give two.",
+          text: "Summer is over, and the surviving plants are ready. Walk over at least one with any card to take its gold. Plants next to three water tiles carry two. The plant itself stays, but is empty.",
           focus: tiles(PLANTS),
           ...lesson(({ path }, view) => path.some((cell) => view.tiles[cell]!.plant)),
           hint: "Step on a tile with a plant",
@@ -195,7 +194,7 @@ export const walkthrough = defineWalkthrough({
         },
         {
           title: "Two to go",
-          text: "Do the same for sun and water before the sixth year ends, and you win. In spring all your cards come back. You keep your gold and idols, but lost hearts stay lost. Good luck!",
+          text: "Do the same for sun and water before the sixth year ends, and you win. In spring your cards come back, and your camp moves to where you ended the year. Lost hearts stay lost. Good luck!",
           focus: idols("greater"),
         },
       ],

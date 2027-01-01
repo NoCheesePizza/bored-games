@@ -10,11 +10,11 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useRef, useState } from "react";
 import { calamityOf, cardOf, COLORS, seasonOf, SUMMER, WINTER, type Color, type Step } from "./cards.js";
-import { Ground, Idol, IdolLight, Nature, SEAS, SKIES, snowFace } from "./island.js";
+import { Ground, Idol, IdolLight, Nature, SEAS, SKIES, snowFace, isOpenSea } from "./island.js";
 import { makeLayout, RADIUS, SHELF_HEIGHT, TILE_HEIGHT, type Layout } from "./layout.js";
 import { calamityBack, calamityFace, CARD_BACK, cardFace, ICONS, nameOf, POWER_ICON, SLOT, TILE_DIE, tileFace, WOOD } from "./look.js";
 import {
-  besideLocusts, CELLS, eatenBy, flightDistance, flights, harmful, HEALTH, IDOL_COST, left, MIDDLE, MOST_GOLD, neighbours, nextSteps, walks, worth, YEARS,
+  besideLocusts, CELLS, eatenBy, flightDistance, flights, goldOn, harmful, HEALTH, IDOL_COST, left, MIDDLE, MOST_GOLD, neighbours, nextSteps, walks, YEARS,
   type Action, type Config, type Flight, type View,
 } from "./rules.js";
 
@@ -66,10 +66,13 @@ export default function Board(props: Props) {
   }, [view.hand.length, view.season, phase.name, view.year]);
 
   const happened = `${view.year} ${view.season} ${view.used.join()} ${view.calamities.length} ${view.news.join(" ")}`;
+  const [told, setTold] = useState("");
   const [read, setRead] = useState("");
+  // The camp moves first, so that the message does not cover it.
+  const wait = view.year > 1 && view.season === "spring" && view.used.length === 0 ? SWAP_SECONDS * 1000 : 0;
   useEffect(() => {
-    const timer = setTimeout(() => setRead(happened), NEWS_MS);
-    return () => clearTimeout(timer);
+    const timers = [setTimeout(() => setTold(happened), wait), setTimeout(() => setRead(happened), wait + NEWS_MS)];
+    return () => timers.forEach(clearTimeout);
   }, [happened]);
 
   useSoundWhen("crash", -view.health);
@@ -82,10 +85,10 @@ export default function Board(props: Props) {
   const closeUp = !look || "pictures" in look ? null : "card" in look ? closeUpOf({ ...props, setDraft, id: look.card, refusal: refuse(look.card), onClose }) : calamityUpClose(look.calamity, onClose);
   return (
     <div style={{ position: "relative", width: "100%", height: "100%" }}>
-      <Table home={(wide) => makeLayout(wide).home} tilt={0.45} color={TRAY} sea={SEAS[view.season]} light={SKIES[view.season]} finish={props.looks.cards as CardFinish} closeUp={closeUp} tray={<Controls {...props} {...local} onChoose={() => setChoosing(true)} />}>
+      <Table home={(wide) => makeLayout(wide).home} tilt={0.45} color={TRAY} sea={{ ...SEAS[view.season], open: (x, z, wide) => isOpenSea(makeLayout(wide).docks, x, z) }} light={SKIES[view.season]} finish={props.looks.cards as CardFinish} closeUp={closeUp} tray={<Controls {...props} {...local} onChoose={() => setChoosing(true)} />}>
         <Everything {...props} {...local} />
       </Table>
-      {view.news.length > 0 && read !== happened && !draft && (
+      {view.news.length > 0 && told === happened && read !== happened && !draft && (
         <div
           className="bg-notice"
           role="status"
@@ -224,7 +227,7 @@ const warning = (eaten: number) => (eaten === 0 ? "" : eaten === 1 ? "1 plant wi
 /** What walking this way brings in. */
 function harvest(view: View, { card, path }: Draft): number {
   if (view.season !== "autumn") return 0;
-  const gold = path.reduce((sum, cell) => sum + (view.tiles[cell]!.plant ? worth(view.tiles, cell) : 0), 0);
+  const gold = path.reduce((sum, cell) => sum + goldOn(view.tiles, cell), 0);
   return Math.min(card === "reap" && isUnlocked(view, card) ? gold * 2 : gold, MOST_GOLD - view.gold);
 }
 
@@ -326,19 +329,19 @@ function Controls({ view, canAct, act, result, draft, setDraft, onChoose }: Prop
       </Tray>
     );
   }
-  const plants = view.tiles.filter((tile) => tile.plant).length;
+  const ripe = view.tiles.some((_, cell) => goldOn(view.tiles, cell) > 0);
   return (
     <Tray
       title={NAMES[season]}
       text={
         season === "spring"
           ? "Drag a card onto a tile, or tap it. You plant a seed if you end on a leaf tile."
-          : plants > 0
-            ? "Walk through plants to harvest them."
+          : ripe
+            ? "Walk through plants to harvest their gold."
             : "Nothing left to harvest."
       }
     >
-      <Button kind={season === "autumn" && plants === 0 ? "primary" : "normal"} icon={faArrowRight} onClick={() => void act({ type: "nextSeason" })}>
+      <Button kind={season === "autumn" && !ripe ? "primary" : "normal"} icon={faArrowRight} onClick={() => void act({ type: "nextSeason" })}>
         {`Go to ${NEXT[season]}`}
       </Button>
     </Tray>
@@ -349,6 +352,22 @@ function Controls({ view, canAct, act, result, draft, setDraft, onChoose }: Prop
 const variantOf = (tile: string) => Number(tile.split("-")[1] ?? 0);
 const capital = (word: string) => word[0]!.toUpperCase() + word.slice(1);
 const placeOf = (cell: number, y = TILE_HEIGHT): Vec3 => hexPlace(CELLS[cell]!, RADIUS, y);
+/** Two tiles trading places take their time, and circle around each other. */
+const SWAP_SECONDS = 2.2;
+/** The tiles that traded places last, and whether that is happening now. */
+function useSwapped(ids: string[]): { ids: string[]; now: boolean } {
+  const [seen, setSeen] = useState({ order: ids, ids: [] as string[] });
+  const [settled, setSettled] = useState(seen);
+  const changed = ids.join() !== seen.order.join();
+  // Before anything is drawn, so that the tiles know how to move right from the start.
+  if (changed) setSeen({ order: ids, ids: ids.filter((id, i) => id !== seen.order[i]) });
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(seen), SWAP_SECONDS * 1000 + 300);
+    return () => clearTimeout(timer);
+  }, [seen]);
+  return { ids: seen.ids.length === 2 ? seen.ids : [], now: seen.ids.length === 2 && settled !== seen };
+}
+
 const beside = ([x, y, z]: Vec3, dx: number, dz: number): Vec3 => [x + dx, y, z + dz];
 
 function Everything({ view, canAct, act, draft, setDraft, look }: Props & Local) {
@@ -379,6 +398,7 @@ function Everything({ view, canAct, act, draft, setDraft, look }: Props & Local)
   const lasting = view.lasting.map((id) => view.past.find((c) => c.id === id) ?? { key: `lasting ${id}`, id, direction: null, tile: null });
   const past = view.past.filter((c) => !lasting.includes(c));
   const pastTop = past.at(-1);
+  const swapped = useSwapped(tiles.map((tile) => tile.id));
   const { signs } = layout;
   const sign = (place: keyof typeof signs.places, long: string, short: string, note: string) => (
     <Label text={signs.short ? short : long} note={note} position={signs.places[place].at} width={signs.places[place].width} height={signs.height} color="#fff6dc" />
@@ -395,7 +415,7 @@ function Everything({ view, canAct, act, draft, setDraft, look }: Props & Local)
         <Block key={cell} size={[RADIUS * 1.5, RADIUS * Math.sqrt(3)]} height={TILE_HEIGHT} position={placeOf(cell, 0)} />
       ))}
       {tiles.map((tile, cell) => (
-        <Thing key={tile.id} id={tile.id} kind="tile" data={cell} position={placeOf(cell, 0)} grab={swapping} sound="place">
+        <Thing key={tile.id} id={tile.id} kind="tile" data={cell} position={placeOf(cell, 0)} grab={swapping} sound="rumble" {...(swapped.ids.includes(tile.id) && { seconds: SWAP_SECONDS, swing: { out: 1.3, up: 1 } })}>
           <HexTile
             radius={RADIUS * 0.975}
             thickness={TILE_HEIGHT}
@@ -429,6 +449,7 @@ function Everything({ view, canAct, act, draft, setDraft, look }: Props & Local)
           }}
         />
       ))}
+      {swapped.now && swapped.ids.map((id) => <HexGlow key={id} radius={RADIUS * 0.94} position={placeOf(tiles.findIndex((tile) => tile.id === id))} color="#ffffff" />)}
       {!item && steps.map((cell) => <HexGlow key={cell} radius={RADIUS * 0.94} position={placeOf(cell)} onTap={() => step(draft!, cell)} />)}
       {draft?.path.map((cell) => (
         <group key={cell}>
@@ -447,8 +468,8 @@ function Everything({ view, canAct, act, draft, setDraft, look }: Props & Local)
             solid={{ radius: 0.2, height: 0.5 }}
           >
             <Grow to={tile.plant ? GROWN[season] : WAITING}>
-              {tile.plant && <Glow color={eaten.includes(cell) ? DANGER_LIGHT : PLANT_GLOW} size={1} position={[0, 0.03, 0]} strength={0.9} breathing={0.25} />}
-              <Sprout rich={tile.plant && worth(tiles, cell) > 1} />
+              {tile.plant && <Glow color={eaten.includes(cell) ? DANGER_LIGHT : PLANT_GLOW} size={1} position={[0, 0.03, 0]} strength={tile.picked ? 0 : 0.9} breathing={0.25} />}
+              <Sprout gold={goldOn(tiles, cell)} />
             </Grow>
           </Piece>
         ) : null,
@@ -684,8 +705,8 @@ function Path({ flight: { locust, cells, dies }, tiles, direction }: { flight: F
 /** In front of a locust that is there already. */
 const CROWDED_SPOT = [-0.05, 0.58] as const;
 
-/** A plant in a pale pot, which nothing that grows on the tiles has. Those worth more have a flower. */
-function Sprout({ rich }: { rich: boolean }) {
+/** A plant in a pale pot, which nothing that grows on the tiles has. It carries the gold that it will give. */
+function Sprout({ gold }: { gold: number }) {
   return (
     <group>
       <mesh position={[0, 0.05, 0]} castShadow>
@@ -706,12 +727,12 @@ function Sprout({ rich }: { rich: boolean }) {
           <meshStandardMaterial color="#c4f07a" emissive="#7fc030" emissiveIntensity={0.45} roughness={0.5} />
         </mesh>
       ))}
-      {rich && (
-        <mesh position={[0, 0.52, 0]} castShadow>
+      {Array.from({ length: gold }, (_, i) => (
+        <mesh key={i} position={[(i - (gold - 1) / 2) * 0.23, 0.52, 0]} castShadow>
           <sphereGeometry args={[0.1, 14, 10]} />
           <meshStandardMaterial color={GOLD} emissive={GOLD} emissiveIntensity={0.5} roughness={0.4} />
         </mesh>
-      )}
+      ))}
     </group>
   );
 }

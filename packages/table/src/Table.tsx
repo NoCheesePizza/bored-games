@@ -9,13 +9,13 @@ import { CARD_WIDTH, CardWidthContext, Slab } from "./parts.js";
 import { CloseUpScreen, FloatingCard, type CloseUpProps } from "./CloseUp.js";
 import { around, fitArea, type Area } from "./layout.js";
 import { DAYLIGHT, LightContext, Sky, type TableLight } from "./light.js";
-import { Sea, type SeaLook } from "./Sea.js";
+import { RIM, Sea, type SeaLook } from "./Sea.js";
 import { FinishContext, type CardFinish } from "./finish.js";
 import { LessonHighlight } from "./Highlight.js";
 import { NotePopup } from "./Note.js";
 import type { Face } from "./face.js";
 import type { Vec3 } from "./pose.js";
-import { TableContext, TableStore, useTable, useTableState } from "./store.js";
+import { GROUND, TableContext, TableStore, useTable, useTableState } from "./store.js";
 import { Watching } from "./Watch.js";
 
 const { ACTION } = CameraControlsImpl;
@@ -206,6 +206,10 @@ function Scene({ home, field, tilt, color, surface, sea, light, children }: Pick
     };
   }, [table, element]);
 
+  table.level = sea?.level ?? 0;
+  table.wet = (x, z) =>
+    !!sea?.open?.(x, z, wide) && x > ground.left + RIM && x < ground.right - RIM && z > ground.far + RIM && z < ground.near - RIM;
+
   const printed = typeof surface === "function" ? surface(wide, ground) : surface;
   const top = sea ? (sea.level ?? 0) - 0.02 : -0.005;
   return (
@@ -214,7 +218,7 @@ function Scene({ home, field, tilt, color, surface, sea, light, children }: Pick
       <Sky light={light} />
       <Physics gravity={[0, -22, 0]}>
         {/* Pieces thrown over the edge fall off, and then come back. */}
-        <RigidBody key={Object.values(ground).join()} type="fixed" colliders={false}>
+        <RigidBody key={Object.values(ground).join()} name={GROUND} type="fixed" colliders={false}>
           <CuboidCollider args={[across / 2, 1, deep / 2]} position={[middle[0], -1, middle[1]]} />
         </RigidBody>
         <Slab size={[across, deep]} thickness={0.5} radius={0.6} color={color} position={[middle[0], top - 0.5, middle[1]]} {...(printed && { face: printed })} />

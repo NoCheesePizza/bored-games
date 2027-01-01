@@ -66,10 +66,10 @@ export const jubileeUI = defineGameUI<View, Action, Config>({
       </p>
       <p>
         <strong>Autumn.</strong> Walk through plants to harvest them for 1 gold each, or 2 if they are next to 3 water
-        tiles or more. Those have a golden flower. You cannot hold more than {MOST_GOLD} gold.
+        tiles or more. The gold on top shows how much. Each plant can be harvested once. You cannot hold more than {MOST_GOLD} gold.
       </p>
       <p>
-        <strong>Winter.</strong> The same as summer with {CALAMITIES} new calamities, but these hurt you. Be on a safe tile when each one
+        <strong>Winter.</strong> All plants die. The rest is the same as summer with {CALAMITIES} new calamities, but these hurt you. Be on a safe tile when each one
         happens.
       </p>
       <p>
@@ -77,7 +77,10 @@ export const jubileeUI = defineGameUI<View, Action, Config>({
         {IDOL_COST.greater} for the greater one of its colour. With a colour's lesser idol, its cards can end on
         any of their colours. Its greater idol unlocks the powers written on its cards.
       </p>
-      <p>Each year the tiles go back to where they were and you get all of your cards back. You keep your gold and idols.</p>
+      <p>
+        Each year you get all of your cards back, and keep your gold and idols. Your camp moves to where you ended the
+        year, by trading places with the tile you stand on. The tiles stay as they are.
+      </p>
     </>
   ),
 });

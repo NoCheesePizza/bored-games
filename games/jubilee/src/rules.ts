@@ -28,6 +28,8 @@ export interface Tile {
   id: string;
   kind: Kind;
   plant: boolean;
+  /** Its gold has been taken. The plant itself stays until winter. */
+  picked?: boolean;
   /** The id of the locust on it. */
   locust: string | null;
 }
@@ -65,8 +67,6 @@ interface State {
   /** Goes up with everything the player does. */
   moves: number;
   tiles: Tile[];
-  /** How the tiles lie at the start of each year. */
-  layout: { id: string; kind: Kind }[];
   at: number;
   health: number;
   gold: number;
@@ -155,6 +155,9 @@ export const nextSteps = (position: Position, id: string, path: readonly number[
 export const worth = (tiles: readonly Tile[], cell: number): number =>
   neighbours(cell).filter((n) => tiles[n]!.kind === "water").length >= WATERED ? 2 : 1;
 
+/** The gold on a tile, for whoever walks over it in autumn. */
+export const goldOn = (tiles: readonly Tile[], cell: number): number => (tiles[cell]!.plant && !tiles[cell]!.picked ? worth(tiles, cell) : 0);
+
 /** The tiles that hurt when this calamity happens. */
 export function harmful(tiles: readonly Tile[], id: CalamityId, tile: Color | null): number[] {
   const hurts: Partial<Record<CalamityId, (cell: number) => boolean>> = {
@@ -194,7 +197,7 @@ function powerProblem(state: State, id: string): string | null {
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
-/** Steps onto a tile: kills its locust, and harvests its plant in autumn. */
+/** Steps onto a tile: kills its locust, and takes the gold of its plant in autumn. */
 function enter(state: State, cell: number, gain: { gold: number; killed: number }): void {
   state.at = cell;
   const tile = state.tiles[cell]!;
@@ -202,16 +205,22 @@ function enter(state: State, cell: number, gain: { gold: number; killed: number 
     tile.locust = null;
     ++gain.killed;
   }
-  if (tile.plant && state.season === "autumn") {
-    gain.gold += worth(state.tiles, cell);
-    tile.plant = false;
+  if (state.season === "autumn") {
+    gain.gold += goldOn(state.tiles, cell);
+    if (tile.plant) tile.picked = true;
   }
 }
 
+/** Where there is a plant already, it gets its gold back. Nothing grows in winter. */
 function plant(state: State, cells: readonly number[]): number {
-  const free = cells.map((cell) => state.tiles[cell]!).filter((t) => t.kind === "leaf" && !t.plant && !t.locust);
-  for (const tile of free) tile.plant = true;
+  if (state.season === "winter") return 0;
+  const free = cells.map((cell) => state.tiles[cell]!).filter((t) => t.kind === "leaf" && (!t.plant || t.picked) && !t.locust);
+  for (const tile of free) Object.assign(tile, { plant: true, picked: false });
   return free.length;
+}
+
+function clearPlants(state: State): void {
+  for (const tile of state.tiles) Object.assign(tile, { plant: false, picked: false });
 }
 
 /** Uses up a card, moves along `path` and applies the card's power if it has been unlocked. */
@@ -376,10 +385,7 @@ function strike(state: State, ctx: Ctx): void {
   if (state.health <= 0) state.phase = { name: "over", won: false };
   else if (state.calamities.length > 0) show(state.calamities.at(-1)!, ctx);
   else if (state.season === "summer") startSeason(state, "autumn", ctx);
-  else {
-    state.phase = { name: "market" };
-    for (const tile of state.tiles) tile.plant = false;
-  }
+  else state.phase = { name: "market" };
 }
 
 function startSeason(state: State, season: Season, ctx: Ctx): void {
@@ -387,6 +393,7 @@ function startSeason(state: State, season: Season, ctx: Ctx): void {
   state.phase = { name: "move" };
   state.cover = 0;
   state.lasting = [];
+  if (season === "winter") clearPlants(state);
   for (const tile of state.tiles) tile.locust = season === "summer" && tile.kind === "water" ? newLocust(state) : null;
   if (season === "summer") {
     // Stepping onto one kills it, and so does standing where one appears.
@@ -401,10 +408,17 @@ function startSeason(state: State, season: Season, ctx: Ctx): void {
   }
 }
 
+const swap = ({ tiles }: State, a: number, b: number) => void ([tiles[a], tiles[b]] = [tiles[b]!, tiles[a]!]);
+
 function startYear(state: State, ctx: Ctx): void {
   ++state.year;
-  state.tiles = state.layout.map((tile) => ({ ...tile, plant: false, locust: null }));
-  state.at = MIDDLE;
+  clearPlants(state);
+  // The camp is pitched where the last year ended.
+  const camp = state.tiles.findIndex((tile) => tile.kind === "camp");
+  if (camp !== state.at) {
+    swap(state, camp, state.at);
+    state.news.push("You set up camp where you ended the year.");
+  }
   state.hand = [...CARD_IDS];
   state.used = [];
   state.past = [];
@@ -478,7 +492,7 @@ function act(state: State, action: Action, ctx: Ctx): void {
       if (action.cells) {
         const [a, b] = action.cells;
         if (a === b) throw new RuleError("Choose two different tiles");
-        [state.tiles[a], state.tiles[b]] = [state.tiles[b]!, state.tiles[a]!];
+        swap(state, a, b);
         state.at = state.at === a ? b : state.at === b ? a : state.at;
       }
       return endTurn(state, ctx);
@@ -519,8 +533,7 @@ export const jubilee = defineGame({
       season: "spring",
       phase: { name: "move" },
       moves: 0,
-      tiles: [],
-      layout: [...kinds.slice(0, MIDDLE), { id: "camp", kind: "camp" }, ...kinds.slice(MIDDLE)],
+      tiles: [...kinds.slice(0, MIDDLE), { id: "camp", kind: "camp" as const }, ...kinds.slice(MIDDLE)].map((tile) => ({ ...tile, plant: false, locust: null })),
       at: MIDDLE,
       health: HEALTH,
       gold: 0,
