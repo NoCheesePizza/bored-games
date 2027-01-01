@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { faCheck } from "@fortawesome/free-solid-svg-icons";
 import { playSound } from "../sound.js";
+import { Icon } from "./icon.js";
 
 export interface SegmentedProps<T extends string | number> {
   /** Read out by screen readers. */
@@ -13,10 +15,15 @@ export interface SegmentedProps<T extends string | number> {
 /** Picks one of a few short options, such as a vote. */
 export function Segmented<T extends string | number>({ label, options, value, disabled, onChange }: SegmentedProps<T>) {
   const name = useRef(`segmented-${Math.random()}`).current;
+  const chosen = options.findIndex((option) => option.value === value);
   return (
     <span className="bg-segments" role="radiogroup" aria-label={label}>
+      {/* Slides from the old choice to the new one. */}
+      {chosen >= 0 && (
+        <i style={{ width: `${100 / options.length}%`, translate: `${chosen * 100}%`, ...(options[chosen]!.color && { background: options[chosen]!.color }) }} />
+      )}
       {options.map((option) => (
-        <label key={option.value} style={option.color ? ({ "--segment": option.color } as CSSProperties) : undefined}>
+        <label key={option.value}>
           <input
             type="radio"
             name={name}
@@ -50,6 +57,9 @@ export interface AnswerListProps {
 /** A sheet of numbered questions to type answers to. Enter jumps to the next one that needs an answer. */
 export function AnswerList({ questions, answers, problem, disabled, takenBy, onChange, onEditing }: AnswerListProps) {
   const list = useRef<HTMLOListElement>(null);
+  /** The one being typed in, and the one left last. Nobody needs to hear that half a word is wrong. */
+  const [at, setAt] = useState<number | null>(null);
+  const [left, setLeft] = useState<number | null>(null);
   const goTo = (index: number) => {
     const count = questions.length;
     list.current!.querySelectorAll("input")[(index + count) % count]!.focus();
@@ -80,7 +90,7 @@ export function AnswerList({ questions, answers, problem, disabled, takenBy, onC
         const taken = takenBy?.(index);
         const state = taken ? "bg-answer-taken" : wrong ? "bg-answer-wrong" : answer.trim() ? "bg-answer-good" : "";
         return (
-          <li key={index} className={state} data-lesson={`question ${index}`}>
+          <li key={index} className={`${state} ${left === index && at !== index ? "bg-answer-left" : ""}`} data-lesson={`question ${index}`}>
             <label>
               <span className="bg-answer-question">
                 <b>{index + 1}</b> {question}
@@ -96,9 +106,21 @@ export function AnswerList({ questions, answers, problem, disabled, takenBy, onC
                 aria-invalid={wrong !== null}
                 onKeyDown={(event) => onKeyDown(event, index)}
                 onChange={(event) => onChange(index, event.target.value)}
-                onFocus={() => onEditing?.(index)}
-                onBlur={() => onEditing?.(null)}
+                onFocus={() => {
+                  setAt(index);
+                  onEditing?.(index);
+                }}
+                onBlur={() => {
+                  setAt(null);
+                  setLeft(index);
+                  onEditing?.(null);
+                }}
               />
+              {state === "bg-answer-good" && at !== index && (
+                <span className="bg-answer-tick">
+                  <Icon icon={faCheck} />
+                </span>
+              )}
               <small>{taken || wrong}</small>
             </label>
           </li>

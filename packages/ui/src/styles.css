@@ -179,33 +179,38 @@ body { margin: 0; background: var(--bg-table); }
 .bg-select { display: grid; grid-template-columns: 1fr minmax(9.5rem, auto); gap: 0 0.75rem; align-items: center; font-weight: 700; }
 .bg-select small { grid-column: 1 / -1; font-weight: 400; color: var(--bg-muted); }
 
-.bg-segments { display: inline-flex; border: 1px solid var(--bg-field-line); border-radius: var(--bg-radius); background: var(--bg-sunken); }
+.bg-segments { position: relative; display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--bg-field-line); border-radius: var(--bg-radius); background: var(--bg-sunken); }
 .bg-segments label { position: relative; display: grid; cursor: pointer; }
 .bg-segments input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.bg-segments i { position: absolute; inset: 0 auto 0 0; border-radius: calc(var(--bg-radius) - 1px); background: var(--bg-accent); }
 .bg-segments span {
   display: grid; place-items: center; min-width: 2.9rem; min-height: 2.75rem; padding: 0 0.6rem;
   font-weight: 700; border-radius: calc(var(--bg-radius) - 1px);
 }
 /* Phones keep hovering over whatever was tapped last, which must not hide that it is selected. */
 @media (hover: hover) { .bg-segments label:hover input:enabled:not(:checked) + span { background: color-mix(in srgb, transparent, var(--bg-ink) 12%); } }
-.bg-app .bg-segments input:checked + span { background: var(--segment, var(--bg-accent)); color: var(--bg-on-accent); }
+.bg-app .bg-segments input:checked + span { color: var(--bg-on-accent); }
 .bg-segments input:disabled { cursor: not-allowed; }
-.bg-segments input:disabled + span { opacity: 0.6; }
+.bg-segments input:disabled + span, .bg-segments:has(input:disabled) i { opacity: 0.6; }
 .bg-segments input:focus-visible + span { outline: 3px solid var(--bg-accent); outline-offset: 2px; }
 
-.bg-answers { list-style: none; margin: 0; padding: 0; container-type: inline-size; }
-.bg-answers li { padding: 0.6rem 0.75rem; border-bottom: 1px solid var(--bg-line); }
-.bg-answers li:last-child { border-bottom: none; }
+.bg-answers { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; container-type: inline-size; }
+.bg-answers li { padding: 0.65rem 0.9rem; border: 1px solid var(--bg-line); border-radius: calc(var(--bg-radius) * 1.5); background: var(--bg-surface); }
+.bg-answers li:focus-within { border-color: var(--bg-accent); background: color-mix(in srgb, var(--bg-surface), var(--bg-accent) 13%); }
 .bg-answers label { display: grid; gap: 0.3rem 1.25rem; align-items: center; }
 /* Longer questions line up with their first word, not with the number. */
 .bg-answer-question { display: grid; grid-template-columns: 2rem 1fr; line-height: 1.35; }
 .bg-answers b { color: var(--bg-accent); font-variant-numeric: tabular-nums; }
-.bg-app .bg-answers input { width: 100%; scroll-margin: 6rem 0 3rem; border-width: 2px; background: var(--bg-surface); }
+.bg-app .bg-answers input { width: 100%; scroll-margin: 6rem 0 3rem; border-width: 2px; background: var(--bg-sunken); }
+@media (hover: hover) { .bg-app .bg-answers input:enabled:hover:not(:focus) { border-color: color-mix(in srgb, var(--bg-field-line), var(--bg-ink) 60%); } }
+.bg-answers input, .bg-answer-tick { grid-area: 2 / 1; }
+.bg-app .bg-answer-good input { padding-right: 2.4rem; }
+.bg-answer-tick { justify-self: end; margin-right: 0.8rem; color: var(--bg-good); pointer-events: none; }
 .bg-answers small { color: var(--bg-danger); font-weight: 700; }
 .bg-answers small:empty { display: none; }
 @container (min-width: 40rem) {
   .bg-answers label { grid-template: 1fr auto / 1fr 1fr; row-gap: 0; }
-  .bg-answers input { grid-area: 1 / 2 / span 2; }
+  .bg-answers input, .bg-answer-tick { grid-area: 1 / 2 / span 2; }
   .bg-answers small { padding-left: 2rem; }
 }
 .bg-app .bg-answer-good input { border-color: var(--bg-good); }
@@ -223,6 +228,34 @@ body { margin: 0; background: var(--bg-table); }
 
 .bg-timer { font-variant-numeric: tabular-nums; font-weight: 800; }
 .bg-timer { padding: 0.15rem 0.6rem; border-radius: var(--bg-radius); }
+/* A letter on two flaps. The old upper half falls down over the lower one, and shows the new lower half. */
+.bg-flap { position: relative; flex: none; display: block; width: 3.5rem; height: 3.5rem; font-size: 2.5rem; line-height: 3.5rem; text-align: center; perspective: 12rem; color: var(--bg-on-accent); }
+.bg-flap span { position: absolute; inset: 0; border-radius: var(--bg-radius); background: var(--bg-accent); backface-visibility: hidden; }
+.bg-flap-top { clip-path: inset(0 0 50% 0); }
+.bg-flap-bottom { clip-path: inset(50% 0 0 0); }
+.bg-flap-falls { visibility: hidden; }
+.bg-flap::after { content: ""; position: absolute; inset: calc(50% - 1px) 0 auto; height: 2px; background: color-mix(in srgb, transparent, var(--bg-on-accent) 45%); }
+
+.bg-heading { position: sticky; top: -0.75rem; z-index: 1; display: flex; align-items: center; gap: 0.9rem; padding-block: 0.4rem; background: var(--bg-table); }
+.bg-app .bg-heading h1 { font-size: 1.5rem; }
+.bg-heading .bg-lines { flex: 1; gap: 0.1rem; }
+
+.bg-stamps { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; min-height: 2.3rem; }
+.bg-stamp { display: grid; place-items: center; min-width: 2.1rem; height: 2.1rem; padding: 0 0.3rem; font-size: 0.85rem; font-weight: 800; color: var(--stamp); border: 2px solid; border-radius: 50%; rotate: var(--turn); }
+.bg-stamp-large { height: 2.3rem; margin-left: 0.4rem; padding: 0 0.7rem; font-size: 1rem; text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap; border-width: 3px; border-radius: 0.5rem; }
+
+.bg-points { position: relative; display: inline-block; }
+.bg-points > * { display: inline-block; }
+.bg-points-won { position: absolute; inset: 0 auto auto 0; font-weight: 800; color: var(--bg-good); opacity: 0; pointer-events: none; }
+
+.bg-progress { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+@property --done { syntax: "<number>"; inherits: false; initial-value: 0; }
+.bg-progress-ring { width: 1rem; height: 1rem; border-radius: 50%; background: conic-gradient(var(--player, var(--bg-accent)) calc(var(--done) * 360deg), var(--bg-line) 0); mask: radial-gradient(circle, transparent 0.25rem, #000 0.28rem); }
+.bg-dots { display: inline-flex; flex-wrap: wrap; gap: 0.2rem; max-width: 7.2rem; vertical-align: middle; }
+.bg-dots span { width: 0.4rem; height: 0.4rem; border-radius: 50%; background: var(--bg-line); }
+.bg-dots .bg-dot-done { background: var(--player, var(--bg-accent)); }
+
+.bg-pop { display: inline-block; }
 .bg-timer-low { background: var(--bg-danger); color: var(--bg-surface); }
 
 .bg-dialog {
@@ -355,6 +388,8 @@ body { margin: 0; background: var(--bg-table); }
 .bg-list > .bg-vote { display: grid; }
 .bg-vote > .bg-lines { gap: 0.45rem; }
 .bg-vote-answer { font-size: 1.3rem; line-height: 1.3; }
+.bg-best { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1.25rem; }
+.bg-best .bg-lines { gap: 0.3rem; }
 .bg-vote-score { justify-items: end; text-align: right; }
 @media (max-width: 40rem) {
   .bg-vote { grid-template-columns: 1fr auto; }
@@ -376,6 +411,16 @@ body { margin: 0; background: var(--bg-table); }
 .bg-bar-status { flex: 1; min-width: 0; font-weight: 800; }
 .bg-strip { grid-area: players; display: flex; gap: 0.4rem; padding: 0.4rem 0.75rem; overflow-x: auto; scrollbar-width: none; }
 .bg-player-extra { white-space: nowrap; }
+/* Players stand next to each other here, so progress goes under the name, without its number. */
+@media (orientation: portrait) {
+  .bg-strip > :has(.bg-progress-line) { display: grid; grid-auto-flow: column; justify-content: start; gap: 0.25rem 0.4rem; padding-inline: 0.5rem; }
+  .bg-strip :has(> .bg-progress-line), .bg-player-extra:has(.bg-progress-line) { display: contents; }
+  .bg-strip > :has(.bg-progress-line) > * { grid-row: 1; }
+  .bg-strip .bg-player-name { max-width: 7rem; }
+  .bg-strip .bg-progress-line { grid-area: 2 / 1 / auto / span 3; flex-wrap: nowrap; gap: 0.4rem; }
+  .bg-strip .bg-progress-line .bg-progress { font-size: 0; gap: 0; }
+  .bg-strip .bg-dots { max-width: 4.6rem; }
+}
 .bg-strip-team { align-self: center; color: var(--player); font-weight: 800; }
 .bg-strip > * { flex: none; max-width: 17rem; padding: 0.3rem 0.75rem; border-radius: var(--bg-radius); border: 2px solid transparent; }
 .bg-strip .bg-player-active { border-color: var(--player); background: var(--bg-surface); }
@@ -445,4 +490,63 @@ body { margin: 0; background: var(--bg-table); }
   position: fixed; z-index: 30; top: max(0.5rem, env(safe-area-inset-top)); left: 50%; translate: -50% 0;
   display: flex; align-items: center; gap: 0.75rem; width: max-content; max-width: calc(100vw - 1rem);
   font-weight: 700; box-shadow: 0 0.2rem 1rem rgb(0 0 0 / 0.3);
+}
+
+/* Small reactions. Each can be taken out by itself, and none of them plays for people who asked for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  /* The timer, in the last seconds. */
+  .bg-timer-low { animation: bg-pulse 1s ease-in-out infinite; }
+  @keyframes bg-pulse { 50% { scale: 1.1; } }
+
+  /* Answers being typed. */
+  .bg-answers li, .bg-answers input { transition: background 0.18s, border-color 0.18s; }
+  .bg-answers li:focus-within b { animation: bg-pop 0.28s ease-out; }
+  .bg-answer-tick { animation: bg-pop 0.28s ease-out; }
+  .bg-answer-left.bg-answer-wrong input { animation: bg-shake 0.3s; }
+  @keyframes bg-pop { from { scale: 0.4; } 60% { scale: 1.35; } }
+  @keyframes bg-shake { 20%, 60% { translate: -0.3rem; } 40%, 80% { translate: 0.3rem; } }
+
+  /* Choices, such as votes. */
+  .bg-segments i { transition: translate 0.2s cubic-bezier(0.3, 1.4, 0.5, 1), background 0.2s; animation: bg-pop 0.22s ease-out; }
+  .bg-segments span { transition: translate 0.12s, scale 0.1s, background 0.12s; }
+  .bg-segments input:checked + span { animation: bg-press 0.24s ease-out; }
+  .bg-segments label:active input:enabled + span { scale: 0.85; }
+  @keyframes bg-press { from { scale: 0.8; } 60% { scale: 1.18; } }
+
+  .bg-pop { animation: bg-pop 0.28s ease-out; }
+  .bg-fade { animation: bg-fade 0.3s; }
+  @keyframes bg-fade { from { opacity: 0; } }
+
+  .bg-flap-falls { visibility: visible; animation: bg-flap-falls 0.04s ease-in both; }
+  .bg-flap-lands { animation: bg-flap-lands 0.04s 0.04s ease-out both; }
+  @keyframes bg-flap-falls { to { transform: rotateX(-90deg); } }
+  @keyframes bg-flap-lands { from { transform: rotateX(90deg); } }
+
+  .bg-stamp { animation: bg-stamp 0.22s cubic-bezier(0.5, 0, 0.9, 0.6) backwards; }
+  .bg-stamp-large { animation: bg-stamp 0.34s 0.18s cubic-bezier(0.5, 0, 0.9, 0.6) backwards; }
+  @keyframes bg-stamp { from { opacity: 0; scale: 2.6; } 75% { opacity: 1; scale: 0.88; } }
+
+  .bg-points-hop { animation: bg-hop 0.5s 0.45s ease-out; }
+  .bg-points-won { animation: bg-won 0.6s ease-in; }
+  @keyframes bg-hop { 25% { translate: 0 -0.35rem; scale: 1.35; } 55% { translate: 0; scale: 0.92; } 75% { translate: 0 -0.12rem; } }
+  @keyframes bg-won { from { opacity: 0; translate: 2.4rem -0.2rem; } 25% { opacity: 1; translate: 1.8rem -0.35rem; } 85% { opacity: 1; } to { opacity: 0; translate: 0; } }
+
+  .bg-progress-ring { transition: --done 0.3s; }
+  .bg-dots span { transition: background 0.2s; }
+  .bg-dot-done { animation: bg-pop 0.28s ease-out; }
+
+  /* The back covers it until it is halfway round. */
+  :has(> .bg-turn-over) { overflow-x: clip; }
+  .bg-turn-over { position: relative; animation: bg-turn-over 0.5s var(--delay) ease-in-out backwards; }
+  .bg-turn-over::after {
+    content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; opacity: 0;
+    border: 2px solid var(--bg-accent);
+    background: repeating-linear-gradient(45deg, transparent 0 0.5rem, color-mix(in srgb, transparent, var(--bg-accent) 22%) 0.5rem 1rem), var(--bg-sunken);
+    animation: bg-back 0.5s var(--delay) step-end backwards;
+  }
+  @keyframes bg-turn-over { from { transform: perspective(90rem) rotateX(-180deg); } to { transform: perspective(90rem) rotateX(0); } }
+  @keyframes bg-back { from { opacity: 1; } 50% { opacity: 0; } }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .bg-segments label:hover input:enabled:not(:checked) + span { translate: 0 -0.15rem; scale: 1.08; }
 }

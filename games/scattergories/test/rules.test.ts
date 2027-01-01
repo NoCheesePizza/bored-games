@@ -59,7 +59,42 @@ it("scores answers that others like", () => {
   vote("a", "Sand", 1);
   vote("b", "Sun", 1);
   next("b");
+  expect(game.result).toBeNull(); // first a look back
+  expect(view().best.map((e) => e.text).sort()).toEqual(["Sand", "Snake", "Sun"]);
+  next();
   expect(game.result).toEqual({ winners: ["a"], scores: { a: 2, b: 0, c: 1 } });
+});
+
+it("shows who has written something on which line, but not what", () => {
+  const { view, write, timeUp } = begin();
+  write("a", ["", "Sun"]);
+  expect(view("b").filled).toEqual({ a: [false, true], b: [false, false], c: [false, false] });
+  expect(JSON.stringify(view("b"))).not.toContain("Sun\"");
+  timeUp();
+  expect(view("b").filled).toBeNull();
+});
+
+it("looks back at the answers people liked most, best first", () => {
+  const { game, view, write, timeUp, vote, next } = begin({ questions: 1, showNames: false });
+  write("a", ["Snake"]);
+  write("b", ["Seal"]);
+  write("c", ["Sofa"]);
+  timeUp();
+  vote("a", "Seal", 2);
+  vote("c", "Seal", 2);
+  vote("b", "Snake", 1);
+  vote("a", "Sofa", -2);
+  const { question } = view();
+  next();
+  // Somebody else pressed it at the same moment.
+  game.act("b", { type: "next", question } satisfies Action);
+  expect(view().phase).toBe("best");
+  expect(view("a").best).toMatchObject([
+    { text: "Seal", score: 4, votes: [2, 2], players: null },
+    { text: "Snake", score: 1, players: ["a"] },
+  ]);
+  next();
+  expect(game.result).toMatchObject({ winners: ["a", "b"] });
 });
 
 it("has no winner when nobody scores", () => {
@@ -240,6 +275,7 @@ it("gives the whole team its points, and lets only other teams vote", () => {
   expect(() => vote("b", "Snake", 2)).toThrow("your own");
   expect(game.snapshot(null).active).toEqual(["c"]);
   vote("c", "Snake", 1);
+  next();
   next();
   expect(game.result).toEqual({ winners: ["a", "b"], scores: { a: 1, b: 1, c: 0 } });
 });

@@ -55,6 +55,9 @@ interface Entry {
   votes: Record<PlayerId, number>;
 }
 
+/** How many favourite answers to look back at. */
+const BEST = 3;
+
 /** Without teams, everyone is a team of their own, named after themselves. */
 type Team = string;
 
@@ -64,8 +67,9 @@ interface State {
   teams: Record<PlayerId, Team>;
   showNames: boolean;
   sheet: Sheet;
-  phase: "write" | "collect" | "vote" | "over";
-  /** The question being voted on. */
+  /** "best" looks back at the favourite answers before the game ends. */
+  phase: "write" | "collect" | "vote" | "best" | "over";
+  /** The question being voted on. Past the last one while looking back. */
   question: number;
   answers: Record<Team, string[]>;
   editing: Record<PlayerId, number>;
@@ -79,6 +83,13 @@ const sum = (numbers: number[]) => numbers.reduce((a, b) => a + b, 0);
 const scoreOf = (entry: Entry) => sum(Object.values(entry.votes));
 const hasVoted = ({ entries, question, teams }: State, id: PlayerId) =>
   entries[question]!.every((e) => e.team === teams[id] || id in e.votes);
+/** The answers that people liked most, best first. */
+const favourites = ({ entries }: State) =>
+  entries
+    .flatMap((list, question) => list.map((entry) => ({ entry, question, score: scoreOf(entry) })))
+    .filter(({ score }) => score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, BEST);
 const pointsOf = ({ points, teams }: State, id: PlayerId) => points[teams[id]!] ?? 0;
 const teamName = (id: PlayerId, team: number | null): Team => (team === null ? id : `team ${team}`);
 
@@ -192,7 +203,12 @@ export const scattergories = defineGame({
         if (scoreOf(entry) > 0) points[entry.team] = (points[entry.team] ?? 0) + 1;
       }
       if (state.question + 1 < state.entries.length) ++state.question;
-      else state.phase = "over";
+      else {
+        state.question = state.entries.length;
+        state.phase = favourites(state).length > 0 ? "best" : "over";
+      }
+    } else if (state.phase === "best") {
+      state.phase = "over";
     }
   },
 
@@ -221,6 +237,8 @@ export const scattergories = defineGame({
     const { phase, question, sheet, teams, editing } = state;
     const myTeam = viewer === null ? null : teams[viewer]!;
     const membersOf = (team: Team) => state.players.filter((id) => teams[id] === team);
+    /** Whoever is still here of the team that wrote it. Null if names are hidden. */
+    const writers = ({ team }: Entry) => (state.showNames || team === myTeam ? membersOf(team) : null);
     return {
       phase,
       question,
@@ -237,13 +255,28 @@ export const scattergories = defineGame({
         phase === "vote"
           ? state.entries[question]!.map((entry) => ({
               mine: entry.team === myTeam,
-              /** Whoever is still here of the team that wrote it. Null if names are hidden. */
-              players: state.showNames || entry.team === myTeam ? membersOf(entry.team) : null,
+              players: writers(entry),
               text: entry.text,
               score: scoreOf(entry),
-              votes: Object.keys(entry.votes).length,
+              /** In the order they came in, without saying whose they are. */
+              votes: Object.values(entry.votes),
               voters: state.players.filter((id) => teams[id] !== entry.team).length,
               myVote: viewer === null ? null : (entry.votes[viewer] ?? null),
+            }))
+          : [],
+      /** Which questions each player, or their team, has written something for. Never what. */
+      filled:
+        phase === "write" || phase === "collect"
+          ? Object.fromEntries(state.players.map((id) => [id, sheet.questions.map((_, i) => !!state.answers[teams[id]!]?.[i])]))
+          : null,
+      best:
+        phase === "best"
+          ? favourites(state).map(({ entry, question, score }) => ({
+              question: sheet.questions[question]!,
+              text: entry.text,
+              players: writers(entry),
+              score,
+              votes: Object.values(entry.votes),
             }))
           : [],
       points: Object.fromEntries(state.players.map((id) => [id, pointsOf(state, id)])),

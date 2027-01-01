@@ -87,6 +87,17 @@ it("lets others vote, but not on their own answer", async () => {
   expect(screen.getByText(/Nobody has an answer/)).toBeTruthy();
 });
 
+it("ends with the best answers", async () => {
+  const game = collected();
+  const update = show(game, "Ann");
+  game.act("Bob", { type: "vote", question: 0, entry: game.snapshot("Bob").view.entries.findIndex((e) => !e.mine), vote: 2 });
+  for (const question of [0, 1]) game.act("Ann", { type: "next", question });
+  await act(async () => update());
+  expect(screen.getByRole("heading", { name: "Best answers" })).toBeTruthy();
+  expect(screen.getByText("S Ann", { exact: false })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Back to room" })).toBeTruthy();
+});
+
 it("shows spectators the sheet without letting them write", () => {
   show(begin(), null);
   expect(screen.getAllByRole<HTMLInputElement>("textbox").every((i) => i.disabled)).toBe(true);

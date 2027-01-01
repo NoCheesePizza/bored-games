@@ -1,4 +1,4 @@
-import { Button, defineGameUI, type BoardProps, type SettingsProps } from "@bored/ui";
+import { Button, defineGameUI, Points, ProgressDots, ProgressRing, type BoardProps, type SettingsProps } from "@bored/ui";
 import { faFont, faListCheck } from "@fortawesome/free-solid-svg-icons";
 import { lazy, Suspense, useState } from "react";
 import { Board } from "./Board.js";
@@ -29,9 +29,27 @@ function Status({ view, me, active, player, totals, hosts, host }: BoardProps<Vi
   const { phase, question, sheet } = view;
   if (phase === "write") return <>Round {(totals?.games ?? 0) + 1}</>;
   if (phase === "collect") return <>Time is up!</>;
+  if (phase === "best") return <>The best answers</>;
   if (me && active.includes(me)) return <>Vote on the answers</>;
   if (active.length === 0) return hosts ? <>Everyone has voted</> : <>Waiting for {host.name} to go on</>;
   return <>Waiting for {active.length > 2 ? `${active.length} players` : active.map((id) => player(id).name).join(" and ")}</>;
+}
+
+/** Points, and while writing, how far everyone is. Teammates share a sheet, so only the first of them shows it. */
+function PlayerStatus({ view, id, player, players }: BoardProps<View, Action, Config> & { id: string }) {
+  const { team } = player(id);
+  const done = team === null || players.find((p) => p.team === team)?.id === id ? view.filled?.[id] : undefined;
+  return (
+    <span className="bg-row">
+      <Points value={view.points[id] ?? 0} />
+      {done && (
+        <span className="bg-row bg-progress-line">
+          <ProgressRing done={done} />
+          <ProgressDots done={done} />
+        </span>
+      )}
+    </span>
+  );
 }
 
 export const scattergoriesUI = defineGameUI<View, Action, Config>({
@@ -42,7 +60,7 @@ export const scattergoriesUI = defineGameUI<View, Action, Config>({
   Status,
   Settings,
   endsInRoom: true,
-  PlayerStatus: ({ view, id }) => <strong>{view.points[id] ?? 0}</strong>,
+  PlayerStatus,
   settings: [
     {
       key: "kind",
@@ -94,7 +112,8 @@ export const scattergoriesUI = defineGameUI<View, Action, Config>({
     <>
       <p>
         Everyone gets the same letter and the same list, and writes one answer for each line before time runs out.
-        Answers in red do not follow the rule for the letter, and will not count.
+        Answers in red do not follow the rule for the letter, and will not count. The dots next to each name show which
+        lines they have written something on, but not what.
       </p>
       <p>
         <strong>Categories:</strong> answers must start with the letter. In the first round and every third one after it,
@@ -106,7 +125,7 @@ export const scattergoriesUI = defineGameUI<View, Action, Config>({
       </p>
       <p>
         <strong>Then vote</strong> on each other's answers, from -2 to +2. An answer is worth a point if its votes add
-        up to more than 0. The host moves on to the next question. Points add up from round to round, until the
+        up to more than 0. The host moves on to the next question, and the best answers are shown at the end. Points add up from round to round, until the
         host resets them.
       </p>
       <p>

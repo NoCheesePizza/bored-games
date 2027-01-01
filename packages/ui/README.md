@@ -27,6 +27,12 @@ Check here before building something for a game. How to add to it is in [AGENTS.
 | `CycleMark` | The circle that shows one of those states, for explaining them. |
 | `useDraft` | Sending what a player is typing every so often, so it survives a crash or running out of time. |
 | `Segmented` | Picking one of a few short options, such as a vote. |
+| `Heading` | The title of a board made of text, with a badge and a quieter line, which stays in view. |
+| `SplitFlap` | One large letter that rattles into place, like a board at an old airport. |
+| `TurnOver` | Items of a list that lie face down and turn over one after another. |
+| `Stamps` | Small marks that land on something one by one, such as votes, with a large one for a verdict. |
+| `Points` | A score in `PlayerStatus` that hops when it goes up. |
+| `ProgressRing`, `ProgressDots` | How far someone is, as a ring with a number, or with one dot for each step. In `PlayerStatus`, put them in a `bg-row bg-progress-line`, which fits phones. |
 | `TotalsTable` | Everyone's points over every game since the last reset, from `totals` in `BoardProps`. |
 | `useColor` | Turning `player.color` into a colour a canvas or 3D scene understands. |
 | `FitBoard` | Keeping a board of a fixed shape as large as possible. |
@@ -34,13 +40,16 @@ Check here before building something for a game. How to add to it is in [AGENTS.
 
 For a game on a 3D table (cards, pieces, piles, zooming), use [`@bored/table`](../table/README.md).
 
+Small effects are at the end of `src/styles.css`, one rule each. Add `bg-pop` or `bg-fade` to something with a new `key` to
+draw attention to a change. None of them plays for people who asked their device for less motion.
+
 Not built yet, so the first game to need one should add it: hex cells.
 
 ## Sounds
 
 `playSound(name)` plays a shared sound, and `useSoundWhen(name, value)` plays one when a number goes up or
 a condition becomes true. The names are in `src/sound.ts`: `click`, `pick`, `card`, `flick`, `place`, `steps`, `knock`, `coin`,
-`chime`, `crash`, `rumble`, `takeoff`, `stamp`, `turn`, `join`, `refuse`, `win` and `end`. Sounds are described as notes, so add new ones there
+`chime`, `crash`, `rumble`, `takeoff`, `stamp`, `verdict`, `turn`, `join`, `refuse`, `win` and `end`. Sounds are described as notes, so add new ones there
 instead of audio files. Players can turn sound off in the bar or in their settings.
 
 These already play by themselves: buttons, grid cells, refused moves, someone joining, your turn, the end of

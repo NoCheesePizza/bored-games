@@ -74,6 +74,12 @@ const SOUNDS = {
     { from: 150, to: 70, seconds: 0.12, volume: 0.6 },
     { from: 900, to: 500, seconds: 0.05, volume: 0.35, shape: "noise" },
   ],
+  /** A large stamp, and everyone agrees. */
+  verdict: [
+    { from: 120, to: 48, seconds: 0.22, volume: 0.7 },
+    { from: 700, to: 320, seconds: 0.09, volume: 0.45, shape: "noise" },
+    ...melody([523, 659], 0.08, 0.25, 0.14).map((note) => ({ ...note, at: note.at! + 0.1 })),
+  ],
   /** It is your turn. */
   turn: melody([523, 784], 0.13, 0.28, 0.2),
   /** Someone joined. */

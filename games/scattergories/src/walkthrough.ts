@@ -28,6 +28,7 @@ export const walkthrough = defineWalkthrough({
       title: "Writing answers",
       prepare: (state) => {
         state.sheet = sheet;
+        state.answers = { [ROBIN]: ["Salmon", "Snow", ""], [SAM]: ["Sofa", "", ""] };
       },
       lessons: [
         {
