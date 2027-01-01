@@ -320,6 +320,9 @@ export function createGameServer(options: GameServerOptions): GameServer {
   function handle(player: Player, request: Request): void {
     switch (request.type) {
       case "createRoom":
+        // Only the main menu asks for this, so a friend has just brought them back into a loaded game.
+        // Leaving it for a new room would end it for everyone.
+        if (player.room) return;
         return enterRoom(player, createRoom(requireGame(request.gameId)), request.name);
       case "joinRoom": {
         const room = rooms.get(request.code);

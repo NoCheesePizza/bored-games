@@ -99,7 +99,10 @@ it("copes with everyone loading it at the same moment, and with crashing twice",
     await lost(b);
     const results = await Promise.allSettled([loadLast(a), loadLast(b)]);
     const [first, second] = results[0]!.status === "fulfilled" ? [a, b] : [b, a];
-    expect(results.map((r) => (r.status === "rejected" ? r.reason.message : "")).join("")).toMatch(/^That game is still going in room \w+/);
+    expect(results.map((r) => (r.status === "rejected" ? r.reason.message : "")).join("")).toMatch(
+      // The second is for somebody who was brought into the game before asking for a room.
+      /^(That game is still going in room \w+|Only the host can do that)/,
+    );
     await second.joinRoom(first.getState().room!.code, "Late");
     await until(a, (s) => s.room?.game && !s.room.game.paused);
     expect(a.getState().room!.code).toBe(b.getState().room!.code);
@@ -300,4 +303,24 @@ it("does not take a game away from people still playing it, and can go back to a
   await a.loadSave(a.importSave(text));
   await new Promise((r) => setTimeout(r, 200));
   expect([total(a), total(b)]).toEqual([0, 0]);
+}, 15_000);
+
+it("keeps somebody in the game who asks for a new room just as a friend loads the save", async () => {
+  const { a, b, proxy, restart } = await startGame();
+  await a.act(2);
+  await until(a, (s) => s.saves[0]?.status === "playing");
+  await restart();
+  await lost(a);
+  await lost(b);
+  proxy.loseReplies(true); // so Bob still sees the main menu
+  await loadLast(a);
+  const asked = b.createRoom("adding", "Bob");
+  await new Promise((r) => setTimeout(r, 50));
+  proxy.loseReplies(false);
+  proxy.cut();
+  await asked;
+  await until(b, (s) => s.room?.game && !s.room.game.paused);
+  expect(b.getState().room!.code).toBe(a.getState().room!.code);
+  expect(a.getState().room!.notice).toBeNull();
+  expect(total(a)).toBe(2);
 }, 15_000);
