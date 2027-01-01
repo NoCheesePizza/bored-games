@@ -15,6 +15,7 @@ export { Grow } from "./Grow.js";
 export { HexGlow, HexTile, hexPlace, type HexTileProps } from "./Hex.js";
 export { DAYLIGHT, Lamp, type LampProps, type TableLight } from "./light.js";
 export { Still } from "./Still.js";
+export { Ghost, Mark, Trail, type GhostProps, type MarkProps, type TrailProps } from "./marks.js";
 export { Burst, Motes, type BurstProps, type MotesProps } from "./particles.js";
 export { Piece, type PieceProps } from "./Piece.js";
 export type { CardFinish } from "./finish.js";

@@ -1,11 +1,11 @@
 import { HEX_DIRECTIONS } from "@bored/engine";
 import {
-  Block, CARD_HEIGHT, CARD_WIDTH, CardThing, Cutout, Die, Disc, DropZone, FACE_DOWN, faceImage, Glow, Grow, Hand, HexGlow, hexPlace, HexTile, Label,
-  Pawn, Piece, Pile, Slab, Table, Thing, usePicked, useWide, type CloseUpProps, type Vec3,
+  Block, CARD_HEIGHT, CARD_WIDTH, CardThing, Cutout, Die, Disc, DropZone, FACE_DOWN, faceImage, Glow, Grow, Hand, HexGlow, hexPlace, HexTile, Ghost, Label, Mark,
+  Pawn, Piece, Pile, Slab, Table, Thing, Trail, usePicked, useWide, type CloseUpProps, type Vec3,
 } from "@bored/table";
 import { Button, Dialog, PictureGrid, Tray, useLessonRefusal, useSoundWhen, type BoardProps, type PictureInfo } from "@bored/ui";
 import {
-  faArrowRight, faArrowRotateLeft, faCaretUp, faCheck, faFlagCheckered, faHeart, faLocust, faPersonWalking,
+  faArrowRight, faArrowRotateLeft, faCheck, faFlagCheckered, faHeart, faLocust, faPersonWalking,
   faShoePrints, faStore, faTriangleExclamation, faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useRef, useState } from "react";
@@ -44,6 +44,8 @@ const WAITING = 0.62;
 /** Light under what matters on the island: gold for the player's plants, red for what eats them. */
 const PLANT_GLOW = "#ffd23c";
 const LOCUST_GLOW = "#ff3b22";
+/** Of arrows and warnings. */
+const DANGER_LIGHT = "#ff4a2e";
 const NAMES = { spring: "Spring", summer: "Summer", autumn: "Autumn", winter: "Winter" };
 const NEXT = { spring: "summer", summer: "autumn", autumn: "winter", winter: "spring" } as const;
 /** Long enough to read what happened. */
@@ -367,7 +369,6 @@ function Everything({ view, me, canAct, act, draft, setDraft, look }: Props & Lo
   const at = draft?.path.at(-1) ?? view.at;
 
   const next = threat(view);
-  const direction = next?.id === "advance" ? next.direction : null;
   const shown = view.calamities.at(-1);
   const { moves, eaten } = forecast(view, draft);
 
@@ -417,10 +418,10 @@ function Everything({ view, me, canAct, act, draft, setDraft, look }: Props & Lo
         />
       ))}
       {!item && steps.map((cell) => <HexGlow key={cell} radius={RADIUS * 0.94} position={placeOf(cell)} onTap={() => step(draft!, cell)} />)}
-      {draft?.path.map((cell, i) => (
+      {draft?.path.map((cell) => (
         <group key={cell}>
           <HexGlow radius={RADIUS * 0.94} position={placeOf(cell)} color="#ffffff" />
-          {cell !== at && <Cutout icon={faShoePrints} size={0.42} thickness={0.03} color="#fff8e4" position={beside(placeOf(cell, TILE_HEIGHT + 0.03), 0.42, 0.42)} turn={i} />}
+          {cell !== at && <Mark icon={faShoePrints} size={0.34} color="#4a2c14" position={beside(placeOf(cell, TILE_HEIGHT + 0.03), 0, 0.58)} />}
         </group>
       ))}
 
@@ -434,34 +435,24 @@ function Everything({ view, me, canAct, act, draft, setDraft, look }: Props & Lo
             solid={{ radius: 0.2, height: 0.5 }}
           >
             <Grow to={tile.plant ? GROWN[season] : WAITING}>
-              {tile.plant && <Glow color={PLANT_GLOW} size={1} position={[0, 0.03, 0]} strength={0.9} breathing={0.25} />}
+              {tile.plant && <Glow color={eaten.includes(cell) ? DANGER_LIGHT : PLANT_GLOW} size={1} position={[0, 0.03, 0]} strength={0.9} breathing={0.25} />}
               <Sprout rich={tile.plant && worth(tiles, cell) > 1} />
             </Grow>
           </Piece>
         ) : null,
       )}
-      {tiles.flatMap((tile, cell) => {
-        if (!tile.locust) return [];
-        const place = placeOf(cell);
-        const turn = direction === null ? 0 : (-direction * Math.PI) / 3;
-        return [
-          <Thing key={tile.locust} id={tile.locust} position={beside(place, -0.05, 0.05)} toy sound="place">
-            <Glow color={LOCUST_GLOW} size={1.4} position={[0, 0.02, 0]} strength={0.85} breathing={0.25} />
-            <Disc radius={0.36} height={0.05} color="#f3dcc4" />
-            <Cutout icon={faLocust} size={0.62} thickness={0.12} color="#8c1f18" position={[0, 0.05, 0]} />
-          </Thing>,
-          direction !== null && moves.some((flight) => flight.locust === tile.locust) && (
-            <Cutout key={`${tile.locust} arrow`} icon={faCaretUp} size={0.4} thickness={0.04} color="#c4281f" turn={turn} position={towards(place, direction)} />
+      {tiles.map(
+        (tile, cell) =>
+          tile.locust && (
+            <Thing key={tile.locust} id={tile.locust} position={beside(placeOf(cell), ...LOCUST_SPOT)} toy sound="place">
+              <Glow color={LOCUST_GLOW} size={1.4} position={[0, 0.02, 0]} strength={0.85} breathing={0.25} />
+              <Locust />
+            </Thing>
           ),
-        ];
-      })}
-      {moves.flatMap(({ locust, cells }) =>
-        cells.map((cell, i) => (
-          <Landing key={`${locust} ${i}`} position={beside(placeOf(cell), 0, 0.62)} last={i === cells.length - 1} />
-        )),
       )}
+      {next?.id === "advance" && moves.map((flight) => <Path key={flight.locust} flight={flight} tiles={tiles} direction={next.direction!} />)}
       {eaten.map((cell) => (
-        <Cutout key={cell} icon={faTriangleExclamation} size={0.4} thickness={0.07} color={DANGER} position={beside(placeOf(cell), 0.42, 0.06)} />
+        <Mark key={cell} icon={faTriangleExclamation} size={0.34} color={DANGER_LIGHT} position={beside(placeOf(cell, TILE_HEIGHT + 0.03), 0.6, 0.08)} breathing={0.35} />
       ))}
       <Piece id="pawn" kind="pawn" position={beside(placeOf(at), -0.3, 0.2)} grab {...(draft && steps.length > 0 && { highlight: true })}>
         <group scale={0.92}>
@@ -628,21 +619,54 @@ function Dice({ shown, places }: { shown: Calamity | undefined; places: Layout["
   );
 }
 
-/** The edge of a tile in one of the six directions. */
-function towards([x, y, z]: Vec3, direction: number): Vec3 {
-  const [dx, , dz] = hexPlace(HEX_DIRECTIONS[direction]!, RADIUS * 0.4);
-  return [x + dx, y + 0.02, z + dz];
-}
+const LOCUST_SPOT = [-0.05, 0.05] as const;
+const Locust = () => (
+  <>
+    <Disc radius={0.36} height={0.05} color="#f3dcc4" />
+    <Cutout icon={faLocust} size={0.62} thickness={0.12} color="#8c1f18" position={[0, 0.05, 0]} />
+  </>
+);
 
-/** Marks a tile that a locust is about to touch. The one where it stops has a locust on it. */
-function Landing({ position, last }: { position: Vec3; last: boolean }) {
+/** Shows where a locust is about to fly, with its ghost on the tile where it lands. */
+function Path({ flight: { locust, cells, dies }, tiles, direction }: { flight: Flight; tiles: View["tiles"]; direction: number }) {
+  const from = tiles.findIndex((tile) => tile.locust === locust);
+  const [dx, , dz] = hexPlace(HEX_DIRECTIONS[direction]!, RADIUS);
+  const along = (cell: number, steps: number) => beside(placeOf(cell, TILE_HEIGHT + 0.03), dx * steps, dz * steps);
+  const stops = [from, ...cells];
+  const end = stops.at(-1)!;
+  // Another locust may still be lying there.
+  const crowded = !!tiles[end]!.locust;
+  const [right, near] = crowded ? CROWDED_SPOT : LOCUST_SPOT;
   return (
-    <group position={position}>
-      <Disc radius={last ? 0.2 : 0.09} height={0.03} color={DANGER} />
-      {last && <Cutout icon={faLocust} size={0.29} thickness={0.03} color="#fff3e0" position={[0, 0.03, 0]} />}
-    </group>
+    <>
+      {stops.map((cell, i) => {
+        const to = stops[i + 1];
+        if (to === undefined) return dies && <Trail key={i} from={along(cell, 0.24)} to={along(cell, 0.76)} color={DANGER_LIGHT} />;
+        const close = neighbours(cell).includes(to) && Math.hypot(along(cell, 1)[0] - along(to, 0)[0], along(cell, 1)[2] - along(to, 0)[2]) < 0.1;
+        if (close) return <Trail key={i} from={along(cell, 0.24)} to={along(cell, 0.78)} color={DANGER_LIGHT} />;
+        // Off one side of the island, and in on the other.
+        return (
+          <group key={i}>
+            <Trail from={along(cell, 0.24)} to={along(cell, 0.66)} color={DANGER_LIGHT} />
+            <Trail from={along(to, -0.66)} to={along(to, -0.24)} color={DANGER_LIGHT} />
+          </group>
+        );
+      })}
+      {!dies && cells.length > 0 && (
+        <>
+          <Glow color={LOCUST_GLOW} size={crowded ? 0.8 : 1.1} position={beside(placeOf(end, TILE_HEIGHT + 0.02), right, near)} strength={0.5} />
+          <Ghost position={beside(placeOf(end), right, near)} color="#ff5a3c">
+            <group scale={crowded ? 0.6 : 1}>
+              <Locust />
+            </group>
+          </Ghost>
+        </>
+      )}
+    </>
   );
 }
+/** In front of a locust that is there already. */
+const CROWDED_SPOT = [-0.05, 0.58] as const;
 
 /** A plant in a pale pot, which nothing that grows on the tiles has. Those worth more have a flower. */
 function Sprout({ rich }: { rich: boolean }) {

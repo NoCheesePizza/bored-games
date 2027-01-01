@@ -22,6 +22,9 @@ is in [AGENTS.md](../../AGENTS.md). `games/lostcities` is a complete example.
 | `Lamp` | A light that flickers like a flame, and can swing. Only one lamp should have a `shadow`. |
 | `Glow` | A soft pool of light under something, such as a piece to use now. It is only painted, so it can come and go. Real lights must not: the whole table freezes for a moment when their number changes. |
 | `Beacons` | A row of small lamps, such as along a runway. They are always there, and `on` lights them. |
+| `Mark` | A sign of light lying flat on the table, from any Font Awesome icon, such as a warning. Use this for hints, and `Cutout` only for real pieces. |
+| `Trail` | Arrows of light that flow along the table, to show where something is about to go. |
+| `Ghost` | A see-through, floating copy of a piece, to show where it will be later. |
 | `Motes` | Things always in the air over an area: fireflies, sparks, snow, bubbles, blowing sand or smoke. |
 | `Burst` | A puff, splash or shower of sparks each time its `when` changes. |
 | `Sheet` | A thin sheet of any outline, such as a torn map. |
