@@ -167,3 +167,31 @@ it("waits when a bot has nothing to do, until something changes", async () => {
   await sleep(50);
   expect(asked).toBe(2);
 });
+
+it("thinks again if someone else moved first, when everyone can move at once", async () => {
+  const wrong: number[] = [];
+  const counting = {
+    ...adding,
+    activePlayers: (s: { order: string[] }) => s.order,
+    act: (s: { total: number }, _player: string, amount: number) => {
+      if (amount !== s.total + 1) wrong.push(amount);
+      ++s.total;
+    },
+  } as typeof adding;
+  const counts: BotLevel<View, number> = {
+    id: "counts",
+    name: "Counts",
+    *choose({ view }) {
+      return view.total + 1;
+    },
+  };
+  const { connect, errors } = await setup({ games: [withBots(counting, [counts])], botPauseMs: 20 });
+  const a = connect("a");
+  await a.createRoom("adding", "Ann");
+  await a.addBot("counts");
+  await a.addBot("counts");
+  await a.setConfig({ target: 12, turnMs: 0 });
+  await a.start();
+  await until(a, (s) => s.room?.status === "finished");
+  expect([wrong, errors]).toEqual([[], []]);
+});

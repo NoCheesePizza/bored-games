@@ -59,7 +59,7 @@ is in [AGENTS.md](../../AGENTS.md). `games/lostcities` is a complete example.
   `from` for something new, such as a card coming from the deck.
 - **Card shape:** give `Table` a `cardWidth` if yours are not poker cards.
 - **What to do now:** use `overlay` for something asked now and then, and `tray` if there is always something to say.
-- **Playing cards:** `playingFace` and `playingBack` print ordinary playing cards, for the ids made by `playingCards` in `@bored/engine`. That package also ranks poker hands with `bestHand` and `compareHands`. `printSuit` draws a suit anywhere else.
+- **Playing cards:** `playingFace` and `playingBack` print ordinary playing cards, for the ids made by `playingCards` in `@bored/engine`. That package also ranks poker hands with `bestHand` and `compareHands`, and `handScore` does it much faster for bots. `printSuit` draws a suit anywhere else.
 - **Pictures:** `picture(url)` is a face made from an image file. Otherwise a `Face` draws onto a canvas. Its `key` must be different for every different picture. `printText`, `printParagraph` and `printIcon` help with drawing, and `faceImage` gives the image for use in a `Picture`.
 - **Playing is separate from the game:** throwing a piece around changes nothing. Only a `DropZone` or
   `onTap` sends an action. If the game refuses it, the thing goes back.

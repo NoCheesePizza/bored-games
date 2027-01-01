@@ -116,3 +116,102 @@ export function handName({ rank, values }: PokerHand): string {
       return `${name}, ${valueName(a)}`;
   }
 }
+
+const SUIT_BITS = 4;
+/** A card as a number, for `handScore`. */
+export function cardCode(id: string): number {
+  const { value, suit } = readCard(id);
+  return value | ((suit ? SUITS.indexOf(suit) : SUITS.length) << SUIT_BITS);
+}
+
+const NONE: number[] = [];
+const counts = new Uint8Array(ACE + 1);
+/** Which values there are of each suit, and last of cards without one. One bit for each value. */
+const suits = new Uint16Array(SUITS.length + 1);
+
+/** The highest card of a straight among these values, or 0. */
+function straightTo(values: number): number {
+  // An ace may also come before a 2.
+  const all = values & (1 << ACE) ? values | 2 : values;
+  const runs = all & (all << 1) & (all << 2) & (all << 3) & (all << 4);
+  return runs ? 31 - Math.clz32(runs) : 0;
+}
+
+/** The scores of one rank are this far apart. */
+export const RANK_SCORE = 16 ** 5;
+
+/** The rank, then the values that decide, then the highest other cards. */
+function score(rank: number, first: number, next: number, kickers: number, from: number): number {
+  let total = rank;
+  let places = 5;
+  if (first) {
+    total = total * 16 + first;
+    --places;
+  }
+  if (next) {
+    total = total * 16 + next;
+    --places;
+  }
+  for (let left = from & ~(1 << first) & ~(1 << next); left && kickers > 0; --kickers) {
+    const value = 31 - Math.clz32(left);
+    left ^= 1 << value;
+    total = total * 16 + value;
+    --places;
+  }
+  return total << (4 * places);
+}
+
+/**
+ * How strong the best hand among these cards is, as one number. Orders hands exactly like `compareHands`, but a few
+ * hundred times faster, for bots that look at many of them. Takes any number of `cardCode`s, in up to two lists.
+ */
+export function handScore(cards: ArrayLike<number>, more: ArrayLike<number> = NONE): number {
+  for (let i = 0; i < counts.length; ++i) counts[i] = 0;
+  for (let i = 0; i < suits.length; ++i) suits[i] = 0;
+  for (let i = 0; i < cards.length + more.length; ++i) {
+    const code = i < cards.length ? cards[i]! : more[i - cards.length]!;
+    const value = code & 15;
+    ++counts[value]!;
+    suits[code >> SUIT_BITS]! |= 1 << value;
+  }
+  let values = suits[SUITS.length]!;
+  let flush = 0;
+  for (let suit = 0; suit < SUITS.length; ++suit) {
+    const mask = suits[suit]!;
+    values |= mask;
+    let left = mask;
+    let size = 0;
+    for (; left; left &= left - 1) ++size;
+    if (size >= 5) flush = mask;
+  }
+
+  let four = 0;
+  let three = 0;
+  let two = 0;
+  let second = 0;
+  for (let value = ACE; value >= LOWEST_VALUE; --value) {
+    const count = counts[value]!;
+    if (count >= 4 && !four) four = value;
+    else if (count >= 3 && !three) three = value;
+    else if (count >= 2) {
+      if (!two) two = value;
+      else if (!second) second = value;
+    }
+  }
+  const straightFlush = flush && straightTo(flush);
+  if (straightFlush) return score(straightFlush === ACE ? 9 : 8, straightFlush, 0, 0, 0);
+  if (four) {
+    // A fifth one, from outside the deck, only counts as the odd card.
+    let other = counts[four]! > 4 ? four : 0;
+    for (let value = ACE; value > other; --value) if (counts[value] && value !== four) other = value;
+    return score(7, four, 0, 0, 0) + other * 16 ** 3;
+  }
+  if (three && two) return score(6, three, two, 0, 0);
+  if (flush) return score(5, 0, 0, 5, flush);
+  const straight = straightTo(values);
+  if (straight) return score(4, straight, 0, 0, 0);
+  if (three) return score(3, three, 0, 2, values);
+  if (second) return score(2, two, second, 1, values);
+  if (two) return score(1, two, 0, 3, values);
+  return score(0, 0, 0, 5, values);
+}

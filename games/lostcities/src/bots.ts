@@ -1,4 +1,4 @@
-import { seededRandom, withBots, type BotLevel, type GameContext, type PlayerId, type Random } from "@bored/engine";
+import { quickRandom, withBots, type BotLevel, type GameContext, type PlayerId, type Random } from "@bored/engine";
 import {
   ARTIFACT_TRACK,
   BRIDGE_STONE,
@@ -395,9 +395,6 @@ const copy = (state: State): State => ({
   crossings: [...state.crossings],
 });
 
-/** Random numbers that are not worth predicting, but a lot faster. */
-const quick = (random: Random) => seededRandom(random.int(2 ** 32));
-
 /** Moves never use it. */
 const NO_CONTEXT = {} as GameContext<Config>;
 
@@ -406,7 +403,7 @@ const simple = (id: string, name: string, habits: Habits): BotLevel<View, Action
   id,
   name,
   *choose({ view, me, random: slow }) {
-    const random = quick(slow);
+    const random = quickRandom(slow);
     return rank(imagine(view, me, random), me, habits, random)[0]!.action;
   },
 });
@@ -423,7 +420,7 @@ const thinker = (id: string, name: string, { ideas = 5, games = 40, rounds = 10,
   name,
   *choose(seat) {
     const { view, me } = seat;
-    const random = quick(seat.random);
+    const random = quickRandom(seat.random);
     const options = rank(imagine(view, me, random), me, habits, random).slice(0, ideas);
     const totals = options.map(({ value }) => trust * leadWorth(value - options[0]!.value));
     if (options.length === 1) return options[0]!.action;

@@ -29,6 +29,10 @@ const THINK_MS = 4000;
 /** How long a bot thinks before the server gets to do something else. */
 const THINK_SLICE_MS = 10;
 const BOT_TRIES = 3;
+/** How often a bot thinks again because someone else moved first, before it moves anyway. */
+const BOT_RETHINKS = 5;
+/** With several bots at work, each waits this much longer than the one before, compared with `botPauseMs`. */
+const BOT_STAGGER = 0.35;
 
 /** A bot working on its next move. */
 interface BotJob {
@@ -765,12 +769,17 @@ export class Room {
   /** Thinks in small pieces, waits for people to catch up, and then moves. */
   #startBot(session: GameSession, id: PlayerId, tries: number): void {
     const job: BotJob = { timer: undefined, outdated: false, tries };
+    const pause = this.botPauseMs * (1 + BOT_STAGGER * this.#botJobs.size);
     this.#botJobs.set(id, job);
-    const started = Date.now();
-    const { view, stamp } = session.snapshot(id);
+    const begun = Date.now();
+    let started = begun;
+    let rethinks = 0;
+    let { view, stamp } = session.snapshot(id);
     const seat: BotSeat = {
       me: id,
-      view,
+      get view() {
+        return view;
+      },
       config: session.config,
       random: secureRandom,
       get hurry() {
@@ -787,6 +796,15 @@ export class Room {
       }, ms);
     };
     const move = (action: unknown) => {
+      // In games where everyone moves at once, the plan may not make sense any more.
+      if (job.outdated && rethinks++ < BOT_RETHINKS) {
+        job.outdated = false;
+        ({ view, stamp } = session.snapshot(id));
+        started = Date.now();
+        thinking = undefined;
+        think();
+        return;
+      }
       if (action === null) {
         this.#stopBot(id);
         // Otherwise the next change wakes it up.
@@ -806,7 +824,7 @@ export class Room {
       while (!step.done && Date.now() < until) step = thinking.next();
       if (!step.done) return next(think, 0);
       const action = step.value;
-      next(() => move(action), Math.max(0, started + this.botPauseMs - Date.now()));
+      next(() => move(action), Math.max(0, begun + pause - Date.now()));
     };
     next(think, 0);
   }

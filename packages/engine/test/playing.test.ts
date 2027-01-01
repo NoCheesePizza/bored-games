@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestHand, cardName, compareHands, HAND_RANKS, handName, playingCards, seededRandom } from "../src/index.js";
+import { bestHand, cardCode, cardName, compareHands, HAND_RANKS, handScore, RANK_SCORE, handName, playingCards, seededRandom } from "../src/index.js";
 
 const hand = (cards: string) => bestHand(cards.split(" "));
 const named = (cards: string) => handName(hand(cards));
@@ -80,4 +80,20 @@ describe("poker hands", () => {
     const expected = [17.4, 43.8, 23.5, 4.83, 4.62, 3.03, 2.6, 0.168, 0.0279, 0.0032];
     counts.forEach((count, i) => expect(Math.abs((count / deals) * 100 - expected[i]!)).toBeLessThan(1.3));
   }, 20_000);
+});
+
+it("scores hands in the same order as it compares them", () => {
+  const random = seededRandom(7);
+  // Few different cards, so that strong and equal hands come up a lot.
+  const decks = [[...playingCards(), "x11"], ["s", "h", "d", "c"].flatMap((suit) => [2, 3, 4, 5, 6, 11, 14].map((value) => suit + value)).concat("x11")];
+  for (let i = 0; i < 6000; ++i) {
+    const cards = random.shuffle(random.pick(decks));
+    const size = 2 + random.int(7);
+    const shared = cards.splice(0, random.int(size));
+    const [a, b] = [0, 1].map(() => [...shared, ...cards.splice(0, size - shared.length)]) as [string[], string[]];
+    const [x, y] = [a, b].map((ids) => handScore(ids.map(cardCode))) as [number, number];
+    expect([a, b, Math.sign(x - y)]).toEqual([a, b, Math.sign(compareHands(bestHand(a), bestHand(b)))]);
+    expect(Math.floor(x / RANK_SCORE)).toBe(bestHand(a).rank);
+    expect(handScore(shared.map(cardCode), a.slice(shared.length).map(cardCode))).toBe(x);
+  }
 });

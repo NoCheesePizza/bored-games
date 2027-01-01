@@ -12,7 +12,7 @@ export const LAST_ROUND = 4;
 /** The colours of the chips, one for each round. */
 export const CHIP_COLORS = ["white", "yellow", "orange", "red"] as const;
 /** How many shared cards are face up in each round. */
-const SHARED = [0, 3, 4, 5];
+export const SHARED = [0, 3, 4, 5];
 
 const [QUICK_ACCESS, NOISE_SENSORS, MOTION_DETECTOR, RETINA_SCAN, HASTY_GETAWAY] = [1, 2, 3, 4, 5];
 const [VENTILATION_SHAFT, LASER_TRIPWIRES, BLACKOUT, FINGERPRINT_SCAN, SECURITY_CAMERAS] = [6, 7, 8, 9, 10];
@@ -74,6 +74,8 @@ interface State {
   shared: string[];
   /** Who has each chip, by round and then by stars, both from 0. */
   chips: (PlayerId | null)[][];
+  /** How often someone took a chip from someone else in this round. Missing in older saves. */
+  grabs?: number;
   ready: PlayerId[];
   facts: Fact[];
   /** Cards chosen for the Coordinator. */
@@ -99,11 +101,9 @@ const has = (state: State, challenge: number | undefined) => state.permanent ===
 const pocketSize = (state: State) => (has(state, SECURITY_CAMERAS) ? 3 : 2);
 export const alarmLimit = (mode: Mode) => (mode === "master" ? 2 : 3);
 const isDecided = (state: State) => state.gold >= GOLD_TO_WIN || state.alarms >= alarmLimit(state.mode);
-const isFace = (card: string) => readCard(card).value >= JACK && readCard(card).value < ACE;
-const worth = (card: string) => {
-  const { value } = readCard(card);
-  return value === ACE ? 11 : Math.min(10, value);
-};
+export const isFace = (value: number) => value >= JACK && value < ACE;
+export const worth = (value: number) => (value === ACE ? 11 : Math.min(10, value));
+const hasFace = (card: string) => isFace(readCard(card).value);
 
 /** A dark chip stays with the first player to take it. */
 const isDark = (state: State, round: number, star: number) =>
@@ -144,6 +144,7 @@ function needed(state: State): PlayerId[] {
 /** A new step, so everyone who is connected counts again. */
 function enter(state: State, phase: PhaseName): void {
   state.phase = phase;
+  state.grabs = 0;
   state.ready = [];
   state.excused = state.excused.filter((id) => state.gone.includes(id));
 }
@@ -164,8 +165,8 @@ function startHeist(state: State, random: Random): void {
 
   const tell = (kind: "faces" | "sum", count: (cards: string[]) => number) =>
     state.facts.push(...state.order.map((player) => ({ kind, player, count: count(state.pockets[player]!) })));
-  if (state.specialist === INVESTOR) tell("faces", (cards) => cards.filter(isFace).length);
-  if (state.specialist === MATH_WHIZ) tell("sum", (cards) => cards.reduce((sum, card) => sum + worth(card), 0));
+  if (state.specialist === INVESTOR) tell("faces", (cards) => cards.filter(hasFace).length);
+  if (state.specialist === MATH_WHIZ) tell("sum", (cards) => cards.reduce((sum, card) => sum + worth(readCard(card).value), 0));
 
   if (state.specialist === COORDINATOR) enter(state, "pass");
   else if (state.specialist === CON_ARTIST) enter(state, "mix");
@@ -183,7 +184,7 @@ function startRound(state: State, round: number): void {
   state.shared.push(...draw(state, SHARED[state.round - 1]! - state.shared.length));
   if (round === 2) {
     const first = chipsOf(state, 1);
-    const faces = state.shared.some(isFace);
+    const faces = state.shared.some(hasFace);
     const caught = [has(state, MOTION_DETECTOR) && faces && first[0], has(state, LASER_TRIPWIRES) && !faces && first.at(-1)];
     for (const player of caught) {
       if (!player) continue;
@@ -413,6 +414,7 @@ export const thegang = defineGame({
         const mine = starsOf(state, player);
         if (mine && isDark(state, state.round, mine)) throw new RuleError("You have to keep your dark chip");
         if (mine) chips[mine - 1] = null;
+        if (chips[at] !== null) state.grabs = (state.grabs ?? 0) + 1;
         chips[at] = player;
         state.ready = [];
         break;
@@ -522,6 +524,7 @@ export const thegang = defineGame({
     return {
       mode, heist, gold, alarms, round, phase, order, shared, ready, facts, revealed, outcome, votes, answers, muscle, choosing, used, specialist, permanent, challenges,
       deal: state.deal,
+      grabs: state.grabs ?? 0,
       alarmLimit: alarmLimit(mode),
       deck: state.deck.length,
       discards: state.discards.length,
@@ -533,6 +536,8 @@ export const thegang = defineGame({
       /** Who still has to choose a card to pass. */
       passing: phase === "pass" ? order.filter((id) => !state.passed[id]) : [],
       informed: informed && (viewer === null || viewer === informed.from || viewer === informed.to) ? informed : null,
+      /** The card that the viewer passed on for the Coordinator, and who has it now. */
+      gave: viewer && phase !== "pass" && state.passed[viewer] ? { card: state.passed[viewer], to: order[(order.indexOf(viewer) + 1) % order.length]! } : null,
       openScans: phase === "guess" ? openScans(state) : [],
       seats: Object.fromEntries(
         order.map((id) => [id, { cards: state.pockets[id]!.length, pocket: sees(id) ? state.pockets[id]! : null, hand: sees(id) ? handOf(state, id) : null }]),

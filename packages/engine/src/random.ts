@@ -37,6 +37,9 @@ function fromUint32(next: () => number): Random {
 
 export const secureRandom: Random = fromUint32(() => crypto.getRandomValues(new Uint32Array(1))[0]!);
 
+/** Starts from an unpredictable number and then goes on fast. For bots that need a lot of random numbers. */
+export const quickRandom = (random: Random): Random => seededRandom(random.int(2 ** 32));
+
 /** Repeatable randomness for tests and decoration. Predictable, so never use it for the rules of a real game. */
 export function seededRandom(seed: number): Random {
   let a = seed >>> 0;

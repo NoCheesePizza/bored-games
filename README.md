@@ -201,6 +201,8 @@ room in between, and should answer once `hurry` is true (after 4 seconds). Every
 
 - The host adds bots in the room (`addBot(level)`), changes how good they are (`setBotLevel(playerId, level)`) and removes them (`kick`).
   `gameInfo.bots` lists the levels, and `member.bot` is the level of a bot.
+- In games where everyone can move at once, they go one after another, and think again if someone else moved first. Two bots
+  that want the same thing need a reason to stop, such as how often it changed hands (see `games/thegang/src/bots.ts`).
 - They wait a moment before each move (`botPauseMs`), and stop while the game is paused or nobody is there.
 - They are saved with the room, and never become the host. Someone who joins during a game can take over from one.
 - If the host only watches, bots can play among themselves.
