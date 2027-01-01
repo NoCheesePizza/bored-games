@@ -1,6 +1,6 @@
 import { printIcon, printParagraph, printText, type Face } from "@bored/table";
 import {
-  faArrowUp, faArrowsLeftRight, faBan, faCampground, faDroplet, faHeart, faIgloo, faLeaf, faLocust, faLock, faPersonFallingBurst,
+  faArrowUp, faArrowsLeftRight, faBan, faCampground, faDroplet, faFlag, faHeart, faIgloo, faLeaf, faLocust, faLock, faPersonFallingBurst,
   faRadiation, faRainbow, faRotate, faSeedling, faSkullCrossbones, faSnowflake, faStar, faSun, faTornado, faUtensils, faWheatAwn, faWind,
   faHillAvalanche, faHurricane, faEye, faMoon, faWandMagicSparkles, type IconDefinition,
 } from "@fortawesome/free-solid-svg-icons";
@@ -103,6 +103,8 @@ export const cardFace = (id: string, { lesser, greater }: Idols): Face => ({
       hexPath(c, x, y, w * (last ? 0.115 : 0.125));
       c.fill();
       printIcon(c, ICONS[step], { x, y, size: w * 0.125, color: step === "wild" ? "#7a2f8f" : CARVED[step] });
+      // In the corner that stays in view when other cards cover the rest.
+      if (last) printIcon(c, faFlag, { x: w * 0.052, y: y - w * 0.158, size: w * 0.078, color: "#ffd76a" });
     });
     const middle = w * 0.645;
     if (!power) {
