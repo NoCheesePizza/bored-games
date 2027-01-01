@@ -4,6 +4,7 @@ export { faceImage, picture, printIcon, printParagraph, printText, useFace, type
 export { CARD_HEIGHT, CARD_THICKNESS, CARD_WIDTH, CardBody, Disc, Label, Pawn, plainBack, Block, Sheet, Slab, useCardWidth } from "./parts.js";
 export { CardThing, Hand, OtherHand, Pile, type HandCard, type HandProps, type OtherHandProps, type PileProps } from "./Cards.js";
 export type { CloseUpProps } from "./CloseUp.js";
+export { Chip, CHIP, type ChipProps } from "./Chip.js";
 export { Cutout, type CutoutProps } from "./Cutout.js";
 export { Die, type DieProps } from "./Die.js";
 export { DropZone, type DropZoneProps } from "./DropZone.js";
@@ -19,6 +20,7 @@ export { Ghost, Mark, Trail, type GhostProps, type MarkProps, type TrailProps } 
 export { Burst, Motes, type BurstProps, type MotesProps } from "./particles.js";
 export { Piece, type PieceProps } from "./Piece.js";
 export type { CardFinish } from "./finish.js";
+export { playingBack, playingFace, printSuit } from "./playing.js";
 export { Person, type PersonProps } from "./Person.js";
 export { Highlight, Ring, type HighlightProps, type LitArea } from "./Highlight.js";
 export { Table, useWide, type TableProps } from "./Table.js";

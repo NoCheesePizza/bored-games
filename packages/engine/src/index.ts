@@ -4,3 +4,4 @@ export * from "./encode.js";
 export * from "./session.js";
 export * from "./hex.js";
 export * from "./practice.js";
+export * from "./playing.js";

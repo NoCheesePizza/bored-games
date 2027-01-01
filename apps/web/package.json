@@ -13,6 +13,7 @@
     "@bored/game-jubilee": "*",
     "@bored/game-lostcities": "*",
     "@bored/game-scattergories": "*",
+    "@bored/game-thegang": "*",
     "@bored/ui": "*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

@@ -49,6 +49,17 @@ const SOUNDS = {
     { from: 1568, seconds: 0.09, volume: 0.13 },
     { from: 2093, at: 0.07, seconds: 0.3, volume: 0.13 },
   ],
+  /** Poker chips touching. */
+  clink: [
+    { from: 2900, to: 2500, seconds: 0.05, volume: 0.16, shape: "triangle" },
+    { from: 3700, to: 3300, at: 0.035, seconds: 0.06, volume: 0.1, shape: "triangle" },
+    { from: 1700, seconds: 0.03, volume: 0.25, shape: "noise" },
+  ],
+  /** An alarm bell, and then a siren. */
+  alarm: [0, 0.34, 0.68].flatMap((at): Note[] => [
+    { from: 620, to: 930, at, seconds: 0.17, volume: 0.13, shape: "sawtooth" },
+    { from: 930, to: 620, at: at + 0.17, seconds: 0.17, volume: 0.13, shape: "sawtooth" },
+  ]),
   /** Something special happened. */
   chime: melody([659, 880, 1175], 0.08, 0.3, 0.15),
   /** Something was destroyed. */
