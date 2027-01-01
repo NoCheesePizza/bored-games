@@ -37,7 +37,7 @@ function fromUint32(next: () => number): Random {
 
 export const secureRandom: Random = fromUint32(() => crypto.getRandomValues(new Uint32Array(1))[0]!);
 
-/** Repeatable randomness for tests. Predictable, so never use it for a real game. */
+/** Repeatable randomness for tests and decoration. Predictable, so never use it for the rules of a real game. */
 export function seededRandom(seed: number): Random {
   let a = seed >>> 0;
   return fromUint32(() => {

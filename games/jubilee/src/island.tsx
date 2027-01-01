@@ -1,7 +1,8 @@
+import { seededRandom } from "@bored/engine";
 import { Cutout, Glow, hexPlace, HexTile, Motes, Slab, Still, type Area, type Face, type SeaLook, type TableLight, type Vec3 } from "@bored/table";
 import { faCrown } from "@fortawesome/free-solid-svg-icons";
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Group } from "three";
 import type { Color, Kind } from "./cards.js";
 import { RADIUS, TILE_HEIGHT, type Layout } from "./layout.js";
@@ -117,11 +118,41 @@ export function Ground({ docks }: { docks: Layout["docks"] }) {
 const GRASS: Record<Season, [string, string]> = {
   spring: ["#8cc06a", "#5f9446"], summer: ["#84b45c", "#5f8f40"], autumn: ["#82a04c", "#5f7f38"], winter: ["#9fbf98", "#779a78"],
 };
-/** Around the edge of a tile, away from its symbol, and from where pieces stand. In sixths of a turn. */
+/** A place on a tile, by its direction in sixths of a turn and how far from the middle it is. */
 const at = (sixths: number, away: number): Vec3 => [Math.cos((sixths * Math.PI) / 3) * away, 0, Math.sin((sixths * Math.PI) / 3) * away];
 
-/** Where things grow. Arrows cross the edges between these, and the other two corners are for plants and warnings. */
-const CORNERS = [1, 2, 3, 4];
+/** Kept free on every tile: where the plant, the warning, the pawn and footprints go. */
+const TAKEN = [
+  { x: 0.34, z: -0.32, room: 0.33 },
+  { x: 0.6, z: 0.08, room: 0.23 },
+  { x: -0.3, z: 0.2, room: 0.24 },
+  { x: -0.02, z: 0.57, room: 0.21 },
+];
+const EDGE = Math.sqrt(3) / 2;
+
+/** Whether something can grow here without covering the symbol, a piece, or the arrows over the middle of each edge. */
+function isFree(x: number, z: number): boolean {
+  // Things in front of the symbol cover a bit of what is behind them.
+  if (Math.hypot(x, z > 0 ? z - 0.08 : z) < 0.5) return false;
+  if (TAKEN.some((place) => Math.hypot(x - place.x, z - place.z) < place.room)) return false;
+  return [0, 1, 2, 3, 4, 5].every((edge) => {
+    const [nx, , nz] = at(edge + 0.5, 1);
+    const out = x * nx + z * nz;
+    return out < EDGE - 0.11 && (out < 0 || Math.abs(x * nz - z * nx) > 0.12);
+  });
+}
+
+/** Scattered at random, but always the same for the same tile. */
+function scatter(seed: number, count: number, apart: number): Vec3[] {
+  const random = seededRandom(seed);
+  const inside = () => (random.int(2001) / 1000 - 1) * 0.95;
+  const places: Vec3[] = [];
+  for (let tries = 0; tries < 600 && places.length < count; ++tries) {
+    const [x, z] = [inside(), inside()];
+    if (isFree(x, z) && places.every(([px, , pz]) => Math.hypot(x - px, z - pz) > apart)) places.push([x, 0, z]);
+  }
+  return places;
+}
 
 /** Everything here is equally dull, so that it can be melted together and never looks like a piece. */
 const Dull = ({ color }: { color: string }) => <meshStandardMaterial color={color} roughness={0.9} />;
@@ -235,25 +266,19 @@ function Campfire({ position }: { position: Vec3 }) {
 
 /** Small quiet things along the edges of a tile, which say what grows there. `variant` makes two of a kind look different. */
 export function Nature({ kind, season, variant }: { kind: Kind; season: Season; variant: number }) {
-  const shift = (i: number) => Math.sin(variant * 2.7 + i * 4.1);
-  const spot = (sixths: number, i: number, away: number) => at(sixths + shift(i) * 0.06, away + shift(i + 3) * 0.03);
+  const places = useMemo(() => {
+    const seed = variant * 101 + ["leaf", "sun", "water", "camp"].indexOf(kind) * 17 + 1;
+    return kind === "leaf" ? scatter(seed, 9, 0.17) : kind === "sun" ? scatter(seed, 8, 0.16) : kind === "water" ? scatter(seed, 12, 0.13) : [];
+  }, [kind, variant]);
   return (
     <group position={[0, TILE_HEIGHT, 0]}>
       <Still key={kind === "leaf" ? season : ""}>
-        {kind === "leaf" &&
-          CORNERS.flatMap((sixths, i) =>
-            [-1, 1].map((n) => <Tuft key={`${i} ${n}`} position={spot(sixths + n * 0.13, i * 2 + n, 0.71 + n * 0.04)} colors={GRASS[season]} seed={i * 2 + n + 1 + variant} />),
-          )}
-        {kind === "sun" &&
-          CORNERS.flatMap((sixths, i) =>
-            [0, 1].map((n) => <Maize key={`${i} ${n}`} position={spot(sixths + (n - 0.5) * 0.19, i, 0.73)} height={0.25 + ((i * 2 + n + variant) % 3) * 0.035} turn={i * 2 + n + variant} />),
-          )}
-        {kind === "water" &&
-          CORNERS.flatMap((sixths, i) =>
-            [0, 1, 2].map((n) => (
-              <BlueFlower key={`${i} ${n}`} position={spot(sixths + (n - 1) * 0.13, i, 0.69 + (n % 2) * 0.09)} height={0.1 + ((i + n * 2 + variant) % 3) * 0.035} pale={(i + n + variant) % 2 === 0} />
-            )),
-          )}
+        {places.map((place, i) => {
+          const key = place.join();
+          if (kind === "leaf") return <Tuft key={key} position={place} colors={GRASS[season]} seed={i + variant} />;
+          if (kind === "sun") return <Maize key={key} position={place} height={0.25 + ((i * 2 + variant) % 3) * 0.035} turn={i * 2 + variant} />;
+          return <BlueFlower key={key} position={place} height={0.1 + ((i * 2 + variant) % 3) * 0.035} pale={(i + variant) % 2 === 0} />;
+        })}
         {kind === "camp" &&
           Array.from({ length: 8 }, (_, i) => {
             const [x, , z] = at(i * 0.75, 0.19);
