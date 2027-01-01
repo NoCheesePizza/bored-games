@@ -128,7 +128,7 @@ function fits(card: Card, kinds: readonly Kind[], anyOrder: boolean): boolean {
   return anyOrder || (kinds.at(-1) === card.color && !!left(card.steps.slice(0, -1), kinds.slice(0, -1)));
 }
 
-/** Every way to walk with this card after starting with `path`, which has to be possible. No tile is used twice, and the camp never is. */
+/** Every way to walk with this card after starting with `path`, which has to be possible. No tile is stepped on twice, and the camp never is. It may come back to where it began. */
 export function walks({ at, tiles, idols }: Position, id: string, path: readonly number[] = []): number[][] {
   const card = cardOf(id);
   const anyOrder = idols[card.color].lesser;
@@ -138,7 +138,7 @@ export function walks({ at, tiles, idols }: Position, id: string, path: readonly
     if (!left(card.steps, kinds)) return;
     if (cells.length === card.steps.length) return void (fits(card, kinds, anyOrder) && found.push(cells));
     for (const next of neighbours(cells.at(-1) ?? at)) {
-      if (next !== at && !cells.includes(next) && tiles[next]!.kind !== "camp") go([...cells, next]);
+      if (!cells.includes(next) && tiles[next]!.kind !== "camp") go([...cells, next]);
     }
   };
   go([...path]);

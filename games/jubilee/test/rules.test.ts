@@ -64,7 +64,7 @@ describe("walking", () => {
     expect(g.see().used).toEqual(["growth"]);
   });
 
-  it("never enters the camp, goes back, jumps or stops early", () => {
+  it("never enters the camp, steps on a tile twice, jumps or stops early", () => {
     const g = game((s) => {
       s.at = at(0, -1);
       paint(s, "leaf", at(0, -2));
@@ -72,16 +72,29 @@ describe("walking", () => {
     const bad = [
       [at(0, 0), at(0, 1), at(1, 0), at(1, -1)], // the camp
       [at(0, -2), at(1, -2), at(0, -2), at(1, -2)], // twice on one tile
-      [at(0, -2), at(1, -2), at(1, -1), at(0, -1)], // back to where it began
       [at(0, -2), at(2, 0), at(1, 0), at(1, -1)], // not next to each other
       [at(0, -2), at(1, -2), at(1, -1)],
     ];
     for (const path of bad) expect(() => g.act({ type: "walk", card: "rainbows", path })).toThrow("does not match");
     for (const walk of walks(g.see(), "rainbows")) {
       expect(walk).not.toContain(MIDDLE);
-      expect(new Set([at(0, -1), ...walk]).size).toBe(5);
+      expect(new Set(walk).size).toBe(4);
     }
     g.act({ type: "walk", card: "rainbows", path: [at(0, -2), at(1, -2), at(1, -1), at(1, 0)] });
+  });
+
+  it("may come back to the tile it started on, once", () => {
+    const start = at(0, -1);
+    const set = (s: State) => ((s.at = start), paint(s, "leaf", at(0, -2)));
+    const g = game(set);
+    const loop = [at(0, -2), at(1, -2), at(1, -1)];
+    expect(nextSteps(g.see(), "rainbows", loop)).toContain(start);
+    g.act({ type: "walk", card: "rainbows", path: [...loop, start] });
+    expect(g.see()).toMatchObject({ at: start, used: ["rainbows"] });
+
+    // Or cross it and go on, but not cross it again.
+    game(set).act({ type: "walk", card: "rainbows", path: [at(0, -2), start, at(1, -1), at(1, 0)] });
+    expect(() => game(set).act({ type: "walk", card: "rainbows", path: [at(0, -2), start, at(1, -1), start] })).toThrow("does not match");
   });
 
   it("does not let a wildcard onto the camp", () => {

@@ -50,8 +50,8 @@ export const jubileeUI = defineGameUI<View, Action, Config>({
       <p>Own all 3 greater idols within {YEARS} years, because the seventh year is for rest. You have 3 health for the whole game, and lose if it runs out.</p>
       <p>
         <strong>Moving.</strong> Your 12 cards have to last all year. A card is a walk of 4 steps over the colours it
-        shows, in any order, but you must end on its last colour. A star is any colour. You cannot use a tile twice in
-        one walk, or step on the camp.
+        shows, in any order, but you must end on its last colour. A star is any colour. You cannot step on a
+        tile twice in one walk, but you may come back to the tile you started on, once. You can never step on the camp.
       </p>
       <p>
         <strong>Spring.</strong> You plant a seed whenever you end a walk on a leaf tile. Go to summer whenever you like.
