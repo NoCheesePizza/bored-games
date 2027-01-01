@@ -1,8 +1,8 @@
-import { Lamp, Moth, Slab, Still, type Vec3 } from "@bored/table";
+import { Lamp, Slab, Still, type Vec3 } from "@bored/table";
 import { usePrefs } from "@bored/ui";
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef, type ReactNode } from "react";
-import { CatmullRomCurve3, DoubleSide, LatheGeometry, MathUtils, Shape, TubeGeometry, Vector2, Vector3, type Group, type MeshStandardMaterial } from "three";
+import { CatmullRomCurve3, Color as PaintColor, DoubleSide, LatheGeometry, MathUtils, Shape, TubeGeometry, Vector2, Vector3, type Group, type MeshStandardMaterial } from "three";
 import { BRASS, crestFace, PAINT } from "./look.js";
 import type { Color } from "./rules.js";
 import { CityAir } from "./weather.js";
@@ -274,8 +274,12 @@ export function Flag({ position, color }: { position: Vec3; color: string }) {
 /** How much room a standing explorer takes, before scaling. */
 export const EXPLORER = { radius: 0.27, height: 0.92 };
 
-/** Somebody in a coat and hat of the player's colour, with a backpack. A researcher has a brass hatband and a lamp. */
+/** Somebody in a coat and hat of the player's colour, with a backpack. A researcher has a brass hatband, and a lamp that shines in that colour. */
 export function ExplorerBody({ color, researcher }: { color: string; researcher: boolean }) {
+  const { simpleGraphics } = usePrefs();
+  const lit = researcher && !simpleGraphics;
+  // So close to a lamp of the same colour, ordinary cloth would burn out.
+  const cloth = useMemo(() => new PaintColor(color).multiplyScalar(lit ? 0.6 : 1), [color, lit]);
   const coat = useMemo(
     () => new LatheGeometry([[0, 0], [0.26, 0], [0.27, 0.05], [0.22, 0.2], [0.15, 0.4], [0.17, 0.48], [0.13, 0.56], [0, 0.58]].map(([x, y]) => new Vector2(x, y)), 20),
     [],
@@ -287,14 +291,14 @@ export function ExplorerBody({ color, researcher }: { color: string; researcher:
   return (
     <group>
       <mesh geometry={coat} castShadow receiveShadow>
-        <meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.12} roughness={0.55} />
+        <meshStandardMaterial color={cloth} emissive={color} emissiveIntensity={lit ? 0.04 : 0.12} roughness={lit ? 0.9 : 0.55} />
       </mesh>
       <mesh position={[0, 0.65, 0]} castShadow>
         <sphereGeometry args={[0.125, 18, 14]} />
         <meshStandardMaterial color="#e0b083" roughness={0.7} />
       </mesh>
       <mesh geometry={hat} castShadow>
-        <meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.18} roughness={0.7} side={DoubleSide} />
+        <meshStandardMaterial color={cloth} emissive={color} emissiveIntensity={0.18} roughness={0.7} side={DoubleSide} />
       </mesh>
       <mesh position={[0, 0.775, 0]}>
         <cylinderGeometry args={researcher ? [0.158, 0.175, 0.06, 20] : [0.152, 0.158, 0.035, 20]} />
@@ -310,13 +314,21 @@ export function ExplorerBody({ color, researcher }: { color: string; researcher:
       {researcher && (
         <group position={[0.24, 0.36, 0.12]}>
           <mesh>
-            <sphereGeometry args={[0.055, 12, 10]} />
-            <meshStandardMaterial color="#ffe9a8" emissive="#ffc24d" emissiveIntensity={1.6} />
+            <sphereGeometry args={[0.065, 12, 10]} />
+            <meshBasicMaterial color={color} />
           </mesh>
-          <mesh position={[0, 0.07, 0]} castShadow>
-            <coneGeometry args={[0.07, 0.06, 10]} />
-            <meshStandardMaterial color={BRASS} metalness={0.6} roughness={0.3} />
+          <mesh position={[0, 0.075, 0]}>
+            <coneGeometry args={[0.055, 0.05, 10]} />
+            <meshBasicMaterial color={color} />
           </mesh>
+          {[-0.06, 0.055].map((y) => (
+            <mesh key={y} position={[0, y, 0]}>
+              <cylinderGeometry args={[0.058, 0.058, 0.02, 12]} />
+              <meshStandardMaterial color={BRASS} metalness={0.5} roughness={0.35} />
+            </mesh>
+          ))}
+          {/* In front of the lamp, so that it does not burn out the coat. */}
+          {lit && <Lamp position={[0.2, 0.1, 0.62]} color={color} intensity={4.5} distance={2.6} flicker={0.2} />}
         </group>
       )}
     </group>
@@ -365,7 +377,6 @@ export function Lantern() {
         <meshBasicMaterial color="#b57c2c" />
       </mesh>
       <Lamp position={[0, 1.15, 0]} color="#ffb150" intensity={34} distance={15} flicker={0.22} />
-      <Moth position={[0, 0.75, 0]} />
     </>
   );
 }

@@ -1,5 +1,5 @@
 import {
-  BirdShadow, CardThing, cluster, Disc, DropZone, Hand, Label, Lamp, OtherHand, Piece, Pile, Sheet, Slab, Table, Thing, useWide,
+  CardThing, cluster, Disc, DropZone, Hand, Label, Lamp, OtherHand, Piece, Pile, Sheet, Slab, Table, Thing, useWide,
   CARD_HEIGHT, CARD_THICKNESS, CARD_WIDTH, Spotlight, type CloseUpProps, type LitArea, type Face, type Item, type TableLight, type Vec3,
 } from "@bored/table";
 import { faBan, faHatCowboy, faPersonHiking, faPlay, faTrash } from "@fortawesome/free-solid-svg-icons";
@@ -254,14 +254,11 @@ function Everything(props: Props & { others: PlayerInfo[]; look: (card: Card) =>
 /** Everything that never changes during a game. */
 function Scenery({ layout, playing, found }: { layout: Layout; playing: boolean; found: Set<Color> }) {
   const map = useMemo(() => mapFace(layout), [layout.wide]);
-  const { position: [mx, , mz], size: [width, depth] } = layout.map;
-  const lamp: Vec3 = [mx - 2, 4.6, mz - 2];
   return (
     <>
       <Sheet size={layout.map.size} position={layout.map.position} face={map} />
       {/* A lamp swinging over the map, out of sight. It throws all the long shadows. */}
-      <Lamp position={lamp} color="#ffdcb0" intensity={34} distance={19} flicker={0.06} swing={0.7} shadow />
-      <BirdShadow lamp={lamp} area={{ left: mx - width / 2, right: mx + width / 2, far: mz - depth / 2, near: mz + depth / 2 }} />
+      <Lamp position={[layout.map.position[0] - 2, 4.6, layout.map.position[2] - 2]} color="#ffdcb0" intensity={34} distance={19} flicker={0.06} swing={0.7} shadow />
       {COLORS.map((color) => {
         const [dx, , dz] = layout.discard(color);
         return (

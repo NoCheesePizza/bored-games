@@ -19,7 +19,6 @@ is in [AGENTS.md](../../AGENTS.md). `games/lostcities` is a complete example.
 | `Thing` | Anything else that should glide when its position changes. `sound` plays when it sets off. |
 | `Lamp` | A light that flickers like a flame, and can swing. Only one lamp should have a `shadow`. |
 | `Motes` | Things always in the air over an area: fireflies, sparks, snow, bubbles, blowing sand or smoke. |
-| `Moth`, `BirdShadow` | Visitors that come now and then: a moth around a light, and the shadow of a bird crossing the table. |
 | `Burst` | A puff, splash or shower of sparks each time its `when` changes. |
 | `Sheet` | A thin sheet of any outline, such as a torn map. |
 | `Still` | Wrap it around a model made of many shapes that never change, so that phones can draw it quickly. |

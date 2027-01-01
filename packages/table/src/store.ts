@@ -58,8 +58,6 @@ export interface TableState {
 
 /** How long a thing that disappeared is remembered, so it can reappear elsewhere and fly there. */
 const REMEMBER_MS = 1500;
-/** Cards on the table wait a moment, so that they do not jump up when the mouse only passes over them. */
-const DWELL_MS = 140;
 /** Clears a full deck of cards. */
 const LIFT = 0.9;
 
@@ -80,7 +78,6 @@ export class TableStore {
   mouse: Pointer | null = null;
   /** How the card floating in front of the player is turned. */
   turning: Turning = facingPlayer();
-  #waiting: { id: string; timer: ReturnType<typeof setTimeout> } | null = null;
   readonly #poses = new Map<string, Pose & { at: number }>();
   readonly #listeners = new Set<() => void>();
   readonly #raycaster = new Raycaster();
@@ -119,24 +116,13 @@ export class TableStore {
   point(mouse: Pointer | null): void {
     this.mouse = mouse;
     if (this.#state.dragging) return;
-    const inHand = !!mouse && this.inHand(mouse);
-    const id = !mouse ? null : inHand ? this.hand!.cardAt(mouse) : this.#cardUnder(mouse);
-    if (id === (this.#waiting?.id ?? this.#state.hovered)) return;
-    this.#stopWaiting();
-    if (!id || inHand) return this.#lift(id);
-    this.#lift(null);
-    this.#waiting = { id, timer: setTimeout(() => ((this.#waiting = null), this.#lift(id)), DWELL_MS) };
+    const id = !mouse ? null : this.inHand(mouse) ? this.hand!.cardAt(mouse) : this.#cardUnder(mouse);
+    if (id !== this.#state.hovered) this.#lift(id);
   }
 
   /** Lets the card under the mouse go back, until the mouse moves again. */
   unpoint(): void {
-    this.#stopWaiting();
     this.#lift(null);
-  }
-
-  #stopWaiting(): void {
-    if (this.#waiting) clearTimeout(this.#waiting.timer);
-    this.#waiting = null;
   }
 
   #lift(id: string | null): void {

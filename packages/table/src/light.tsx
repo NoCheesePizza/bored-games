@@ -52,7 +52,10 @@ export interface LampProps {
 
 const SHADOW_EVERY = 3;
 
-/** A light that flickers like a flame. It has no body, so put it in or above something. */
+/**
+ * A light that flickers like a flame. It has no body, so put it in or above something. Keep it there and use `on`:
+ * whenever the number of lights changes, the whole table freezes for a moment.
+ */
 export function Lamp({ position, color = "#ffb65c", intensity, distance, on = true, flicker = 0.15, swing = 0, shadow = false }: LampProps) {
   const light = useRef<PointLight>(null);
   const strength = useRef(on ? 1 : 0);
