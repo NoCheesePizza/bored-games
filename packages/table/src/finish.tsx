@@ -34,8 +34,8 @@ export interface Surface {
 }
 
 export const SURFACES: Record<CardFinish, Surface> = {
-  // Varnished: soft, clear reflections.
-  smooth: { roughness: 0.42, metalness: 0, shine: 0.2, blur: 0.2, lamps: 4.5 },
+  // Plain paper, with nothing over the print.
+  smooth: { roughness: 0.75, metalness: 0, shine: 0, blur: 0.5, lamps: 3 },
   // Cloth: only a faint sheen, broken up by the threads.
   linen: { roughness: 0.85, metalness: 0, shine: 0.1, blur: 0.42, lamps: 3.5 },
   // The varnish is long gone.
@@ -71,11 +71,7 @@ float noise(vec2 p) {
 }
 `;
 
-const looks: Record<CardFinish, string> = {
-  smooth: `
-void main() {
-  gl_FragColor = vec4(1.0, 0.98, 0.94, reflection());
-}`,
+const looks: Record<Exclude<CardFinish, "smooth">, string> = {
   // Threads that go over and under each other. Too far away to see them, they fade instead of flickering.
   linen: `
 void main() {
@@ -127,6 +123,7 @@ export function Finish({ geometry, shape, y, down = false }: { geometry: BufferG
   const finish = useContext(FinishContext);
   const material = useMemo(
     () => {
+      if (finish === "smooth") return null;
       const { shine, blur, lamps } = SURFACES[finish];
       return new ShaderMaterial({
         vertexShader, fragmentShader: tools + looks[finish], transparent: true, depthWrite: false,
@@ -135,6 +132,7 @@ export function Finish({ geometry, shape, y, down = false }: { geometry: BufferG
     },
     [finish, shape],
   );
-  useEffect(() => () => material.dispose(), [material]);
+  useEffect(() => () => material?.dispose(), [material]);
+  if (!material) return null;
   return <mesh geometry={geometry} material={material} position={[0, y, 0]} rotation={[0, 0, down ? Math.PI : 0]} raycast={() => null} />;
 }
