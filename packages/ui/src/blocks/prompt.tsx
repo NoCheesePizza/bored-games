@@ -7,11 +7,13 @@ import type { ReactNode } from "react";
 export function Tray({ title, text, children }: { title: string; text?: string; children?: ReactNode }) {
   return (
     <div className="bg-tray">
-      <div className="bg-tray-text" role="status">
-        <strong>{title}</strong>
-        {text && <span>{text}</span>}
+      <div className="bg-tray-panel">
+        <div className="bg-tray-text" role="status">
+          <strong>{title}</strong>
+          {text && <span>{text}</span>}
+        </div>
+        <div className="bg-row">{children}</div>
       </div>
-      <div className="bg-row">{children}</div>
     </div>
   );
 }

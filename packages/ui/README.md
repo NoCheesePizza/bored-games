@@ -15,13 +15,14 @@ Check here before building something for a game. How to add to it is in [AGENTS.
 | `PlayerBadge` | A player's name and colour, with room for extras such as a score. `teamName` names a team. |
 | `Timer` | Time left on a named timer. The frame already shows every timer in the bar. |
 | `Prompt` | Telling a player what to do now, with buttons for their choices. |
-| `Tray` | The same, in a strip of a fixed height under a table. For games where something is always being asked. |
+| `Tray` | The same, in a strip of a fixed height under a table. For games where something is always being asked. On phones it fits two lines and a row of buttons, so keep the title and text under 110 characters together. Longer ones cover a little of the table. |
 | `PictureGrid` | Pictures to look through or choose from, such as a pile of cards. Give them `text` if their small print matters. |
 | `Picture` | One picture as large as fits. |
 | `ScoreTable` | Where everyone's points came from. Use it in a game's `Summary`. |
 | `AnswerList` | A sheet of numbered questions to type answers to, which turn over one after another at first. It says why an answer does not count, and keeps people off questions a teammate is on. |
 | `useAnswerSheet` | Keeping an `AnswerList` in step with the game, for one player or a team filling it in together. |
 | `Tabs` | Switching between a few pages of one dialog or board. |
+| `Stepper` | A whole number with minus and plus buttons, such as how many cards to trade. |
 | `ToggleChips` | Turning any number of short options on or off, all in view, such as letters. A setting with `many: true` uses it. |
 | `SearchBox` | A search field for tight spaces. |
 | `CycleList` | A long numbered list where pressing an item goes through a few states, such as on, off and never. Put it in a `Dialog` with `size="full"`. |

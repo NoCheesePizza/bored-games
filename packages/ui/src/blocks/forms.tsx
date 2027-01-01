@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { faCheck } from "@fortawesome/free-solid-svg-icons";
+import { faCheck, faMinus, faPlus } from "@fortawesome/free-solid-svg-icons";
 import { playSound } from "../sound.js";
+import { Button } from "./basics.js";
 import { TurnOver } from "./effects.js";
 import { Icon } from "./icon.js";
 
@@ -38,6 +39,30 @@ export function Segmented<T extends string | number>({ label, options, value, di
           <span>{option.label}</span>
         </label>
       ))}
+    </span>
+  );
+}
+
+/** A whole number with a button on either side, such as how many of something to trade. */
+export function Stepper({ label, value, least, most, show = String, onChange }: {
+  /** What is being counted, for the names of the buttons. */
+  label: string;
+  value: number;
+  least: number;
+  most: number;
+  /** How to write the number. */
+  show?: (value: number) => ReactNode;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <span className="bg-stepper" role="group" aria-label={label}>
+      <Button small iconOnly icon={faMinus} disabled={value <= least} onClick={() => onChange(value - 1)}>
+        {`Less ${label}`}
+      </Button>
+      <output>{show(value)}</output>
+      <Button small iconOnly icon={faPlus} disabled={value >= most} onClick={() => onChange(value + 1)}>
+        {`More ${label}`}
+      </Button>
     </span>
   );
 }
