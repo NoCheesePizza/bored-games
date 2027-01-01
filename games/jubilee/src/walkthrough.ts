@@ -75,7 +75,7 @@ export const walkthrough = defineWalkthrough({
         },
         {
           title: "Finding your way",
-          text: "The tiles you can step on light up. You can never walk on the camp, or on the same tile twice in one walk. If you change your mind halfway, press Undo.",
+          text: "The tiles you can step on light up. You can never walk on the camp, or on the same tile twice in one walk. Coming back to where you started is fine.",
         },
         {
           title: "Save some cards",
@@ -105,12 +105,12 @@ export const walkthrough = defineWalkthrough({
       lessons: [
         {
           title: "Locusts!",
-          text: "Summer has five calamities, one after each turn. This one moves all locusts along the arrows. They eat every plant they fly over or land on, so those have a red warning sign.",
+          text: "Summer has five calamities, one after each turn. This one moves all locusts along the arrows. They eat every plant they fly over or land on. Red signs warn you, and change while you plan a walk.",
           focus: ["calamity-1", ...tiles(LOCUSTS)],
         },
         {
           title: "Fight back",
-          text: "Stepping on a locust kills it. One that flies into you dies too, so the plant you stand on is safe. Use any card to walk over a locust.",
+          text: "Stepping on a locust kills it. One that flies into you dies too, so you can guard a plant by ending on it, but only from flying ones. Use any card to walk over a locust.",
           focus: tiles(LOCUSTS),
           ...lesson(({ path }, view) => path.some((cell) => view.tiles[cell]!.locust)),
           hint: "Step on a locust along the way",
@@ -148,7 +148,7 @@ export const walkthrough = defineWalkthrough({
         },
         {
           title: "Winter is coming",
-          text: "You can keep harvesting for as long as you have cards, but you need a few to survive the winter. Press Go to winter.",
+          text: "You could keep harvesting, but save about five cards for the winter. Different flags are best, as you never know which colour will be safe. Press Go to winter.",
           moves: [{ type: "nextSeason" }],
           hint: "You could harvest more, but save your cards and go on to winter",
         },
@@ -169,7 +169,7 @@ export const walkthrough = defineWalkthrough({
       lessons: [
         {
           title: "Winter is here",
-          text: "Winter has five calamities too, but these hurt you instead of your plants. Losing all three hearts ends the game. We skipped ahead again: you have already made it through four.",
+          text: "Winter has five calamities too, sometimes more, and these hurt you instead of your plants. Losing all three hearts ends the game. We skipped ahead: you already made it through four.",
           focus: ["heart 0", "heart 1", "heart 2"],
         },
         {

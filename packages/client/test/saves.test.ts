@@ -112,9 +112,11 @@ it("copes with everyone loading it at the same moment, and with crashing twice",
 }, 25_000);
 
 it("restores after everyone closed the page and the room expired", async () => {
-  const { a, b, connect } = await startGame({}, { emptyRoomMs: 100 });
+  const { a, b, connect, storages } = await startGame({}, { emptyRoomMs: 100 });
   await a.act(3);
   await until(b, () => total(b) === 3);
+  // Saves are sent a moment after the move, and closing before that would leave only an older one.
+  await until(a, () => [...storages.get("a")!.values()].some((saved) => /total\\*":3/.test(saved)));
   a.close();
   b.close();
   await new Promise((r) => setTimeout(r, 400));
