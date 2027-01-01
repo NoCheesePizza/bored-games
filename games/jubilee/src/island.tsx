@@ -3,8 +3,8 @@ import { faCrown } from "@fortawesome/free-solid-svg-icons";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useRef, useState } from "react";
 import type { Group } from "three";
-import type { Color, Kind } from "./cards.js";
-import { RADIUS, TILE_HEIGHT, type Layout } from "./layout.js";
+import type { Color } from "./cards.js";
+import { RADIUS, type Layout } from "./layout.js";
 import { ICONS, WOOD } from "./look.js";
 import { CELLS } from "./rules.js";
 
@@ -110,70 +110,6 @@ export function Ground({ docks }: { docks: Layout["docks"] }) {
         ))}
       </Still>
     </>
-  );
-}
-
-const GRASS: Record<Season, [string, string]> = {
-  spring: ["#8cc06a", "#5f9446"], summer: ["#a8b655", "#7d8f3c"], autumn: ["#d39a45", "#a86f2f"], winter: ["#c3cfc4", "#8fa596"],
-};
-/** Around the edge of a tile, away from its symbol, and from where pieces stand. In sixths of a turn. */
-const at = (sixths: number, away: number): [x: number, z: number] => [Math.cos((sixths * Math.PI) / 3) * away, Math.sin((sixths * Math.PI) / 3) * away];
-
-/** Small raised things on a tile. `turn` makes two of a kind look different. */
-export function Nature({ kind, season, variant }: { kind: Kind; season: Season; variant: number }) {
-  const shift = (i: number) => Math.sin(variant * 2.7 + i * 4.1);
-  return (
-    <group position={[0, TILE_HEIGHT, 0]}>
-      <Still key={kind === "leaf" ? season : ""}>
-        {kind === "leaf" &&
-          [3.35, 3.95, 4.55, 2.55, 2, 0.75].map((sixths, i) => {
-            const [x, z] = at(sixths + shift(i) * 0.12, 0.7 + shift(i + 3) * 0.05);
-            return [0, 1, 2, 3, 4].map((blade) => {
-              const tall = 0.18 + ((blade * 3 + i + variant) % 4) * 0.035;
-              const lean = [Math.sin(blade * 1.9 + i) * 0.45, Math.cos(blade * 2.3 + i) * 0.35];
-              return (
-                <mesh key={`${i} ${blade}`} position={[x + (blade - 2) * 0.035 - lean[0]! * tall * 0.4, tall / 2, z + Math.sin(blade * 2 + i) * 0.035]} rotation={[lean[1]!, 0, lean[0]!]} castShadow>
-                  <coneGeometry args={[0.026, tall, 4]} />
-                  <meshStandardMaterial color={GRASS[season][(blade + i) % 2]!} roughness={0.9} />
-                </mesh>
-              );
-            });
-          })}
-        {kind === "sun" &&
-          [[3.6, 0.3], [4.5, 0.24], [2.2, 0.26], [0.9, 0.2]].map(([sixths, size], i) => {
-            const [x, z] = at(sixths! + shift(i) * 0.15, 0.66);
-            return (
-              <mesh key={i} position={[x, -0.01, z]} rotation={[0, 0.5 + shift(i) * 0.5, 0]} scale={[size!, 0.085, size! * 0.42]} castShadow receiveShadow>
-                <sphereGeometry args={[1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
-                <meshStandardMaterial color={i % 2 === 0 ? "#eec268" : "#e6b451"} roughness={0.95} />
-              </mesh>
-            );
-          })}
-        {kind === "water" &&
-          [[3.7, 0.15], [4.5, 0.12], [2.3, 0.14], [0.8, 0.12]].flatMap(([sixths, size], i) => {
-            const [x, z] = at(sixths! + shift(i) * 0.15, 0.62);
-            return [1, 1.75].map((ring) => (
-              <mesh key={`${i} ${ring}`} position={[x, 0.004, z]} rotation={[Math.PI / 2, 0, Math.PI + 0.35]} scale={[1, 0.6, 1]}>
-                <torusGeometry args={[size! * ring * 0.72, 0.017, 6, 16, Math.PI - 0.7]} />
-                <meshStandardMaterial color="#a5d3ef" roughness={0.4} />
-              </mesh>
-            ));
-          })}
-        {kind === "camp" && (
-          <>
-            {[3.5, 4.1, 4.75, 2.5, 1.9, 0.8, 0.2].map((sixths, i) => {
-              const [x, z] = at(sixths, 0.74);
-              return (
-                <mesh key={i} position={[x, 0.02, z]} rotation={[i, i * 2, 0]} scale={[0.07, 0.05, 0.06]} castShadow>
-                  <dodecahedronGeometry args={[1]} />
-                  <meshStandardMaterial color={i % 2 === 0 ? "#a39a8d" : "#857c70"} roughness={0.95} />
-                </mesh>
-              );
-            })}
-          </>
-        )}
-      </Still>
-    </group>
   );
 }
 

@@ -10,7 +10,7 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useRef, useState } from "react";
 import { calamityOf, cardOf, COLORS, seasonOf, SUMMER, WINTER, type Color, type Step } from "./cards.js";
-import { Ground, Idol, IdolLight, Nature, SEAS, SKIES, snowFace } from "./island.js";
+import { Ground, Idol, IdolLight, SEAS, SKIES, snowFace } from "./island.js";
 import { makeLayout, RADIUS, SHELF_HEIGHT, TILE_HEIGHT, type Layout } from "./layout.js";
 import { calamityBack, calamityFace, CARD_BACK, cardFace, ICONS, nameOf, POWER_ICON, slotFace, TILE_DIE, tileFace, WOOD } from "./look.js";
 import {
@@ -387,7 +387,6 @@ function Everything({ view, me, canAct, act, draft, setDraft, look }: Props & Lo
             // A harmful tile shows its red edge instead.
             cover={{ face: snowFace(variantOf(tile.id)), shown: season === "winter" && !frozen.includes(cell) }}
           />
-          <Nature kind={tile.kind} season={season} variant={variantOf(tile.id)} />
         </Thing>
       ))}
       {tiles.map((_, cell) => (
