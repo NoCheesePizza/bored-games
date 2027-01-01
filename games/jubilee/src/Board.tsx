@@ -1,6 +1,6 @@
 import { HEX_DIRECTIONS } from "@bored/engine";
 import {
-  Block, CARD_HEIGHT, CARD_WIDTH, CardThing, Cutout, Die, Disc, DropZone, FACE_DOWN, faceImage, Grow, Hand, HexGlow, hexPlace, HexTile, Label,
+  Block, CARD_HEIGHT, CARD_WIDTH, CardThing, Cutout, Die, Disc, DropZone, FACE_DOWN, faceImage, Glow, Grow, Hand, HexGlow, hexPlace, HexTile, Label,
   Pawn, Piece, Pile, Slab, Table, Thing, usePicked, useWide, type CloseUpProps, type Vec3,
 } from "@bored/table";
 import { Button, Dialog, PictureGrid, Tray, useLessonRefusal, useSoundWhen, type BoardProps, type PictureInfo } from "@bored/ui";
@@ -37,8 +37,13 @@ type Look = { card: string } | { calamity: Calamity } | { title: string; picture
 
 /** The sides of the tray with the sea. */
 const TRAY = "#4a3323";
-/** Plants are tallest when they are ready to harvest. Seeds that wait beside the island stay small. */
-const GROWN = { spring: 0.62, summer: 0.88, autumn: 1.15, winter: 0.8 };
+/** Plants are tallest when they are ready to harvest. Always much larger than what grows on the tiles. */
+const GROWN = { spring: 0.95, summer: 1.15, autumn: 1.4, winter: 1.05 };
+/** Seeds beside the island. */
+const WAITING = 0.62;
+/** Light under what matters on the island: gold for the player's plants, red for what eats them. */
+const PLANT_GLOW = "#ffd23c";
+const LOCUST_GLOW = "#ff3b22";
 const NAMES = { spring: "Spring", summer: "Summer", autumn: "Autumn", winter: "Winter" };
 const NEXT = { spring: "summer", summer: "autumn", autumn: "winter", winter: "spring" } as const;
 /** Long enough to read what happened. */
@@ -425,10 +430,11 @@ function Everything({ view, me, canAct, act, draft, setDraft, look }: Props & Lo
           <Piece
             key={`plant ${tile.id}`}
             id={`plant ${tile.id}`}
-            position={tile.plant ? beside(placeOf(cell), 0.38, -0.36) : layout.plant(variantOf(tile.id))}
+            position={tile.plant ? beside(placeOf(cell), 0.34, -0.32) : layout.plant(variantOf(tile.id))}
             solid={{ radius: 0.2, height: 0.5 }}
           >
-            <Grow to={tile.plant ? GROWN[season] : GROWN.spring}>
+            <Grow to={tile.plant ? GROWN[season] : WAITING}>
+              {tile.plant && <Glow color={PLANT_GLOW} size={1} position={[0, 0.03, 0]} strength={0.9} breathing={0.25} />}
               <Sprout rich={tile.plant && worth(tiles, cell) > 1} />
             </Grow>
           </Piece>
@@ -440,6 +446,7 @@ function Everything({ view, me, canAct, act, draft, setDraft, look }: Props & Lo
         const turn = direction === null ? 0 : (-direction * Math.PI) / 3;
         return [
           <Thing key={tile.locust} id={tile.locust} position={beside(place, -0.05, 0.05)} toy sound="place">
+            <Glow color={LOCUST_GLOW} size={1.4} position={[0, 0.02, 0]} strength={0.85} breathing={0.25} />
             <Disc radius={0.36} height={0.05} color="#f3dcc4" />
             <Cutout icon={faLocust} size={0.62} thickness={0.12} color="#8c1f18" position={[0, 0.05, 0]} />
           </Thing>,
@@ -637,28 +644,32 @@ function Landing({ position, last }: { position: Vec3; last: boolean }) {
   );
 }
 
-/** A plant. Those worth more have a flower. */
+/** A plant in a pale pot, which nothing that grows on the tiles has. Those worth more have a flower. */
 function Sprout({ rich }: { rich: boolean }) {
   return (
     <group>
       <mesh position={[0, 0.05, 0]} castShadow>
-        <cylinderGeometry args={[0.13, 0.2, 0.1, 14]} />
+        <cylinderGeometry args={[0.2, 0.15, 0.1, 18]} />
+        <meshStandardMaterial color="#f3e3c0" roughness={0.6} />
+      </mesh>
+      <mesh position={[0, 0.1, 0]}>
+        <cylinderGeometry args={[0.155, 0.155, 0.012, 18]} />
         <meshStandardMaterial color="#5b3a1f" roughness={0.9} />
       </mesh>
       <mesh position={[0, 0.27, 0]} castShadow>
         <cylinderGeometry args={[0.03, 0.04, 0.38, 8]} />
-        <meshStandardMaterial color="#3f7a2f" />
+        <meshStandardMaterial color="#4f9a35" emissive="#2f6b18" emissiveIntensity={0.5} />
       </mesh>
       {[1, -1].map((side) => (
         <mesh key={side} position={[side * 0.13, 0.38, 0]} rotation={[0, 0, side * 0.5]} scale={[0.17, 0.045, 0.09]} castShadow>
           <sphereGeometry args={[1, 14, 10]} />
-          <meshStandardMaterial color="#a6d96a" roughness={0.6} />
+          <meshStandardMaterial color="#c4f07a" emissive="#7fc030" emissiveIntensity={0.45} roughness={0.5} />
         </mesh>
       ))}
       {rich && (
         <mesh position={[0, 0.52, 0]} castShadow>
           <sphereGeometry args={[0.1, 14, 10]} />
-          <meshStandardMaterial color={GOLD} roughness={0.4} />
+          <meshStandardMaterial color={GOLD} emissive={GOLD} emissiveIntensity={0.5} roughness={0.4} />
         </mesh>
       )}
     </group>
