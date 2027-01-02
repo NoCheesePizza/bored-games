@@ -1,6 +1,6 @@
 import { HAND_RANKS } from "@bored/engine";
-import { CARD_TEXTURE, defineGameUI, Icon, type BoardProps } from "@bored/ui";
-import { faCheck, faCoins, faHandcuffs, faSackDollar, faStar, faVault } from "@fortawesome/free-solid-svg-icons";
+import { CARD_TEXTURE, defineGameUI, type BoardProps } from "@bored/ui";
+import { faCoins, faHandcuffs, faSackDollar, faVault } from "@fortawesome/free-solid-svg-icons";
 import { lazy } from "react";
 import { CHALLENGES, SPECIALISTS } from "./cards.js";
 import { CHIP_COLORS, type Action, type Config, type View } from "./rules.js";
@@ -36,17 +36,6 @@ export const thegangUI = defineGameUI<View, Action, Config>({
       Heist {view.heist}: {view.phase === "chips" ? `${CHIP_COLORS[view.round - 1]} chips` : STATUS[view.phase]}
     </>
   ),
-  PlayerStatus: ({ view, id }) => {
-    const stars = view.chips[view.round - 1]!.indexOf(id) + 1;
-    return (
-      <small className="bg-row">
-        <span>
-          <Icon icon={faStar} label={`stars on the ${CHIP_COLORS[view.round - 1]} chip`} /> {stars || "–"}
-        </span>
-        {view.ready.includes(id) && <Icon icon={faCheck} label="ready" />}
-      </small>
-    );
-  },
   settings: [
     {
       key: "mode",

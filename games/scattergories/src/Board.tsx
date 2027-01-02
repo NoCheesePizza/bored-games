@@ -1,4 +1,4 @@
-import { AnswerList, Button, Heading, Icon, PlayerBadge, Segmented, SplitFlap, Stamps, TurnOver, useAnswerSheet, useSoundWhen, type BoardProps } from "@bored/ui";
+import { AnswerList, Button, Heading, Icon, PlayerBadge, PlayerList, Points, ProgressDots, ProgressRing, Segmented, SplitFlap, Stamps, TurnOver, useAnswerSheet, useSoundWhen, type BoardProps } from "@bored/ui";
 import { faArrowRight, faCheck, faCrown, faPen } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useState } from "react";
 import { instructions, problem, sameness } from "./answers.js";
@@ -40,6 +40,7 @@ export function Board(props: Props) {
   return (
     <Page>
       <Top {...props} />
+      <PlayerList players={props.players} active={props.active}>{({ id }) => <PlayerStatus {...props} id={id} />}</PlayerList>
       {writing ? <Writing {...props} /> : phase === "vote" ? <Voting {...props} /> : <Best {...props} />}
       {!writing && props.me && props.hosts && (
         <Footer>
@@ -47,6 +48,19 @@ export function Board(props: Props) {
         </Footer>
       )}
     </Page>
+  );
+}
+
+/** Points, and while writing, how far everyone is. Teammates share a sheet, so only the first of them shows it. */
+function PlayerStatus({ view, id, player, players }: Props & { id: string }) {
+  const { team } = player(id);
+  const done = team === null || players.find((p) => p.team === team)?.id === id ? view.filled?.[id] : undefined;
+  return (
+    <>
+      <Points value={view.points[id] ?? 0} />
+      {done && <ProgressRing done={done} />}
+      {done && <ProgressDots done={done} />}
+    </>
   );
 }
 

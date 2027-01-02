@@ -1,7 +1,7 @@
-import { CARD_TEXTURE, defineGameUI, Icon, type BoardProps } from "@bored/ui";
-import { faGasPump, faPlane, faPlaneArrival, faPlaneDeparture, faPlaneSlash, faUser } from "@fortawesome/free-solid-svg-icons";
+import { CARD_TEXTURE, defineGameUI } from "@bored/ui";
+import { faPlane, faPlaneArrival, faPlaneDeparture, faPlaneSlash } from "@fortawesome/free-solid-svg-icons";
 import { lazy } from "react";
-import { SEATS, type Action, type Config, type View } from "./rules.js";
+import { type Action, type Config, type View } from "./rules.js";
 
 export const destinationdashUI = defineGameUI<View, Action, Config>({
   id: "destinationdash",
@@ -9,19 +9,6 @@ export const destinationdashUI = defineGameUI<View, Action, Config>({
   icon: faPlaneDeparture,
   Board: lazy(() => import("./Board.js")),
   Status: ({ view }) => <>Turn {view.turn}</>,
-  PlayerStatus: ({ view }) => (
-    <small className="bg-row">
-      <span>
-        <Icon icon={faPlane} label="planes" /> {view.planes}
-      </span>
-      <span>
-        <Icon icon={faUser} label="passengers" /> {view.passengers}/{SEATS}
-      </span>
-      <span>
-        <Icon icon={faGasPump} label="fuel" /> {view.fuel}
-      </span>
-    </small>
-  ),
   settings: [
     {
       key: "dlc",

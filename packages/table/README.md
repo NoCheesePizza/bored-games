@@ -48,6 +48,7 @@ is in [AGENTS.md](../../AGENTS.md). `games/lostcities` is a complete example.
 | `Block` | Something unseen that pieces bump into. Piles have one already, and a `Slab` can be `solid`. |
 | `Disc` | A coin, counter or stepping stone. Set `solid` if pieces stand on it. |
 | `Chip` | A poker chip with a number and small stars on top. Goes inside a `Piece`, with `CHIP` for its size. |
+| `Nameplate` | A player's name on the table, in their colour, with whether they are a bot, offline or on turn. Give it `stats` for numbers that the table does not show already, such as points. |
 | `Label` | Words lying on the table. Give every named place a `note` that says what it is for: a small question mark after the words opens it under the mouse, or with a tap (`NoteSpot`, `NotePopup`). Write counts as `Map: 5` or `Log: 0/8`. |
 | `usePicked` | The card or piece the player has tapped, to describe it and offer buttons in the `tray`. |
 | `useWide` | Whether the space is wider than tall, to choose a layout. |

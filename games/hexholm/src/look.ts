@@ -1,7 +1,7 @@
 import { seededRandom } from "@bored/engine";
 import { printIcon, printParagraph, printText, type Face } from "@bored/table";
 import {
-  faAnchor, faCity, faCubes, faGem, faHatCowboy, faHouse, faLandmark, faPeopleGroup, faRoad, faSackDollar, faScroll, faShieldHalved, faStar, faTree, faTrowelBricks,
+  faAnchor, faCity, faCubes, faGem, faHatCowboy, faHouse, faLandmark, faPeopleGroup, faRoad, faSackDollar, faScroll, faShieldHalved, faTree, faTrowelBricks,
   faWheatAwn, faCloud, type IconDefinition,
 } from "@fortawesome/free-solid-svg-icons";
 import { chances, GOODS, type Good, type Harbour, type Land } from "./map.js";
@@ -253,20 +253,6 @@ export const plateFace = (plate: Plate, left: number, able: boolean): Face => ({
   },
 });
 
-/** Points, guards and the longest road of somebody, in one line. */
-export const statsFace = (points: number, guards: number, road: number): Face => ({
-  key: `hexholm stats ${points} ${guards} ${road}`,
-  pixels: 384,
-  draw: (c, w, h) => {
-    c.clearRect(0, 0, w, h);
-    const entries = [[faStar, points, "#f5cd5c"], [faShieldHalved, guards, "#f0a79a"], [faRoad, road, "#d6c7a4"]] as const;
-    entries.forEach(([icon, count, color], i) => {
-      const x = w * (0.1 + i * 0.335);
-      printIcon(c, icon, { x, y: h / 2, size: h * 0.62, color });
-      printText(c, `${count}`, { x: x + w * 0.145, y: h / 2, size: h * 0.78, maxWidth: w * 0.16, color: "#f6ecd2", font: SANS });
-    });
-  },
-});
 export const AWARDS = {
   road: { name: "Longest road", icon: faRoad, color: "#b0762c", note: "2 points for the longest road, from 5 in a row. Only a longer one takes it away." },
   guard: { name: "Biggest guard", icon: faPeopleGroup, color: "#8c3b32", note: "2 points for the most guards played, from 3 on. Only somebody with more takes it away." },

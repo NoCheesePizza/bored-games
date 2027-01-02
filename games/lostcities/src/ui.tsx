@@ -1,5 +1,5 @@
-import { faCoins, faFlag, faGem, faMap, faMonument, faStar } from "@fortawesome/free-solid-svg-icons";
-import { CARD_TEXTURE, defineGameUI, Icon, Points, ScoreTable, type BoardProps } from "@bored/ui";
+import { faCoins, faFlag, faGem, faMap } from "@fortawesome/free-solid-svg-icons";
+import { CARD_TEXTURE, defineGameUI, ScoreTable, type BoardProps } from "@bored/ui";
 import { lazy } from "react";
 import { COLORS, CROSSINGS_TO_END, mostCrossings, type Action, type Config, type View } from "./rules.js";
 
@@ -50,19 +50,6 @@ export const lostcitiesUI = defineGameUI<View, Action, Config>({
   Board: lazy(() => import("./Board.js")),
   Status,
   Summary,
-  PlayerStatus: ({ view, id }) => {
-    const { score, artifacts } = view.seats[id]!;
-    return (
-      <small className="bg-row">
-        <span>
-          <Icon icon={faStar} label="points if the game ended now" /> <Points value={score.total} />
-        </span>
-        <span>
-          <Icon icon={faMonument} label="artifacts" /> {artifacts.length}
-        </span>
-      </small>
-    );
-  },
   settings: [
     {
       key: "crossings",

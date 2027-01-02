@@ -1,17 +1,17 @@
 import {
-  CardThing, Die, Disc, DropZone, Ghost, Hand, HexGlow, Highlight, Label, OtherHand, FACE_DOWN, Piece as Token, Pile, Sheet, Slab, Spot, Table, useWide, CARD_HEIGHT, CARD_WIDTH,
+  CardThing, Die, Disc, DropZone, Ghost, Hand, HexGlow, Highlight, Label, Nameplate, OtherHand, FACE_DOWN, Piece as Token, Pile, Slab, Spot, Table, useWide, CARD_HEIGHT, CARD_WIDTH,
   type CardFinish, type CloseUpProps, type HandCard, type LitArea, type Vec3,
 } from "@bored/table";
 import { Button, Tray, useColor, useSoundWhen, type BoardProps, type PlayerInfo } from "@bored/ui";
 import {
-  faBan, faCheck, faComments, faDice, faForwardStep, faHandFist, faPlay, faRightLeft, faTrash, faXmark,
+  faBan, faCheck, faComments, faDice, faForwardStep, faHandFist, faPlay, faRightLeft, faRoad, faShieldHalved, faStar, faTrash, faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useRef, useState } from "react";
 import { AnswersDialog, DiscardDialog, PickDialog, swapOf, TradeDialog, giving } from "./dialogs.js";
 import {
   banditPlace, cornerPlace, edgePlace, inSeat, islandOf, makeLayout, numberPlace, PLATE_SIZE, PLATES, RADIUS, SEAT, TILE_HEIGHT, type Layout, type Plate,
 } from "./layout.js";
-import { AWARDS, awardFace, CARD_BACK, CARD_LOOK, cardFace, goodFace, GOODS_BACK, numberFace, PAPER, INK, PLATE_LOOK, plateFace, statsFace } from "./look.js";
+import { AWARDS, awardFace, CARD_BACK, CARD_LOOK, cardFace, goodFace, GOODS_BACK, numberFace, PAPER, INK, PLATE_LOOK, plateFace } from "./look.js";
 import { GOODS, GRIDS, type Good } from "./map.js";
 import { Bandit, BANDIT, Docks, Island, LIGHT, Model, ON_BOARD, seaOf, solidOf } from "./models.js";
 import { COSTS, covers, emptyBag, neighboursOf, piecesLeft, spotsFor, type Action, type Bag, type Card, type Config, type Piece, type View } from "./rules.js";
@@ -538,6 +538,7 @@ function Everything(props: Props & Local) {
         );
       })}
 
+      {me && mine && <Nameplate player={{ ...player(me), isMe: false }} active={isActing(view, me)} stats={statsOf(view.seats[me]!, view.goal)} {...layout.name} />}
       {me && mine && left && PLATES.map((what, i) => {
         const able = must === what || canMake(props, what);
         const count = what === "card" ? view.deck : left[what];
@@ -603,14 +604,25 @@ function Built({ id, what, owner, scale, position, rotation = [0, 0, 0], from }:
   );
 }
 
+/** Points, guards played and the longest road of somebody. */
+const statsOf = ({ points, guards, road }: View["seats"][string], goal?: number) => [
+  { icon: faStar, value: goal ? `${points}/${goal}` : points },
+  { icon: faShieldHalved, value: guards },
+  { icon: faRoad, value: road },
+];
+const NAME_SIZE: [number, number] = [2.66, 0.34];
+
+/** Whether the game waits for this player. */
+const isActing = ({ phase, actor, founding }: View, id: string) =>
+  phase.name === "start" ? phase.rolling.includes(id) && !phase.throws[id] : phase.name === "found" ? founding[0] === id : phase.name === "discard" ? id in phase.owes : phase.name !== "over" && actor === id;
+
 /** Another player's place: their cards, points and awards, and what they say to an offer. */
 function Seat({ view, id, info, place, layout, me }: Props & { id: string; info: PlayerInfo; place: Vec3; layout: Layout }) {
-  const color = useColor(info.color);
   const seat = view.seats[id]!;
   const at = (offset: Vec3) => plus(place, offset);
   const { phase } = view;
   const thrown = phase.name === "start" ? phase.throws[id] : undefined;
-  const acting = phase.name === "start" ? phase.rolling.includes(id) && !thrown : view.phase.name === "found" ? view.founding[0] === id : view.phase.name === "discard" ? id in view.phase.owes : view.actor === id;
+  const acting = isActing(view, id);
   const reply = view.replies[id];
   const says = reply ? (reply.kind === "yes" ? "Yes!" : reply.kind === "no" ? "No" : `${dealText(reply.give, reply.want)}?`) : thrown ? `Threw ${thrown[0] + thrown[1]}` : null;
   const gap = (from: (i: number, count: number) => Vec3, count: number) => from(1, count)[0] - from(0, count)[0];
@@ -618,8 +630,7 @@ function Seat({ view, id, info, place, layout, me }: Props & { id: string; info:
   return (
     <>
       <Slab size={[SEAT.width, SEAT.depth]} thickness={0.025} radius={0.14} color={acting ? "#6a6250" : WOOD} position={place} />
-      <Label text={info.name} width={1.34} height={0.32} color={INK} background={color} position={at(inSeat.name)} />
-      <Sheet size={[1.2, 0.3]} face={statsFace(seat.points, seat.guards, seat.road)} position={at(inSeat.stats)} />
+      <Nameplate player={info} active={acting} stats={statsOf(seat)} size={NAME_SIZE} position={at(inSeat.name)} />
       <OtherHand
         player={id}
         count={goods}

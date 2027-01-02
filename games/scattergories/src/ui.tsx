@@ -1,4 +1,4 @@
-import { Button, defineGameUI, Points, ProgressDots, ProgressRing, type BoardProps, type SettingsProps } from "@bored/ui";
+import { Button, defineGameUI, type BoardProps, type SettingsProps } from "@bored/ui";
 import { faFont, faListCheck } from "@fortawesome/free-solid-svg-icons";
 import { lazy, Suspense, useState } from "react";
 import { Board } from "./Board.js";
@@ -35,23 +35,6 @@ function Status({ view, me, active, player, totals, hosts, host }: BoardProps<Vi
   return <>Waiting for {active.length > 2 ? `${active.length} players` : active.map((id) => player(id).name).join(" and ")}</>;
 }
 
-/** Points, and while writing, how far everyone is. Teammates share a sheet, so only the first of them shows it. */
-function PlayerStatus({ view, id, player, players }: BoardProps<View, Action, Config> & { id: string }) {
-  const { team } = player(id);
-  const done = team === null || players.find((p) => p.team === team)?.id === id ? view.filled?.[id] : undefined;
-  return (
-    <span className="bg-row">
-      <Points value={view.points[id] ?? 0} />
-      {done && (
-        <span className="bg-row bg-progress-line">
-          <ProgressRing done={done} />
-          <ProgressDots done={done} />
-        </span>
-      )}
-    </span>
-  );
-}
-
 export const scattergoriesUI = defineGameUI<View, Action, Config>({
   id: "scattergories",
   cover: new URL("./cover.webp", import.meta.url).href,
@@ -60,7 +43,6 @@ export const scattergoriesUI = defineGameUI<View, Action, Config>({
   Status,
   Settings,
   endsInRoom: true,
-  PlayerStatus,
   settings: [
     {
       key: "kind",

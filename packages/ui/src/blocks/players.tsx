@@ -1,5 +1,5 @@
 import { faPlugCircleXmark, faRobot } from "@fortawesome/free-solid-svg-icons";
-import { useLayoutEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useLayoutEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { Icon } from "./icon.js";
 
 export interface PlayerInfo {
@@ -38,6 +38,32 @@ export function PlayerBadge({ player, active, children }: PlayerBadgeProps) {
       {!player.connected && <Icon icon={faPlugCircleXmark} label="offline" />}
       {children}
     </span>
+  );
+}
+
+/** Everyone in a game that has no table to put nameplates on. Teammates stand together. */
+export function PlayerList({ players, active = [], children }: {
+  players: readonly PlayerInfo[];
+  active?: readonly string[];
+  /** Shown after each name, such as a score. */
+  children?: (player: PlayerInfo) => ReactNode;
+}) {
+  const sorted = [...players].sort((a, b) => (a.team ?? 0) - (b.team ?? 0));
+  return (
+    <div className="bg-players">
+      {sorted.map((player, i) => (
+        <Fragment key={player.id}>
+          {player.team !== null && player.team !== sorted[i - 1]?.team && (
+            <span className="bg-players-team" style={{ "--player": player.color } as CSSProperties}>
+              {teamName(player.team)}
+            </span>
+          )}
+          <PlayerBadge player={player} active={active.includes(player.id)}>
+            {children?.(player)}
+          </PlayerBadge>
+        </Fragment>
+      ))}
+    </div>
   );
 }
 

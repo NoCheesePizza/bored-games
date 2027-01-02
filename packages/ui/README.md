@@ -34,8 +34,9 @@ Check here before building something for a game. How to add to it is in [AGENTS.
 | `TurnOver` | Items of a list that lie face down and turn over one after another. |
 | `Stamps` | Small marks that land on something one by one, such as votes, with a large one for a verdict. |
 | `Flurry` | Lots of small things flying about behind something, such as confetti. The `ending` of a game uses it. |
-| `Points` | A score in `PlayerStatus` that hops when it goes up. |
-| `ProgressRing`, `ProgressDots` | How far someone is, as a ring with a number, or with one dot for each step. In `PlayerStatus`, put them in a `bg-row bg-progress-line`, which fits phones. |
+| `Points` | A score, such as in `PlayerList`, that hops when it goes up. |
+| `PlayerList` | Everyone's name with something after it, for games without a 3D table. Marks whose turn it is, and keeps teams together. |
+| `ProgressRing`, `ProgressDots` | How far someone is, as a ring with a number, or with one dot for each step. Put them next to a name in `PlayerList`. |
 | `TotalsTable` | Everyone's points over every game since the last reset, from `totals` in `BoardProps`. |
 | `useColor` | Turning `player.color` into a colour a canvas or 3D scene understands. |
 | `FitBoard` | Keeping a board of a fixed shape as large as possible. |
@@ -75,13 +76,14 @@ saved games, status bar, pausing, game over and connection messages. A game plug
 | `howToPlay` | Shown in the room and during a game |
 | `walkthrough` | Loads the lessons that teach the game by playing it, made with `defineWalkthrough` from `@bored/engine`. The host starts them from the room. |
 | `Status` | Replaces "Your turn" in the bar, for example "Round 2 of 5" |
-| `PlayerStatus` | Shown next to each player's name, such as their score |
 | `ending` | What to change about the screen that says how and why the game ended, which each player closes with a button, to look at the final table or the scores: its `icon`, `title`, `text`, `sound`, `flurry` and `lights`. Without it, winners get a trophy and confetti. The `reason` comes from the rules. |
 | `Summary` | Score details, which open after that |
 | `theme` | Overrides for the `--bg-*` variables in `src/styles.css` |
 | `edgeToEdge` | Lets the board touch the edges, for a 3D table |
 | `endsInRoom` | Goes straight back to the room when the game ends, for games with no final board worth looking at |
-| `fullscreen` | Hides the player list to give the board more room |
+
+The frame has no list of players, so the board shows them: with `Nameplate` from `@bored/table` on a 3D table, or `PlayerList` on a flat page.
+Only add numbers that are not on the board already.
 
 The room looks the same for every game apart from its `cover` and `theme`.
 
@@ -92,7 +94,7 @@ Points add up from game to game in the room and the Scores window, until the hos
 needs to return `scores` from its `result`. Without scores, each win is one point.
 
 Teams are built in too. If a game's rules have `teams`, the room shows a team picker while it returns true, teammates
-share a colour (`player.color`) and stand together in the player list, and `player.team` is the team's number.
+share a colour (`player.color`) and stand together in `PlayerList`, and `player.team` is the team's number.
 
 There are two kinds of settings. A game's rules are its `settings`, chosen by the host in the room. Personal
 choices for one game are its `looks`. Those for all games, such as sound, simple graphics and how fast cards are drawn, are in `src/prefs.ts`. Read

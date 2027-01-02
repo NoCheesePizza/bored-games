@@ -1,5 +1,5 @@
 import { CARD_TEXTURE, defineGameUI, Icon, type BoardProps } from "@bored/ui";
-import { faCity, faHandHoldingDollar, faHouse, faScroll, faRoad, faShieldHalved, faShip, faStar } from "@fortawesome/free-solid-svg-icons";
+import { faCity, faHouse, faScroll, faRoad, faShieldHalved, faShip, faStar } from "@fortawesome/free-solid-svg-icons";
 import { lazy } from "react";
 import type { Action, Config, View } from "./rules.js";
 
@@ -19,20 +19,6 @@ export const hexholmUI = defineGameUI<View, Action, Config>({
       {STATUS[view.phase.name]}
     </>
   ),
-  PlayerStatus: ({ view, id }) => {
-    const seat = view.seats[id];
-    if (!seat) return null;
-    return (
-      <small className="bg-row">
-        <span>
-          <Icon icon={faStar} label="points" /> {seat.points}/{view.goal}
-        </span>
-        <span>
-          <Icon icon={faHandHoldingDollar} label="goods" /> {seat.count}
-        </span>
-      </small>
-    );
-  },
   settings: [
     {
       key: "goal",

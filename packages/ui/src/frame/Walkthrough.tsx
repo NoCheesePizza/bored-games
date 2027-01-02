@@ -5,7 +5,7 @@ import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Button } from "../blocks/basics.js";
 import { Icon } from "../blocks/icon.js";
 import { LessonContext, type LessonHelp } from "../lesson.js";
-import { playerColor, PlayerBadge, type PlayerInfo } from "../blocks/players.js";
+import { playerColor, type PlayerInfo } from "../blocks/players.js";
 import { playSound } from "../sound.js";
 import { looksOf, playerInfo, themeStyle, useAttempt, useClient, useClientState, type BoardProps, type GameUI } from "./context.js";
 import { usePrefs } from "../prefs.js";
@@ -183,17 +183,6 @@ function ChapterBoard({ room, ui, lessons, me }: { room: RoomSnapshot; ui: GameU
 
   return (
     <LessonContext value={help}>
-      <div className="bg-strip">
-        {players.map((p) => (
-          <PlayerBadge key={p.id} player={p} active={game.active.includes(p.id)}>
-            {ui.PlayerStatus && (
-              <span className="bg-player-extra">
-                <ui.PlayerStatus {...board} id={p.id} />
-              </span>
-            )}
-          </PlayerBadge>
-        ))}
-      </div>
       <div className="bg-alerts">
         <section className="bg-lesson" aria-label="Walkthrough">
           <div className="bg-lesson-next">

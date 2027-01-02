@@ -113,8 +113,6 @@ export interface GameUI<View = any, Action = any, Config = any> {
   walkthrough?: () => Promise<Walkthrough>;
   /** Replaces the status text in the bar, such as "Round 2 of 5". */
   Status?: ComponentType<BoardProps<View, Action, Config>>;
-  /** Shown next to each player's name during the game, such as their score. */
-  PlayerStatus?: ComponentType<BoardProps<View, Action, Config> & { id: PlayerId }>;
   /** Details for the end of the game, such as a ScoreTable. Opens by itself when the game ends. */
   Summary?: ComponentType<BoardProps<View, Action, Config>>;
   /** What to change about the screen that says how the game ended. `won` is how this player did, or for people watching, whether anyone won. */
@@ -125,8 +123,6 @@ export interface GameUI<View = any, Action = any, Config = any> {
   theme?: Record<`--${string}`, string> & { colorScheme?: "light" | "dark" };
   /** Let the board touch the edges, for a table that is looked around rather than scrolled. */
   edgeToEdge?: boolean;
-  /** Give the board the whole screen below the bar. */
-  fullscreen?: boolean;
 }
 
 export function defineGameUI<View, Action, Config>(ui: GameUI<View, Action, Config>): GameUI<View, Action, Config> {

@@ -1,8 +1,8 @@
 import {
   CardThing, cluster, Disc, DropZone, Hand, Label, Lamp, OtherHand, Piece, Pile, Sheet, Slab, Table, Thing, useWide,
-  CARD_HEIGHT, CARD_THICKNESS, CARD_WIDTH, Highlight, type CardFinish, type CloseUpProps, type LitArea, type Face, type Item, type TableLight, type Vec3,
+  CARD_HEIGHT, CARD_THICKNESS, CARD_WIDTH, Highlight, Nameplate, type CardFinish, type CloseUpProps, type LitArea, type Face, type Item, type TableLight, type Vec3,
 } from "@bored/table";
-import { faBan, faHatCowboy, faPersonHiking, faPlay, faTrash } from "@fortawesome/free-solid-svg-icons";
+import { faBan, faHatCowboy, faPersonHiking, faPlay, faStar, faTrash } from "@fortawesome/free-solid-svg-icons";
 import { Button, Prompt, useColor, useSoundWhen, type BoardProps, type PlayerInfo } from "@bored/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { makeLayout, type Layout } from "./layout.js";
@@ -42,17 +42,17 @@ export default function Board(props: Props) {
   useSoundWhen("chime", canAct && (view.phase.name === "arrow" || view.phase.name === "city"));
   return (
     <Table
-      home={(wide) => makeLayout(wide, watching).home}
+      home={(wide) => makeLayout(wide, players.length, watching).home}
       tilt={(wide) => (wide ? 0.55 : 0.4)}
       light={NIGHT}
       finish={props.looks.cards as CardFinish}
       color="#2b1b10"
       surface={planksFace}
       places={(wide) =>
-        others.map((p, i) => ({ label: p.name, area: makeLayout(wide, watching).area(i, others.length) }))
+        others.map((p, i) => ({ label: p.name, area: makeLayout(wide, players.length, watching).area(i, others.length) }))
       }
       {...(watching && { seatOf: (zone: string, player: string, wide: boolean) => {
-        const layout = makeLayout(wide);
+        const layout = makeLayout(wide, players.length);
         const [kind, color, stone] = zone.split("-") as [string, Color, string?];
         if (kind === "stone") return layout.stone(color, Number(stone));
         if (kind === "discard") return layout.discard(color);
@@ -141,7 +141,7 @@ function Instructions({ view, me, act }: Props) {
 
 function Everything(props: Props & { others: PlayerInfo[]; look: (card: Card) => void }) {
   const { view, me, canAct, act, others } = props;
-  const layout = makeLayout(useWide(), me === null);
+  const layout = makeLayout(useWide(), props.players.length, me === null);
   const { phase } = view;
   const drawing = canAct && phase.name === "draw";
   const turn = view.order[view.turn % view.order.length]!;
@@ -181,6 +181,9 @@ function Everything(props: Props & { others: PlayerInfo[]; look: (card: Card) =>
       ))}
 
       <Explorers {...props} layout={layout} />
+      {props.players.map((p, i) => (
+        <Nameplate key={p.id} player={p} active={p.id === turn && !props.result} stats={[{ icon: faStar, value: view.seats[p.id]!.score.total }]} size={layout.points.size} position={layout.points.at(i)} />
+      ))}
 
       {me && (
         <>

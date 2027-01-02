@@ -73,7 +73,8 @@ or `games/destinationdash` for a single-player one on the table with picture car
 2. **Write `src/rules.ts`** with no UI or networking. Test it in `test/` using `GameSession`,
    including illegal moves, every way the game can end, and that `view` hides what it should.
 3. **Write `src/ui.tsx`** with a `Board`. Add `settings` (yes or no choices,
-   drop-down lists and toggles the room draws for you), `howToPlay`, `PlayerStatus` and `Summary` if they apply.
+   drop-down lists and toggles the room draws for you), `howToPlay` and `Summary` if they apply.
+   Show the players on the board itself (`Nameplate` or `PlayerList`), without repeating what is already there.
 4. **Register it** in `apps/server/src/games.ts` and `apps/web/src/games.ts`, and add the package to
    the `dependencies` of both apps. Then run `npm install`.
 5. **Write `src/walkthrough.ts`** so that people can learn it by playing. See "Teaching a game" below.
@@ -123,7 +124,6 @@ the device. Choose one approach:
 
 - **Fixed shape:** wrap it in `FitBoard`, or use `Grid`.
 - **Text or lists:** let it reflow. The board area scrolls by itself.
-- **Needs all the space:** set `fullscreen: true`.
 - **3D table:** set `edgeToEdge: true`, load the board with `lazy`, and use `useWide` to lay it out
   differently for tall and wide screens.
 

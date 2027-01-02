@@ -1,8 +1,8 @@
-import { CARD_TEXTURE, defineGameUI, Icon, type BoardProps } from "@bored/ui";
-import { faCoins, faHeart, faHourglassEnd, faLeaf, faMonument, faSnowflake, faSun } from "@fortawesome/free-solid-svg-icons";
+import { CARD_TEXTURE, defineGameUI, type BoardProps } from "@bored/ui";
+import { faCoins, faHourglassEnd, faLeaf, faSnowflake, faSun } from "@fortawesome/free-solid-svg-icons";
 import { lazy } from "react";
 import { COLORS } from "./cards.js";
-import { CALAMITIES, HEALTH, IDOL_COST, MOST_GOLD, YEARS, type Action, type Config, type View } from "./rules.js";
+import { CALAMITIES, IDOL_COST, MOST_GOLD, YEARS, type Action, type Config, type View } from "./rules.js";
 
 const SEASON = { spring: "Spring", summer: "Summer", autumn: "Autumn", winter: "Winter" };
 const greater = ({ idols }: View) => COLORS.filter((color) => idols[color].greater).length;
@@ -16,19 +16,6 @@ export const jubileeUI = defineGameUI<View, Action, Config>({
     <>
       Year {view.year}/{YEARS}, {SEASON[view.season].toLowerCase()}
     </>
-  ),
-  PlayerStatus: ({ view }) => (
-    <small className="bg-row">
-      <span>
-        <Icon icon={faHeart} label="health" /> {view.health}/{HEALTH}
-      </span>
-      <span>
-        <Icon icon={faCoins} label="gold" /> {view.gold}
-      </span>
-      <span>
-        <Icon icon={faMonument} label="greater idols" /> {greater(view)}/{COLORS.length}
-      </span>
-    </small>
   ),
   looks: [CARD_TEXTURE],
   edgeToEdge: true,

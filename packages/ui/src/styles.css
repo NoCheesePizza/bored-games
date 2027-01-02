@@ -453,7 +453,7 @@ body { margin: 0; background: var(--bg-table); }
 /* A game being played. Portrait stacks everything; landscape moves the players to the side. */
 .bg-play {
   height: 100dvh; display: grid; overflow: hidden; color: var(--bg-ink); background: var(--bg-table);
-  grid-template: "bar" auto "players" auto "alerts" auto "stage" minmax(0, 1fr) / minmax(0, 1fr);
+  grid-template: "bar" auto "alerts" auto "stage" minmax(0, 1fr) / minmax(0, 1fr);
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 .bg-bar {
@@ -463,21 +463,11 @@ body { margin: 0; background: var(--bg-table); }
 .bg-bar { border-bottom-width: 3px; }
 .bg-bar-turn { background: color-mix(in srgb, var(--bg-surface), var(--bg-accent) 16%); border-color: var(--bg-accent); }
 .bg-bar-status { flex: 1; min-width: 0; font-weight: 800; }
-.bg-strip { grid-area: players; display: flex; gap: 0.4rem; padding: 0.4rem 0.75rem; overflow-x: auto; scrollbar-width: none; }
-.bg-player-extra { white-space: nowrap; }
-/* Players stand next to each other here, so progress goes under the name, without its number. */
-@media (orientation: portrait) {
-  .bg-strip > :has(.bg-progress-line) { display: grid; grid-auto-flow: column; justify-content: start; gap: 0.25rem 0.4rem; padding-inline: 0.5rem; }
-  .bg-strip :has(> .bg-progress-line), .bg-player-extra:has(.bg-progress-line) { display: contents; }
-  .bg-strip > :has(.bg-progress-line) > * { grid-row: 1; }
-  .bg-strip .bg-player-name { max-width: 7rem; }
-  .bg-strip .bg-progress-line { grid-area: 2 / 1 / auto / span 3; flex-wrap: nowrap; gap: 0.4rem; }
-  .bg-strip .bg-progress-line .bg-progress { font-size: 0; gap: 0; }
-  .bg-strip .bg-dots { max-width: 4.6rem; }
-}
-.bg-strip-team { align-self: center; color: var(--player); font-weight: 800; }
-.bg-strip > * { flex: none; max-width: 17rem; padding: 0.3rem 0.75rem; border-radius: var(--bg-radius); border: 2px solid transparent; }
-.bg-strip .bg-player-active { border-color: var(--player); background: var(--bg-surface); }
+/* Everyone in a flat game, as part of its page. Tables in 3D have nameplates instead. */
+.bg-players { display: flex; flex-wrap: wrap; gap: 0.3rem 0.4rem; }
+.bg-players > * { max-width: 100%; padding: 0.2rem 0.65rem; border-radius: var(--bg-radius); border: 2px solid transparent; background: var(--bg-sunken); }
+.bg-players > .bg-player-active { border-color: var(--player); background: var(--bg-surface); }
+.bg-players > .bg-players-team { padding-inline: 0; align-self: center; background: none; color: var(--player); font-weight: 800; }
 .bg-alerts { grid-area: alerts; display: grid; gap: 0.4rem; padding: 0 0.75rem; }
 .bg-alerts:empty { display: none; }
 .bg-alerts > * { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; margin-block: 0.2rem; }
@@ -529,20 +519,9 @@ body { margin: 0; background: var(--bg-table); }
 }
 .bg-play-edge .bg-bar-status { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-@media (orientation: landscape) {
-  .bg-play {
-    grid-template: "bar bar" auto "players alerts" auto "players stage" minmax(0, 1fr) / clamp(8rem, 20vw, 16rem) minmax(0, 1fr);
-  }
-  .bg-strip { flex-direction: column; overflow: hidden auto; border-right: 1px solid var(--bg-line); }
-  .bg-strip > * { max-width: 100%; flex-wrap: wrap; row-gap: 0; }
-  .bg-strip-team { align-self: start; padding-bottom: 0; }
-  .bg-player-extra { flex-basis: 100%; }
-}
 /* On a phone, the board needs the room. */
 @media (orientation: portrait) and (max-width: 40rem) {
   .bg-bar { padding-block: 0.15rem; }
-  .bg-strip { padding-block: 0.2rem; }
-  .bg-strip > * { padding-block: 0.15rem; }
 }
 /* A phone on its side has very little height. */
 @media (orientation: landscape) and (max-height: 30rem) {
@@ -552,15 +531,9 @@ body { margin: 0; background: var(--bg-table); }
 /* There the lesson goes beside the board. */
 @media (orientation: landscape) and (max-height: 30rem) {
   .bg-play-lesson { grid-template: "bar bar" auto "alerts stage" minmax(0, 1fr) / minmax(13rem, 32vw) minmax(0, 1fr); }
-  .bg-play-lesson .bg-strip { display: none; }
   .bg-play-lesson .bg-alerts { padding: 0.25rem; }
   .bg-alerts > .bg-lesson { display: block; height: auto; margin: 0; }
 }
-/* Games that want the whole screen keep only the bar. */
-.bg-play-minimal { grid-template: "bar" auto "alerts" auto "stage" minmax(0, 1fr) / minmax(0, 1fr); }
-.bg-play-minimal .bg-strip { display: none; }
-.bg-play-minimal .bg-stage { padding: 0; }
-
 @media (prefers-reduced-motion: no-preference) {
   .bg-button, .bg-cell { transition: background 0.12s, translate 0.08s, box-shadow 0.08s; }
 }

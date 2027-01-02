@@ -1,6 +1,6 @@
 import { ACE, cardName, HAND_RANKS, handName, JACK, LOWEST_VALUE, readCard, valueLetter, valueName } from "@bored/engine";
 import {
-  CardThing, Chip, CHIP, Disc, drawWait, DropZone, Hand, Highlight, Label, Lamp, Mark, OtherHand, Piece, Pile, playingFace, Sheet, Slab, Table, useWide,
+  CardThing, Chip, CHIP, Disc, drawWait, DropZone, Hand, Highlight, Label, Nameplate, Lamp, Mark, OtherHand, Piece, Pile, playingFace, Sheet, Slab, Table, useWide,
   CARD_HEIGHT, CARD_WIDTH, type CardFinish, type CloseUpProps, type Item, type LitArea, type TableLight, type Vec3,
 } from "@bored/table";
 import { Button, Dialog, playSound, Tray, useColor, useSoundWhen, type BoardProps, type PlayerInfo } from "@bored/ui";
@@ -580,7 +580,6 @@ function Slot({ color, position, crossed }: { color: string; position: Vec3; cro
 
 /** Another player's place: their name, pocket cards, chips, and what everyone knows about them. */
 function Seat({ view, me, id, info, player, place, children }: Props & { id: string; info: PlayerInfo; place: Vec3; children: React.ReactNode }) {
-  const color = useColor(info.color);
   const seat = view.seats[id]!;
   const at = (offset: Vec3) => plus(place, offset);
   const words = placeText(view, id, (other) => player(other).name);
@@ -592,7 +591,7 @@ function Seat({ view, me, id, info, player, place, children }: Props & { id: str
   return (
     <>
       <Slab size={[SEAT.width, SEAT.depth]} thickness={0.02} radius={0.25} color={FELT} position={place} />
-      <Label text={info.name} width={2.4} height={0.42} color={INK} background={color} position={at(inSeat.name)} />
+      <Nameplate player={info} size={[2.5, 0.44]} position={at(inSeat.name)} />
       {done && <Mark icon={faCheck} color="#8ff0a8" size={0.34} position={at(inSeat.ready)} />}
       <Verdict view={view} id={id} position={at(inSeat.ready)} />
       {told && <CardThing {...faceUp(told)} back={BACK} scale={inSeat.cardScale} position={at(plus(first, [0, 0.05, 0]))} from={at([0, 1, 0])} toy />}

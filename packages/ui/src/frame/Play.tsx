@@ -1,10 +1,9 @@
 import { faArrowLeft, faBars, faBookOpen, faEye, faGear, faPause, faPlay, faRankingStar, faStop, faVolumeHigh, faVolumeXmark } from "@fortawesome/free-solid-svg-icons";
 import type { GameResult, RoomSnapshot } from "@bored/client";
-import { Component, Fragment, useState, type CSSProperties, type ReactNode } from "react";
+import { Component, useState, type ReactNode } from "react";
 import { Button, Dialog } from "../blocks/basics.js";
 import { setPref, usePrefs } from "../prefs.js";
 import { useSoundWhen } from "../sound.js";
-import { PlayerBadge, teamName } from "../blocks/players.js";
 import {
   playerInfo,
   themeStyle,
@@ -42,8 +41,6 @@ export function Play({ room, ui, onClose }: { room: RoomSnapshot; ui: GameUI; on
   }
   const player = playerInfo(room, playerId);
   const players = game.players.map(player);
-  /** Teammates next to each other. */
-  const strip = [...players].sort((a, b) => (a.team ?? 0) - (b.team ?? 0));
   const missing = players.filter((p) => !p.connected);
 
   /** Holding everyone up while they are gone. */
@@ -76,7 +73,7 @@ export function Play({ room, ui, onClose }: { room: RoomSnapshot; ui: GameUI; on
   useSoundWhen("turn", board.canAct, { atStart: true });
 
   return (
-    <div className={`bg-play ${ui.fullscreen ? "bg-play-minimal" : ""} ${ui.edgeToEdge ? "bg-play-edge" : ""}`} style={themeStyle(ui)}>
+    <div className={`bg-play ${ui.edgeToEdge ? "bg-play-edge" : ""}`} style={themeStyle(ui)}>
       <header className={`bg-bar ${board.canAct ? "bg-bar-turn" : ""}`}>
         <div className="bg-bar-status" role="status">
           {ui.Status && !game.result ? <ui.Status {...board} /> : <DefaultStatus {...board} />}
@@ -91,29 +88,6 @@ export function Play({ room, ui, onClose }: { room: RoomSnapshot; ui: GameUI; on
           Menu
         </Button>
       </header>
-
-      <div className="bg-strip">
-        {strip.map((p, i) => (
-          <Fragment key={p.id}>
-          {p.team !== null && p.team !== strip[i - 1]?.team && (
-            <span className="bg-strip-team" style={{ "--player": p.color } as CSSProperties}>
-              {teamName(p.team)}
-            </span>
-          )}
-          <PlayerBadge player={p} active={game.active.includes(p.id)}>
-            {game.result?.scores?.[p.id] !== undefined ? (
-              <strong>{game.result.scores[p.id]}</strong>
-            ) : (
-              ui.PlayerStatus && (
-                <span className="bg-player-extra">
-                  <ui.PlayerStatus {...board} id={p.id} />
-                </span>
-              )
-            )}
-          </PlayerBadge>
-          </Fragment>
-        ))}
-      </div>
 
       <div className="bg-alerts">
         <SeatChoice room={room} />
