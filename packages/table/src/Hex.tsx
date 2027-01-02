@@ -1,4 +1,5 @@
 import { useFrame } from "@react-three/fiber";
+import { ConvexHullCollider, RigidBody } from "@react-three/rapier";
 import { useMemo, useRef } from "react";
 import { ExtrudeGeometry, MathUtils, Shape, ShapeGeometry, type BufferGeometry, type Mesh, type MeshStandardMaterial } from "three";
 import { useFace, type Face } from "./face.js";
@@ -75,6 +76,16 @@ export function HexTile({ radius, thickness = 0.3, color, face, cover, position 
       {face && <HexFace face={face} geometry={top} y={thickness + 0.004} />}
       {cover && <HexCover {...cover} geometry={top} y={thickness + 0.009} />}
     </group>
+  );
+}
+
+/** Makes a tile something that pieces stand on and bump into. It is unseen. */
+export function HexBlock({ radius, height, position }: { radius: number; height: number; position: Vec3 }) {
+  const points = useMemo(() => [0, 1, 2, 3, 4, 5].flatMap((i) => [0, height].flatMap((y) => [Math.cos((i * Math.PI) / 3) * radius, y, Math.sin((i * Math.PI) / 3) * radius])), [radius, height]);
+  return (
+    <RigidBody key={`${radius} ${height}`} type="fixed" colliders={false} position={position}>
+      <ConvexHullCollider args={[points]} />
+    </RigidBody>
   );
 }
 

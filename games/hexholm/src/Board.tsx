@@ -1,23 +1,25 @@
 import {
-  CardThing, Die, Disc, DropZone, Ghost, Hand, HexGlow, Highlight, Label, OtherHand, Pile, Sheet, Slab, Spot, Table, Thing, useWide, CARD_HEIGHT, CARD_WIDTH,
+  CardThing, Die, Disc, DropZone, Ghost, Hand, HexGlow, Highlight, Label, OtherHand, FACE_DOWN, Piece as Token, Pile, Sheet, Slab, Spot, Table, useWide, CARD_HEIGHT, CARD_WIDTH,
   type CardFinish, type CloseUpProps, type HandCard, type LitArea, type Vec3,
 } from "@bored/table";
 import { Button, Tray, useColor, useSoundWhen, type BoardProps, type PlayerInfo } from "@bored/ui";
 import {
   faBan, faCheck, faComments, faDice, faForwardStep, faHandFist, faPlay, faRightLeft, faTrash, faXmark,
 } from "@fortawesome/free-solid-svg-icons";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnswersDialog, DiscardDialog, PickDialog, swapOf, TradeDialog, giving } from "./dialogs.js";
 import {
-  banditPlace, cornerPlace, edgePlace, inSeat, islandOf, makeLayout, PLATE_SIZE, PLATES, RADIUS, SEAT, TILE_HEIGHT, type Layout, type Plate,
+  banditPlace, cornerPlace, edgePlace, inSeat, islandOf, makeLayout, numberPlace, PLATE_SIZE, PLATES, RADIUS, SEAT, TILE_HEIGHT, type Layout, type Plate,
 } from "./layout.js";
-import { AWARDS, awardFace, CARD_BACK, CARD_LOOK, cardFace, goodFace, GOODS_BACK, PAPER, INK, PLATE_LOOK, plateFace, statsFace } from "./look.js";
+import { AWARDS, awardFace, CARD_BACK, CARD_LOOK, cardFace, goodFace, GOODS_BACK, numberFace, PAPER, INK, PLATE_LOOK, plateFace, statsFace } from "./look.js";
 import { GOODS, GRIDS, type Good } from "./map.js";
-import { Bandit, Docks, Island, LIGHT, Model, seaOf } from "./models.js";
+import { Bandit, BANDIT, Docks, Island, LIGHT, Model, ON_BOARD, seaOf, solidOf } from "./models.js";
 import { COSTS, covers, emptyBag, neighboursOf, piecesLeft, spotsFor, type Action, type Bag, type Card, type Config, type Piece, type View } from "./rules.js";
-import { clampBag, goodsText, newsText } from "./words.js";
+import { clampBag, dealText, goodsText, join, newsText } from "./words.js";
 
 type Props = BoardProps<View, Action, Config>;
+/** One of the player's own cards, up close. */
+type Looking = { id: string } & ({ card: Card } | { good: Good });
 /** What the player is about to do. Nothing happens until they confirm it. */
 type Draft = { what: Piece; at: number } | { tile: number };
 type Open = { kind: "trade"; start: Bag } | { kind: "answers" | "discard" } | { kind: "pick"; card: "harvest" | "collector" } | null;
@@ -28,7 +30,7 @@ interface Local {
   draft: Draft | null;
   setDraft: (draft: Draft | null) => void;
   setOpen: (open: Open) => void;
-  look: (card: Card | null) => void;
+  look: (card: Looking | null) => void;
 }
 
 const NEWS_MS = 5200;
@@ -64,7 +66,7 @@ export default function Board(props: Props) {
   const [mode, setMode] = useState<Piece | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [open, setOpen] = useState<Open>(null);
-  const [looking, look] = useState<Card | null>(null);
+  const [looking, look] = useState<Looking | null>(null);
 
   const { phase } = view;
   const owed = phase.name === "discard" && me ? phase.owes[me] : undefined;
@@ -130,14 +132,38 @@ function Notice({ text }: { text: string | null }) {
   );
 }
 
-function closeUpOf(props: Props, card: Card, { look, setOpen }: Local): CloseUpProps {
-  const { view, me, act } = props;
+function closeUpOf(props: Props, looking: Looking, { look, setOpen }: Local): CloseUpProps {
+  const { view, me, act, canAct } = props;
+  if ("good" in looking) {
+    const { good } = looking;
+    const then = (open: Open) => () => {
+      look(null);
+      setOpen(open);
+    };
+    return {
+      id: looking.id,
+      face: goodFace(good),
+      back: GOODS_BACK,
+      label: good,
+      onClose: () => look(null),
+      children: canAct && view.phase.name === "discard" ? (
+        <Button kind="primary" icon={faTrash} onClick={then({ kind: "discard" })}>
+          Choose cards to give up
+        </Button>
+      ) : canAct && view.phase.name === "build" && (view.actor === me || view.actor === view.turn) && (
+        <Button kind="primary" icon={faRightLeft} onClick={then({ kind: "trade", start: giving(good) })}>
+          Trade it
+        </Button>
+      ),
+    };
+  }
+  const { card } = looking;
   const { name, text } = CARD_LOOK[card];
   const mine = me ? (view.seats[me]!.cards ?? []) : [];
   const fresh = mine.filter((c) => c.card === card).every((c) => c.fresh);
   const why = card === "landmark" ? "It counts by itself" : fresh ? "You can play it from your next turn on" : view.actor !== me ? "Wait for your turn" : view.played ? "You have played a card this turn" : "Not now";
   return {
-    id: `look ${card}`,
+    id: looking.id,
     face: cardFace(card, card !== "landmark" && fresh),
     back: CARD_BACK,
     label: `${name}. ${text}`,
@@ -170,14 +196,31 @@ function Controls(props: Props & Local) {
   const offer = refused ? null : view.offer;
   const name = (id: string) => player(id).name;
   const actor = name(view.actor);
+  const total = ([a, b]: [number, number]) => a + b;
   if (result) return <Tray title={`${name(result.winners[0]!)} won with ${result.scores![result.winners[0]!]} points`} text={result.reason ?? ""} />;
+
+  if (phase.name === "start") {
+    const { rolling, throws } = phase;
+    const again = rolling.length < view.order.length;
+    const waiting = rolling.filter((id) => !throws[id] && id !== me).map(name);
+    const thrown = me && throws[me];
+    return canAct ? (
+      <Tray title={again ? "The same! Throw again" : "Who goes first?"} text={again ? `You and ${join(rolling.filter((id) => id !== me).map(name))} threw the same.` : "Throw the dice. The highest total starts."}>
+        <Button kind="primary" icon={faDice} onClick={() => void act({ type: "roll" })}>
+          Throw the dice
+        </Button>
+      </Tray>
+    ) : (
+      <Tray title="Who goes first?" text={`${thrown ? `You threw ${total(thrown)}. ` : ""}Waiting for ${join(waiting)}.`} />
+    );
+  }
 
   // Still watching, or waiting for somebody.
   if (!canAct || (phase.name === "build" && view.actor !== me)) {
     if (me && canAct && offer && !replies[me]) {
       const able = covers(view.seats[me]!.goods!, offer.want);
       return (
-        <Tray title={`${actor} gives ${goodsText(offer.give)} for ${goodsText(offer.want)}`} text={able ? `You have ${goodsText(view.seats[me]!.goods!)}.` : "You do not have that, but you can propose something else."}>
+        <Tray title={`${actor} gives ${dealText(offer.give, offer.want)}`} text={able ? `You have ${goodsText(view.seats[me]!.goods!)}.` : "You do not have that, but you can propose something else."}>
           <Button kind="primary" icon={faCheck} disabled={!able} onClick={() => void act({ type: "answer", offer: offer.id, yes: true })}>
             Yes
           </Button>
@@ -192,7 +235,7 @@ function Controls(props: Props & Local) {
     }
     const waiting = phase.name === "found" ? `${name(view.founding[0]!)} places the first pieces` : phase.name === "discard" ? "Some players have to give up cards" : `${actor}'s ${view.actor === view.turn ? "turn" : "extra turn"}`;
     const mine = me ? replies[me] : undefined;
-    const said = mine ? (mine.kind === "deal" ? `You offered ${goodsText(mine.give)} for ${goodsText(mine.want)}.` : `You said ${mine.kind}.`) : "";
+    const said = mine ? (mine.kind === "deal" ? `You offered ${dealText(mine.give, mine.want)}.` : `You said ${mine.kind}.`) : "";
     const last = view.news.slice(-2).map((news) => newsText(news, me, name)).join(" ");
     return (
       <Tray title={waiting} text={said || last}>
@@ -216,7 +259,7 @@ function Controls(props: Props & Local) {
   }
   if (phase.name === "bandit") {
     const tile = draft && "tile" in draft ? draft.tile : null;
-    if (tile === null) return <Tray title="Move the bandit" text="Tap a tile, or drag the bandit there. That tile stops working, and you steal a card from somebody beside it." />;
+    if (tile === null) return <Tray title="Move Robin" text="Tap a tile, or drag the outlaw there. That tile stops working, and you steal a card from somebody beside it." />;
     const victims = neighboursOf(view, tile).filter((id) => id !== me && view.seats[id]!.count > 0);
     const go = (victim: string | null) => void act({ type: "bandit", tile, victim });
     return (
@@ -274,7 +317,7 @@ function Controls(props: Props & Local) {
 
   const deals = Object.values(replies).filter(({ kind }) => kind !== "no").length;
   const extra = view.actor !== view.turn;
-  const title = offer ? `You offer ${goodsText(offer.give)} for ${goodsText(offer.want)}` : refused ? "Nobody wants that deal" : extra ? "Your extra turn" : "Your turn";
+  const title = offer ? `You offer ${dealText(offer.give, offer.want)}` : refused ? "Nobody wants that deal" : extra ? "Your extra turn" : "Your turn";
   const text = offer
     ? view.order.filter((id) => id !== me).map((id) => `${name(id)}: ${!replies[id] ? "thinking" : replies[id].kind === "deal" ? "another deal" : replies[id].kind}`).join(" · ")
     : deals > 0
@@ -300,7 +343,7 @@ function Controls(props: Props & Local) {
               {what === "card" ? "Buy a card" : `Build a ${what}`}
             </Button>
           ))}
-          <Button iconOnly icon={faRightLeft} disabled={view.seats[me!]!.count === 0} onClick={() => setOpen({ kind: "trade", start: emptyBag() })}>
+          <Button iconOnly icon={faRightLeft} onClick={() => setOpen({ kind: "trade", start: emptyBag() })}>
             Trade
           </Button>
         </>
@@ -327,14 +370,13 @@ function zonePlace(props: Props, layout: Layout, zone: string): Vec3 | null {
 
 const flat = (size: number): [number, number] => [size, size];
 const goodCards = (owner: string, goods: Bag, from?: (good: Good) => Vec3 | string): HandCard[] =>
-  GOODS.flatMap((good) => Array.from({ length: goods[good] }, (_, i) => ({ id: `${owner}:${good}-${i}`, face: goodFace(good), data: good, seconds: 0.7, ...(from && { from: from(good) }) })));
+  GOODS.flatMap((good) => Array.from({ length: goods[good] }, (_, i) => ({ id: `${owner}:${good}-${i}`, face: goodFace(good), data: good, ...(from && { from: from(good) }) })));
 const secretCards = (owner: string, cards: readonly { card: Card; fresh: boolean }[]): HandCard[] =>
   cards.map(({ card, fresh }, i) => ({
     id: `${owner}:secret-${card}-${cards.slice(0, i).filter((c) => c.card === card).length}`,
     face: cardFace(card, fresh && card !== "landmark"),
     data: { card },
     from: "deck",
-    seconds: 0.7,
   }));
 
 function Everything(props: Props & Local) {
@@ -348,6 +390,7 @@ function Everything(props: Props & Local) {
   const moving = canAct && phase.name === "bandit";
   const mine = me ? view.seats[me]! : null;
   const left = me ? piecesLeft(view, me) : null;
+  const buying = !must && canMake(props, "card");
   const trading = isBuilding(props) && mine!.count > 0;
 
   const spotPlace = (what: Piece, at: number) => (what === "road" ? edgePlace(size, at) : cornerPlace(size, at));
@@ -356,6 +399,9 @@ function Everything(props: Props & Local) {
   const homeOf = (owner: string, what: Piece): Vec3 => (owner === me ? plus(layout.plate(PLATES.indexOf(what)), [0, 0.1, 0]) : placeOf(props, layout, owner));
   const makeable = (["road", "village", "town"] as const).filter((what) => must === what || (!must && canMake(props, what)));
 
+  /** Pieces that this player put down by hand are already there. */
+  const putDown = useRef(new Set<string>());
+  const comesFrom = (key: string, owner: string, what: Piece) => (putDown.current.has(key) ? {} : { from: homeOf(owner, what) });
   const dropBandit = (tile: number): Promise<boolean> | boolean => {
     const victims = neighboursOf(view, tile).filter((id) => id !== me && view.seats[id]!.count > 0);
     if (victims.length <= 1) return act({ type: "bandit", tile, victim: victims[0] ?? null });
@@ -387,10 +433,17 @@ function Everything(props: Props & Local) {
       <Highlight areas={canAct && !placing && !view.offer ? plates : must ? plates : null} />
 
       {Object.entries(view.roads).map(([at, owner]) => (
-        <Built key={`road ${at}`} id={`road-${at}`} what="road" owner={player(owner)} scale={radius} position={edgePlace(size, Number(at))} rotation={turnOf("road", Number(at))} from={homeOf(owner, "road")} />
+        <Built key={`road ${at}`} id={`road-${at}`} what="road" owner={player(owner)} scale={radius * ON_BOARD.road} position={edgePlace(size, Number(at))} rotation={turnOf("road", Number(at))} {...comesFrom(`road ${at}`, owner, "road")} />
       ))}
       {Object.entries(view.buildings).map(([at, { owner, town }]) => (
-        <Built key={`building ${at}`} id={`building-${at}`} what={town ? "town" : "village"} owner={player(owner)} scale={radius * (town ? 1.4 : 1.12)} position={cornerPlace(size, Number(at))} from={homeOf(owner, town ? "town" : "village")} />
+        <Built key={`building ${at} ${town}`} id={`building-${at}`} what={town ? "town" : "village"} owner={player(owner)} scale={radius * ON_BOARD[town ? "town" : "village"]} position={cornerPlace(size, Number(at))} {...comesFrom(`${town ? "town" : "village"} ${at}`, owner, town ? "town" : "village")} />
+      ))}
+
+      {view.tiles.map(({ number }, i) => number !== null && (
+        // The tile under it has to be easy to tap while the bandit moves.
+        <Token key={i} id={`number-${i}`} kind="toy" grab={!moving} position={numberPlace(size, i)} solid={{ radius: 0.27 * radius, height: 0.06 }}>
+          <Disc radius={0.3 * radius} height={0.06} color="#d8c69a" face={numberFace(number)} />
+        </Token>
       ))}
 
       {placing && me && spotsFor(view, me, placing).map((at) => (
@@ -412,23 +465,26 @@ function Everything(props: Props & Local) {
             size={flat(0.62 * radius)}
             glow={{ position: spotPlace(what, at), size: flat(0.3 * radius) }}
             accepts={(item) => item.kind === "piece" && item.data === what}
-            onDrop={() => act({ type: "build", what, at })}
+            onDrop={() => {
+              putDown.current.add(`${what} ${at}`);
+              return act({ type: "build", what, at });
+            }}
           />
         )),
       )}
       {draft && "what" in draft && me && (
         <Ghost position={plus(spotPlace(draft.what, draft.at), [0, 0.1, 0])} color="#ffd76a">
           <group rotation={turnOf(draft.what, draft.at)}>
-            <Coloured what={draft.what} owner={player(me)} scale={radius * 1.12} />
+            <Coloured what={draft.what} owner={player(me)} scale={radius * ON_BOARD[draft.what]} />
           </group>
         </Ghost>
       )}
 
-      <Thing id="bandit" kind="bandit" position={banditPlace(size, banditAt)} sound="place" swing={{ out: 0, up: 1 }} seconds={0.8} {...(moving ? { grab: true, onTap: () => {} } : { toy: true })}>
-        <group scale={radius}>
+      <Token id="bandit" kind={moving ? "bandit" : "toy"} position={banditPlace(size, banditAt)} seconds={0.8} solid={{ radius: BANDIT.radius * BANDIT.scale * radius, height: BANDIT.height * BANDIT.scale * radius }} {...(moving && { onTap: () => {} })}>
+        <group scale={radius * BANDIT.scale}>
           <Bandit />
         </group>
-      </Thing>
+      </Token>
       {moving && places.map((at, tile) => tile !== view.bandit && (
         <group key={tile}>
           <HexGlow radius={radius * 0.93} position={plus(at, [0, TILE_HEIGHT, 0])} bright={tile === banditAt} onTap={() => setDraft({ tile })} />
@@ -441,12 +497,12 @@ function Everything(props: Props & Local) {
           key={i}
           id={`die-${i}`}
           value={view.dice?.[i as 0 | 1] ?? [6, 1][i]!}
-          roll={view.rolls}
+          roll={view.rolls + (view.openings ?? 0)}
           position={layout.die(i)}
           size={0.52}
           color={i ? "#c9473a" : "#f4e6bd"}
           pips={i ? "#fff3dc" : "#3a2a1c"}
-          {...(canAct && phase.name === "roll" && { onRoll: () => void act({ type: "roll" }), highlight: true })}
+          {...(canAct && (phase.name === "roll" || phase.name === "start") && { onRoll: () => void act({ type: "roll" }), highlight: true })}
         />
       ))}
 
@@ -468,16 +524,17 @@ function Everything(props: Props & Local) {
           return false;
         }}
       />
-      <Pile count={view.deck} position={layout.deck} scale={0.6} back={CARD_BACK} topId="deck" toy />
+      <Pile count={view.deck} position={layout.deck} scale={0.6} back={CARD_BACK} topId="deck" {...(buying && { kind: "buy", grab: true })} />
       <Label text={`Cards: ${view.deck}`} note="Buy one for wool, grain and stone. Most are guards, and the others bring roads, goods or a secret point." width={1.3} height={0.26} position={plus(layout.deck, [-0.05, 0.02, 0.68])} />
 
       {(["road", "guard"] as const).map((award, i) => {
         const holder = award === "road" ? view.longestRoad : view.biggestGuard;
+        const small = !!holder && holder !== me;
         const at = !holder ? layout.award(i) : holder === me ? layout.ownAward(i) : plus(placeOf(props, layout, holder), inSeat.award(i));
         return (
-          <Thing key={award} id={`award-${award}`} position={at} seconds={1} swing={{ out: 0.5, up: 1.4 }} sound="chime" toy>
-            <Disc radius={holder && holder !== me ? 0.2 : 0.27} height={0.06} color={AWARDS[award].color} face={awardFace(award)} />
-          </Thing>
+          <Token key={`${award} ${small}`} id={`award-${award}`} kind="toy" position={at} seconds={1} sound="chime" solid={{ radius: small ? 0.2 : 0.27, height: 0.06 }}>
+            <Disc radius={small ? 0.2 : 0.27} height={0.06} color={AWARDS[award].color} face={awardFace(award)} />
+          </Token>
         );
       })}
 
@@ -487,14 +544,14 @@ function Everything(props: Props & Local) {
         const at = layout.plate(i);
         return (
           <group key={what}>
-            <Slab size={PLATE_SIZE} thickness={0.05} radius={0.08} color="#c8ae78" face={plateFace(what, count, able)} position={at} />
+            <Slab size={PLATE_SIZE} thickness={0.05} radius={0.08} color="#c8ae78" face={plateFace(what, count, able)} position={at} solid />
             {what === "card" ? (
-              <CardThing id="plate-card" kind="look" position={plus(at, [0, 0.07, -0.02])} scale={0.42} face={CARD_BACK} back={CARD_BACK} grab onTap={() => able && void act({ type: "buy" })} />
+              count > 0 && <CardThing id="plate-card" position={plus(at, [0, 0.08, -0.02])} rotation={FACE_DOWN} scale={0.42} back={CARD_BACK} {...(able && { kind: "buy", grab: true })} />
             ) : (
               count > 0 && (
-                <Thing key={count} id={`plate-${what}`} kind="piece" data={what} position={plus(at, [0, 0.06, 0.06])} {...(able ? { grab: true, onTap: () => place(placing === what ? null : what) } : { toy: true })}>
+                <Token key={count} id={`plate-${what}`} kind={able ? "piece" : "toy"} data={what} position={plus(at, [0, 0.055, 0.06])} solid={solidOf(what, what === "town" ? 1.3 : 1.55)} {...(able && { onTap: () => place(placing === what ? null : what) })}>
                   <Coloured what={what} owner={player(me)} scale={what === "town" ? 1.3 : 1.55} />
-                </Thing>
+                </Token>
               )
             )}
           </group>
@@ -509,11 +566,9 @@ function Everything(props: Props & Local) {
         <Hand
           back={GOODS_BACK}
           cards={[...goodCards(me, mine.goods!, origin), ...secretCards(me, mine.cards!)]}
-          onTap={({ data }) => {
-            if (typeof data !== "string") return look((data as { card: Card }).card);
-            if (phase.name === "discard" && canAct) setOpen({ kind: "discard" });
-            else if (trading) setOpen({ kind: "trade", start: giving(data as Good) });
-          }}
+          onTap={({ id, data }) => look(typeof data === "string" ? { id, good: data as Good } : { id, ...(data as { card: Card }) })}
+          accepts={(item) => buying && item.kind === "buy"}
+          onDrop={() => act({ type: "buy" })}
         />
       )}
     </>
@@ -540,11 +595,11 @@ function Rolled({ view }: { view: View }) {
 const Coloured = ({ what, owner, scale }: { what: Piece; owner: PlayerInfo; scale: number }) => <Model what={what} color={useColor(owner.color)} scale={scale} />;
 
 /** A piece on the board. It is only a toy. */
-function Built({ id, what, owner, scale, position, rotation = [0, 0, 0], from }: { id: string; what: Piece; owner: PlayerInfo; scale: number; position: Vec3; rotation?: Vec3; from: Vec3 }) {
+function Built({ id, what, owner, scale, position, rotation = [0, 0, 0], from }: { id: string; what: Piece; owner: PlayerInfo; scale: number; position: Vec3; rotation?: Vec3; from?: Vec3 }) {
   return (
-    <Thing id={id} position={position} rotation={rotation} from={from} seconds={0.75} swing={{ out: 0, up: 1.1 }} sound="place" toy>
+    <Token id={id} kind="toy" position={position} turn={rotation[1]} {...(from && { from })} seconds={0.75} solid={solidOf(what, scale)}>
       <Coloured what={what} owner={owner} scale={scale} />
-    </Thing>
+    </Token>
   );
 }
 
@@ -553,9 +608,11 @@ function Seat({ view, id, info, place, layout, me }: Props & { id: string; info:
   const color = useColor(info.color);
   const seat = view.seats[id]!;
   const at = (offset: Vec3) => plus(place, offset);
-  const acting = view.phase.name === "found" ? view.founding[0] === id : view.phase.name === "discard" ? id in view.phase.owes : view.actor === id;
+  const { phase } = view;
+  const thrown = phase.name === "start" ? phase.throws[id] : undefined;
+  const acting = phase.name === "start" ? phase.rolling.includes(id) && !thrown : view.phase.name === "found" ? view.founding[0] === id : view.phase.name === "discard" ? id in view.phase.owes : view.actor === id;
   const reply = view.replies[id];
-  const says = reply ? (reply.kind === "yes" ? "Yes!" : reply.kind === "no" ? "No" : `${goodsText(reply.give)} for ${goodsText(reply.want)}?`) : null;
+  const says = reply ? (reply.kind === "yes" ? "Yes!" : reply.kind === "no" ? "No" : `${dealText(reply.give, reply.want)}?`) : thrown ? `Threw ${thrown[0] + thrown[1]}` : null;
   const gap = (from: (i: number, count: number) => Vec3, count: number) => from(1, count)[0] - from(0, count)[0];
   const [goods, secrets] = [seat.count, seat.cardCount];
   return (
@@ -584,11 +641,11 @@ function Seat({ view, id, info, place, layout, me }: Props & { id: string; info:
         arriving={{ from: "deck" }}
       />
       {goods > 0 && <Label text={`${goods}`} width={0.42} height={0.24} color={INK} background={PAPER} position={at([0.32, 0.03, 0.47])} />}
-      {says && view.actor !== id && (
-        <Label text={says} width={Math.min(SEAT.width, 0.6 + says.length * 0.13)} height={0.34} radius={0.17} color={INK} background={reply!.kind === "yes" ? "#bfe8a8" : reply!.kind === "no" ? "#e9b3a8" : "#ffe28a"} position={at([0, 0.3, 0.42])} />
+      {says && (thrown || view.actor !== id) && (
+        <Label text={says} width={Math.min(SEAT.width, 0.6 + says.length * 0.13)} height={0.34} radius={0.17} color={INK} background={reply?.kind === "yes" ? "#bfe8a8" : reply?.kind === "no" ? "#e9b3a8" : "#ffe28a"} position={at([0, 0.3, 0.42])} />
       )}
       {id === view.actor && view.offer && id !== me && (
-        <Label text={`${goodsText(view.offer.give)} for ${goodsText(view.offer.want)}?`} width={SEAT.width} height={0.36} radius={0.18} color={INK} background="#ffe28a" position={at([0, 0.3, 0.42])} />
+        <Label text={`${dealText(view.offer.give, view.offer.want)}?`} width={SEAT.width} height={0.36} radius={0.18} color={INK} background="#ffe28a" position={at([0, 0.3, 0.42])} />
       )}
     </>
   );

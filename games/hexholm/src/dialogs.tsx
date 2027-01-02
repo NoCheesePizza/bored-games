@@ -20,6 +20,13 @@ export const GoodsRow = ({ goods }: { goods: Bag }) => (
   </span>
 );
 
+/** Both sides of a deal. */
+const Swapped = ({ give, want }: { give: Bag; want: Bag }) => (
+  <>
+    {countGoods(give) > 0 ? <GoodsRow goods={give} /> : "nothing"} {countGoods(want) > 0 ? <>for <GoodsRow goods={want} /></> : "as a gift"}
+  </>
+);
+
 const GoodName = ({ good, children }: { good: Good; children?: ReactNode }) => (
   <span style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem", minWidth: 0 }}>
     <span style={{ color: GOOD_LOOK[good].bright, width: "1.4rem", textAlign: "center" }}>
@@ -46,19 +53,23 @@ export function TradeDialog({ view, me, start, actor, act, onClose }: {
   const [swap, setSwap] = useState(start);
   const mine = view.seats[me]!.goods!;
   const { give, want } = split(swap);
-  const both = countGoods(give) > 0 && countGoods(want) > 0;
+  const some = countGoods(give) + countGoods(want) > 0;
   const acting = view.actor === me;
   const withOthers = view.actor === view.turn;
   const rates = Object.fromEntries(GOODS.map((good) => [good, rateOf(view, me, good)])) as Bag;
   const whole = GOODS.every((good) => give[good] % rates[good] === 0);
   const swaps = GOODS.reduce((sum, good) => sum + give[good] / rates[good], 0);
-  const supply = acting && both && whole && swaps === countGoods(want) && covers(view.supply, want);
+  const supply = acting && some && whole && swaps > 0 && swaps === countGoods(want) && covers(view.supply, want);
   const swapAll = async () => {
     onClose();
     const gives = GOODS.flatMap((good) => Array.from({ length: give[good] / rates[good] }, () => good));
     for (const [i, take] of listGoods(want).entries()) if (!(await act({ type: "market", give: gives[i]!, take }))) return;
   };
-  const sum = !both ? "Use − for what you give, and + for what you want." : `You give ${goodsText(give)} for ${goodsText(want)}.`;
+  const sum = !some
+    ? "Use − for what you give, and + for what you want."
+    : countGoods(give) === 0
+      ? `You ask for ${goodsText(want)}, and give nothing now. Maybe you owe them a favour.`
+      : countGoods(want) === 0 ? `You give away ${goodsText(give)}. Maybe they owe you a favour.` : `You give ${goodsText(give)} for ${goodsText(want)}.`;
   return (
     <Dialog title={acting ? "Trade" : `A deal for ${actor.name}`} onClose={onClose}>
       <div style={{ display: "grid", gap: "0.45rem" }}>
@@ -72,7 +83,7 @@ export function TradeDialog({ view, me, start, actor, act, onClose }: {
               label={good}
               value={swap[good]}
               least={-mine[good]}
-              most={9}
+              most={19}
               show={(n) => <span className={n === 0 ? "bg-muted" : undefined}>{n === 0 ? "–" : n < 0 ? `give ${-n}` : `get ${n}`}</span>}
               onChange={(n) => setSwap((now) => ({ ...now, [good]: n }))}
             />
@@ -87,7 +98,7 @@ export function TradeDialog({ view, me, start, actor, act, onClose }: {
           <Button
             kind="primary"
             icon={acting ? faBullhorn : faHandHoldingHand}
-            disabled={!both}
+            disabled={!some}
             onClick={() => {
               onClose();
               void act({ type: acting ? "offer" : "propose", give, want });
@@ -119,7 +130,7 @@ export function AnswersDialog({ view, player, act, onClose }: { view: View; play
     <Dialog title="Answers" onClose={onClose}>
       {view.offer && (
         <p style={PLAIN}>
-          You offer <GoodsRow goods={view.offer.give} /> for <GoodsRow goods={view.offer.want} />
+          You offer <Swapped give={view.offer.give} want={view.offer.want} />
         </p>
       )}
       {view.order
@@ -133,7 +144,7 @@ export function AnswersDialog({ view, player, act, onClose }: { view: View; play
                 <strong style={{ color: player(id).color }}>{player(id).name}</strong>{" "}
                 {!reply ? (view.offer ? "is thinking" : "has nothing to say") : reply.kind === "yes" ? "says yes" : reply.kind === "no" ? "says no" : (
                   <>
-                    gives <GoodsRow goods={reply.give} /> for <GoodsRow goods={reply.want} />
+                    gives <Swapped give={reply.give} want={reply.want} />
                   </>
                 )}
               </span>

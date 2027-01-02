@@ -111,7 +111,7 @@ export const numberPlace = (size: Size, tile: number): Vec3 => {
 };
 export const banditPlace = (size: Size, tile: number): Vec3 => {
   const { x, z } = GRIDS[size].middles[tile]!;
-  return [x * RADIUS[size], TILE_HEIGHT, (z - 0.3) * RADIUS[size]];
+  return [x * RADIUS[size], TILE_HEIGHT, (z - 0.42) * RADIUS[size]];
 };
 /** In the sea in front of a harbour, and the way out there. */
 export const portPlace = (size: Size, edge: number): { at: Vec3; out: [number, number] } => {

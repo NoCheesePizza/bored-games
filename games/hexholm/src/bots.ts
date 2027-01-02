@@ -1,7 +1,7 @@
 import { withBots, type BotLevel, type BotSeat, type PlayerId, type Random } from "@bored/engine";
 import { chances, GOODS, GRIDS } from "./map.js";
 import {
-  COSTS, covers, emptyBag, foundingSpots, hexholm, HAND_LIMIT, isFree, LONGEST_ROAD, BIGGEST_GUARD, neighboursOf, piecesLeft, rateOf, roadLength, roadSpots,
+  COSTS, countGoods, covers, emptyBag, foundingSpots, hexholm, HAND_LIMIT, isFree, LONGEST_ROAD, BIGGEST_GUARD, neighboursOf, piecesLeft, rateOf, roadLength, roadSpots,
   spotsFor, townSpots, type Action, type Bag, type Board, type Config, type Deal, type Piece, type View,
 } from "./rules.js";
 
@@ -31,6 +31,9 @@ export interface Taste {
   /** For room to grow around a first village, and for what the bandit keeps others from making. */
   room: number;
   harm: number;
+  /** What an offer has to bring to be worth asking, and how much it minds what the others gain from it. */
+  matters: number;
+  spite: number;
 }
 interface Habits extends Taste {
   /** How far off its judgement can be, in points. */
@@ -45,6 +48,10 @@ interface Habits extends Taste {
   remembers: boolean;
   /** Whether it goes after whoever is ahead, and stops trading with somebody about to win. */
   watches: boolean;
+  /** Whether it plans both first villages together, and where their roads could lead. */
+  plans: boolean;
+  /** Whether it offers what others could use, also several goods at once. */
+  deals: boolean;
 }
 
 type Seated = BotSeat<View, Config>;
@@ -274,7 +281,65 @@ function threat({ view, me, habits, goal }: Mind, player: PlayerId): number {
   return Math.max(0.3, 1 + (points - view.seats[me]!.points) * 0.15) * (points >= goal - 2 ? 2 : 1);
 }
 
+/** What a corner brings in, for somebody who may have another village already. */
+const settleAt = (board: Board, income: number[], rates: number[], corner: number): number => speedOf(plus(income, harvestAt(board, corner)), ratesWith(board, rates, corner));
+const firstGoods = (board: Board, corner: number): number[] => {
+  const goods = [0, 0, 0, 0, 0];
+  for (const i of GRIDS[board.size].corners[corner]!.tiles) if (board.tiles[i]!.land !== "barren") ++goods[GOODS.indexOf(board.tiles[i]!.land as (typeof GOODS)[number])]!;
+  return goods;
+};
+const topOf = <T>(items: readonly T[], count: number, score: (item: T) => number): T[] =>
+  items.map((item) => ({ item, value: score(item) })).sort((a, b) => b.value - a.value).slice(0, count).map(({ item }) => item);
+
+/** How good it is to have these two villages, with the best road next to the second one. */
+function bestPair(mind: Mind, board: Board, second: number): { score: number; road: number } {
+  const { me, habits, view } = mind;
+  const after = withPiece(board, me, "village", second);
+  const goods = firstGoods(board, second);
+  const top = best(GRIDS[board.size].corners[second]!.edges.filter((edge) => board.roads[edge] === undefined), (edge) => worth(lookAt(withPiece(after, me, "road", edge), mind, habits), goods, habits, view.order.length))!;
+  return { score: top.score, road: top.item };
+}
+
+/** Chooses a first village by what the two could do together, after the others have taken the places they like. */
+function* plant(mind: Mind): Generator<void, Action, void> {
+  const { view, me, noise } = mind;
+  const spots = foundingSpots(view);
+  const income = incomeOf(view, me);
+  const rates = ratesOf(view, me);
+  if (countVillages(view, me) > 0) {
+    const options: { at: number; score: number }[] = [];
+    for (const at of topOf(spots, 12, (corner) => settleAt(view, income, rates, corner))) {
+      options.push({ at, score: bestPair(mind, view, at).score + noise() });
+      yield;
+    }
+    return { type: "build", what: "village", at: best(options, ({ score }) => score)!.item.at };
+  }
+  const next = view.founding.indexOf(me, 1);
+  const between = view.founding.slice(1, next).filter((id) => id !== me);
+  const options: { at: number; score: number }[] = [];
+  for (const at of topOf(spots, 10, (corner) => settleAt(view, income, rates, corner))) {
+    let board = withPiece(view, me, "village", at);
+    for (const id of between) {
+      const [theirs, their] = [incomeOf(board, id), ratesOf(board, id)];
+      const taken = best(foundingSpots(board), (corner) => settleAt(board, theirs, their, corner));
+      if (taken) board = withPiece(board, id, "village", taken.item);
+    }
+    const [mine, rate] = [incomeOf(board, me), ratesOf(board, me)];
+    const seconds = topOf(foundingSpots(board), 4, (corner) => settleAt(board, mine, rate, corner)).map((corner) => bestPair(mind, board, corner).score).sort((a, b) => b - a);
+    // The best place may be gone by then, after all.
+    options.push({ at, score: 0.7 * seconds[0]! + 0.3 * (seconds[1] ?? seconds[0]!) + noise() });
+    yield;
+  }
+  return { type: "build", what: "village", at: best(options, ({ score }) => score)!.item.at };
+}
+
 function* found(mind: Mind): Generator<void, Action, void> {
+  if (mind.habits.plans && mind.view.phase.name === "found") {
+    const { village } = mind.view.phase;
+    if (village === null) return yield* plant(mind);
+    if (countVillages(mind.view, mind.me) > 1)
+      return { type: "build", what: "road", at: best(spotsFor(mind.view, mind.me, "road"), (edge) => worth(lookAt(withPiece(mind.view, mind.me, "road", edge), mind, mind.habits), mind.goods, mind.habits, mind.view.order.length))!.item };
+  }
   const { view, me, habits, noise } = mind;
   const { corners, edges } = GRIDS[view.size];
   const income = incomeOf(view, me);
@@ -344,14 +409,62 @@ function gain(mind: Mind, give: number[], want: number[], other: PlayerId): numb
 const one = (i: number, count = 1) => GOODS.map((_, j) => (i === j ? count : 0));
 const sameDeal = (a: Deal, b: Deal) => GOODS.every((good) => a.give[good] === b.give[good] && a.want[good] === b.want[good]);
 
-/** A swap that does less than this is not worth asking everyone for. */
-const MATTERS = 0.18;
+const pairsOf = indexes.flatMap((a) => indexes.filter((b) => b > a).map((b) => plus(one(a), one(b))));
+/** What somebody might give or ask for at once. */
+const BUNDLES = [...indexes.map((i) => one(i)), ...indexes.map((i) => one(i, 2)), ...pairsOf];
+const overlaps = (a: number[], b: number[]) => a.some((n, i) => n > 0 && b[i]! > 0);
+
+/** How likely somebody is to take a deal, and what it would bring them, by what is known about them. */
+function reader(mind: Mind, other: PlayerId): (gets: number[], gives: number[]) => { chance: number; gain: number } {
+  const { view, goal, habits } = mind;
+  const outlook = lookAt(view, { view, me: other, goal }, habits);
+  const goods = goodsOf(mind, other);
+  const now = worth(outlook, goods, habits, view.order.length);
+  return (gets, gives) => {
+    const able = gives.reduce((chance, n, i) => (n === 0 ? chance : chance * Math.max(0, Math.min(1, goods[i]! - n + 1))), 1);
+    if (able < 0.1) return { chance: 0, gain: 0 };
+    const gain = worth(outlook, plus(plus(goods, gives, -1).map((n) => Math.max(0, n)), gets), habits, view.order.length) - now;
+    return { chance: able / (1 + Math.exp((0.1 - gain) / 0.07)), gain };
+  };
+}
+
+/** The offer that brings the most, by what the others would probably say to it. */
+function bestDeal(mind: Mind, others: PlayerId[], allowed: (give: number[], want: number[]) => boolean = () => true): { give: number[]; want: number[]; score: number } | null {
+  const { goods, habits } = mind;
+  const now = mind.judge(goods);
+  const able = BUNDLES.filter((give) => give.every((n, i) => n <= goods[i]!));
+  const good = able.flatMap((give) =>
+    BUNDLES.flatMap((want) => {
+      if (overlaps(give, want) || !allowed(give, want)) return [];
+      const better = mind.judge(plus(plus(goods, give, -1), want)) - now;
+      return better < habits.matters ? [] : [{ give, want, better }];
+    }),
+  );
+  if (good.length === 0) return null;
+  const readers = others.map((id) => reader(mind, id));
+  const top = best(topOf(good, 60, ({ better }) => better), ({ give, want, better }) => {
+    let nobody = 1;
+    let most = 0;
+    for (const read of readers) {
+      const { chance, gain } = read(give, want);
+      nobody *= 1 - chance;
+      most = Math.max(most, gain * chance);
+    }
+    return better * (1 - nobody) - habits.spite * most;
+  });
+  return top && top.score > habits.matters * 0.4 ? { ...top.item, score: top.score } : null;
+}
+
 /** An offer that helps, and that somebody might say yes to. */
 function bestOffer(mind: Mind): Deal | null {
   const { view, me, goods, habits } = mind;
   if (view.offered.length >= habits.offers) return null;
   const others = view.order.filter((id) => id !== me && view.seats[id]!.count > 0 && !(habits.watches && view.seats[id]!.points >= mind.goal - 2));
   if (others.length === 0) return null;
+  if (habits.deals) {
+    const top = bestDeal(mind, others, (give, want) => !view.offered.some((old) => sameDeal(old, { give: bagFrom(give), want: bagFrom(want) })));
+    return top && { give: bagFrom(top.give), want: bagFrom(top.want) };
+  }
   const now = mind.judge(goods);
   const deals = indexes.flatMap((g) =>
     indexes.flatMap((w) => {
@@ -363,7 +476,7 @@ function bestOffer(mind: Mind): Deal | null {
         if (goods[g]! < count) return [];
         const better = mind.judge(plus(plus(goods, one(g, count), -1), one(w))) - now;
         const deal: Deal = { give: bagFrom(one(g, count)), want: bagFrom(one(w)) };
-        if (better < MATTERS || view.offered.some((old) => sameDeal(old, deal))) return [];
+        if (better < habits.matters || view.offered.some((old) => sameDeal(old, deal))) return [];
         return [{ deal, score: better * has + mind.noise() * 0.3 }];
       });
     }),
@@ -378,8 +491,13 @@ function answer(mind: Mind): Action | null {
   if (!offer || !view.waiting.includes(me)) return null;
   const [theirs, wanted] = [listed(offer.give), listed(offer.want)];
   const able = covers(bagFrom(goods), offer.want);
+  if (countGoods(offer.want) === 0) return { type: "answer", offer: offer.id, yes: true };
   if (able && gain(mind, wanted, theirs, actor) + noise() * 0.5 - habits.sloppy * 0.25 > habits.margin) return { type: "answer", offer: offer.id, yes: true };
-  if (habits.haggles) {
+  if (habits.haggles && habits.deals) {
+    // They asked for something, so that has to be part of it, or they would not listen.
+    const top = gain(mind, NOTHING, NOTHING, actor) === -Infinity ? null : bestDeal(mind, [actor], (give) => overlaps(give, wanted));
+    if (top) return { type: "propose", give: bagFrom(top.give), want: bagFrom(top.want) };
+  } else if (habits.haggles) {
     // They want this, so perhaps they give more or something else for it.
     const has = goodsOf(mind, actor);
     const counters = indexes.flatMap((w) =>
@@ -497,6 +615,8 @@ export const makeBot = (id: string, name: string, habits: Habits): BotLevel<View
     const { phase } = view;
     yield;
     switch (phase.name) {
+      case "start":
+        return { type: "roll" };
       case "found":
         return yield* found(mind);
       case "discard":
@@ -522,14 +642,14 @@ export const makeBot = (id: string, name: string, habits: Habits): BotLevel<View
   },
 });
 
-const TASTE: Taste = { speed: 3, patience: 24, card: 0.5, guard: 0.35, road: 0.04, others: 0.35, hand: 0.03, risk: 0.06, eager: 0.3, margin: 0.06, envy: 0.02, room: 0.4, harm: 0.04 };
+const TASTE: Taste = { speed: 3, patience: 24, card: 0.5, guard: 0.35, road: 0.04, others: 0.35, hand: 0.03, risk: 0.06, eager: 0.3, margin: 0.06, envy: 0.02, room: 0.4, harm: 0.04, matters: 0.18, spite: 0 };
 
 /** Found by letting bots with slightly different tastes play each other, thousands of times. */
 const TUNED: Taste = { ...TASTE, speed: 2.33, patience: 15.9, card: 0.85, guard: 0.356, road: 0.0482, others: 0.31, room: 0.165, harm: 0.0326 };
 export const LEVELS = {
-  easy: { ...TASTE, sloppy: 1.2, reach: 2, offers: 1, haggles: false, remembers: false, watches: false },
-  medium: { ...TASTE, sloppy: 0.35, reach: 2, offers: 1, haggles: false, remembers: false, watches: true },
-  hard: { ...TUNED, sloppy: 0, reach: 3, offers: 2, haggles: true, remembers: true, watches: true },
+  easy: { ...TASTE, sloppy: 1.2, reach: 2, offers: 1, haggles: false, remembers: false, watches: false, plans: false, deals: false },
+  medium: { ...TASTE, sloppy: 0.35, reach: 2, offers: 1, haggles: false, remembers: false, watches: true, plans: false, deals: false },
+  hard: { ...TUNED, spite: 0.3, matters: 0.12, sloppy: 0, reach: 3, offers: 3, haggles: true, remembers: true, watches: true, plans: true, deals: true },
 } satisfies Record<string, Habits>;
 
 export const hexholmWithBots = withBots(hexholm, [makeBot("easy", "Easy", LEVELS.easy), makeBot("medium", "Medium", LEVELS.medium), makeBot("hard", "Hard", LEVELS.hard)]);

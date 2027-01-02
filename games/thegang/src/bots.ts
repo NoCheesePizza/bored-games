@@ -15,8 +15,17 @@ interface Habits {
   place: number;
   /** Whether it also looks at the order of the chips, in this round and the ones before. */
   remembers: boolean;
-  /** Whether it takes chips that others have, and uses specialists. */
+  /** Whether it uses specialists. */
   bold: boolean;
+  /** How much it reads into every chip that somebody chose in this round, also if they do not have it any more. */
+  claims: number;
+  /** How much better another chip has to be than the one it has. Without it, bots never sit still. */
+  keep: number;
+  /** What taking a chip from someone has to be worth at least, and how much more at most. */
+  shy: number;
+  wavers: number;
+  /** How much more with every chip that it took from others in this round, or two sure bots would go on forever. */
+  tires: number;
 }
 
 type Seated = BotSeat<View, Config>;
@@ -212,6 +221,8 @@ function* imagine(asked: Seated, now: Table, habits: Habits, random: Random): Ge
     rounds.push({ chips, blur: BLUR[past - 1]!, table: yield* tableFor(view.shared.slice(0, SHARED[past - 1]), view.seats[me]!.cards, asked) });
   }
   const held = view.chips[round - 1]!;
+  /** What everyone said about their hand by the chips they chose. The last word counts most, and a leftover chip says nothing. */
+  const said = order.map((id) => view.takes.filter((take) => take.player === id && (take.from !== null || take.free > 1)).slice(-3).map(({ stars }, i, all) => ({ star: stars - 1, weight: habits.claims * 0.5 ** (all.length - 1 - i) })));
   const holders = held.flatMap((id) => (id ? [order.indexOf(id)] : []));
   if (habits.remembers && holders.length > 1) rounds.push({ chips: holders, blur: BLUR_NOW, table: now });
   const seats = order.map((id, seat): Seat => {
@@ -254,6 +265,10 @@ function* imagine(asked: Seated, now: Table, habits: Habits, random: Random): Ge
       const own = seats[seat]!.quality[r]![pocket]!;
       if (at > 0) total -= Math.log1p(Math.exp((seats[chips[at - 1]!]!.quality[r]![deal[chips[at - 1]!]!]! - own) / blur));
       if (at < chips.length - 1) total -= Math.log1p(Math.exp((own - seats[chips[at + 1]!]!.quality[r]![deal[chips[at + 1]!]!]!) / blur));
+    }
+    if (habits.claims > 0 && said[seat]!.length > 0) {
+      const own = Math.min(0.98, Math.max(0.02, seats[seat]!.quality[rounds.length]![pocket]!));
+      for (const { star, weight } of said[seat]!) total += weight * (star * Math.log(own) + (count - 1 - star) * Math.log(1 - own));
     }
     const star = held.indexOf(order[seat]!);
     if (star >= 0) {
@@ -375,13 +390,6 @@ function guess(view: View, me: PlayerId, { seats, deals }: Imagined, random: Ran
   return votes[me] === answer ? null : { type: "guess", scan, answer };
 }
 
-/** What taking a chip from someone has to be worth at least, and how much more at most. */
-const RELUCTANCE = [0.08, 0.5] as const;
-/** How much more with every time a chip was taken in this round, or two sure bots would go on forever. */
-const FATIGUE = 0.07;
-/** How much better another chip has to be than the one it has. Without it, bots never sit still. */
-const KEEP = 0.12;
-
 function* choose(seat: Seated, habits: Habits, random: Random): Generator<void, Action | null, void> {
   const { view, me } = seat;
   const { phase, round } = view;
@@ -405,20 +413,21 @@ function* choose(seat: Seated, habits: Habits, random: Random): Generator<void, 
   const chips = view.chips[round - 1]!;
   const mine = chips.indexOf(me);
   const isFull = chips.every((owner) => owner !== null);
-  if (mine >= 0 && (view.dark.includes(mine + 1) || !habits.bold)) return isFull ? ready : null;
+  if (mine >= 0 && view.dark.includes(mine + 1)) return isFull ? ready : null;
 
   // The same each time it looks at the same cards, or it would keep changing its mind.
   const mood = seededRandom([...pocket, ...view.shared, me].join().split("").reduce((seed, letter) => (seed * 31 + letter.charCodeAt(0)) >>> 0, view.deal));
   const slip = habits.sloppy * (mood.int(2001) / 1000 - 1);
   const chances = places(imagined, quality(table, pocket.map(cardCode), view.muscle === me) + slip);
   const expected = chances.reduce((sum, chance, place) => sum + chance * place, 0);
+  const grabs = view.takes.filter(({ player, from }) => player === me && from !== null).length;
   const likes = chips.map((owner, place) => {
     // Close is better than far, and decides if nothing else does.
     const like = chances[place]! - 0.05 * Math.abs(place - expected);
-    if (place === mine) return like + KEEP;
+    if (place === mine) return like + habits.keep;
     if (owner === null) return like;
-    if (!habits.bold || view.dark.includes(place + 1)) return -Infinity;
-    return like - RELUCTANCE[0] - FATIGUE * view.grabs - (RELUCTANCE[1] * random.int(1000)) / 1000;
+    if (view.dark.includes(place + 1)) return -Infinity;
+    return like - habits.shy - habits.tires * grabs - (habits.wavers * random.int(1000)) / 1000;
   });
   const best = likes.indexOf(Math.max(...likes));
   if (best !== mine) return { type: "take", stars: best + 1 };
@@ -426,14 +435,18 @@ function* choose(seat: Seated, habits: Habits, random: Random): Generator<void, 
   return (habits.bold && help(view, me, table, imagined, chances)) || ready;
 }
 
-const bot = (id: string, name: string, habits: Habits): BotLevel<View, Action, Config> => ({
+export const makeBot = (id: string, name: string, habits: Habits): BotLevel<View, Action, Config> => ({
   id,
   name,
   choose: (seat) => choose(seat, habits, quickRandom(seat.random)),
 });
 
-export const thegangWithBots = withBots(thegang, [
-  bot("easy", "Easy", { sloppy: 0.2, steps: 1500, place: 0, remembers: false, bold: false }),
-  bot("medium", "Medium", { sloppy: 0.15, steps: 4000, place: 0.7, remembers: false, bold: true }),
-  bot("hard", "Hard", { sloppy: 0, steps: 8000, place: 0.35, remembers: true, bold: true }),
-]);
+/** Whole games, among themselves and with somebody who takes chips like a person, decided the numbers. */
+const SWAPS = { keep: 0.08, shy: 0.08, tires: 0.2 };
+export const LEVELS = {
+  easy: { ...SWAPS, claims: 0.15, wavers: 0.4, sloppy: 0.25, steps: 1500, place: 0.2, remembers: false, bold: false },
+  medium: { ...SWAPS, claims: 0.4, wavers: 0.2, sloppy: 0.12, steps: 4000, place: 0.35, remembers: true, bold: true },
+  hard: { ...SWAPS, claims: 0.8, wavers: 0.05, sloppy: 0, steps: 8000, place: 0.35, remembers: true, bold: true },
+} satisfies Record<string, Habits>;
+
+export const thegangWithBots = withBots(thegang, [makeBot("easy", "Easy", LEVELS.easy), makeBot("medium", "Medium", LEVELS.medium), makeBot("hard", "Hard", LEVELS.hard)]);

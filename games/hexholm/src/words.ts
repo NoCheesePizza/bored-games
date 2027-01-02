@@ -1,10 +1,13 @@
 import { GOODS, type Good } from "./map.js";
-import { emptyBag, type Bag, type News } from "./rules.js";
+import { countGoods, emptyBag, type Bag, type News } from "./rules.js";
 import { AWARDS, CARD_LOOK } from "./look.js";
 
 export const join = (parts: readonly string[]): string => (parts.length < 2 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`);
 /** Such as "2 wool and 1 clay". */
 export const goodsText = (goods: Bag): string => join(GOODS.flatMap((good) => (goods[good] > 0 ? [`${goods[good]} ${good}`] : []))) || "nothing";
+/** What somebody offers, such as "2 wool for 1 clay". A gift or a favour has only one side. */
+export const dealText = (give: Bag, want: Bag): string =>
+  countGoods(want) === 0 ? `${goodsText(give)} as a gift` : countGoods(give) === 0 ? `nothing for ${goodsText(want)}` : `${goodsText(give)} for ${goodsText(want)}`;
 export const only = (good: Good, count = 1): Bag => ({ ...emptyBag(), [good]: count });
 
 const A: Record<"road" | "village" | "town", string> = { road: "a road", village: "a village", town: "a town" };
@@ -15,16 +18,22 @@ export function newsText(news: News, me: string | null, nameOf: (id: string) => 
   const who = mine ? "You" : nameOf(news.player);
   const them = (id: string) => (id === me ? "you" : nameOf(id));
   switch (news.kind) {
+    case "first":
+      return `${who} threw ${news.dice[0] + news.dice[1]}.`;
+    case "tie":
+      return `${join(news.players.map((id) => (id === me ? "You" : nameOf(id))))} threw the same, and throw again.`;
+    case "starts":
+      return `${who} threw ${news.dice[0] + news.dice[1]}, the most, and ${mine ? "go" : "goes"} first.`;
     case "roll": {
       const sum = news.dice[0] + news.dice[1];
-      if (sum === 7) return `${who} threw a 7. The bandit is coming!`;
+      if (sum === 7) return `${who} threw a 7. Robin the outlaw is coming!`;
       const got = Object.entries(news.gains).sort(([a], [b]) => Number(b === me) - Number(a === me)).map(([id, goods]) => `${id === me ? "you get" : `${nameOf(id)} gets`} ${goodsText(goods)}`);
       const short = news.short.length > 0 ? ` There was not enough ${join(news.short)}.` : "";
       return `${who} threw ${sum}: ${got.length > 0 ? got.join(", ") : "nobody gets anything"}.${short}`;
     }
     case "bandit":
-      if (!news.victim) return `${who} moved the bandit.`;
-      return `${who} moved the bandit and stole ${news.good ? `1 ${news.good}` : "a card"} from ${them(news.victim)}.`;
+      if (!news.victim) return `${who} moved Robin.`;
+      return `${who} moved Robin and stole ${news.good ? `1 ${news.good}` : "a card"} from ${them(news.victim)}.`;
     case "build":
       return `${who} built ${A[news.what]}.`;
     case "buy":
@@ -34,6 +43,8 @@ export function newsText(news: News, me: string | null, nameOf: (id: string) => 
       return `${who} played ${CARD_LOOK[news.card].name}${extra}.`;
     }
     case "trade":
+      if (countGoods(news.want) === 0) return `${who} gave ${them(news.with)} ${goodsText(news.give)}, as a gift.`;
+      if (countGoods(news.give) === 0) return `${news.with === me ? "You" : nameOf(news.with)} gave ${mine ? "you" : nameOf(news.player)} ${goodsText(news.want)}, as a favour.`;
       return `${who} gave ${them(news.with)} ${goodsText(news.give)} for ${goodsText(news.want)}.`;
     case "market":
       return `${who} swapped ${news.count} ${news.give} for 1 ${news.take}.`;

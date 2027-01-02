@@ -6,18 +6,22 @@ export interface Prefs {
   muted: boolean;
   /** Draws 3D tables with less detail, for slower devices. */
   simpleGraphics: boolean;
+  /** How fast cards are dealt and drawn, in every game. */
+  drawSpeed: DrawSpeed;
   /** The last game this person chose for a room. */
   game: string;
   /** The looks they chose for each game. See `looks` in `GameUI`. */
   looks: Record<string, Looks>;
 }
 
+export const DRAW_SPEEDS = ["slow", "normal", "fast"] as const;
+export type DrawSpeed = (typeof DRAW_SPEEDS)[number];
 export type Looks = Record<string, string>;
 
-const START: Prefs = { name: "", muted: false, simpleGraphics: false, game: "", looks: {} };
+const START: Prefs = { name: "", muted: false, simpleGraphics: false, drawSpeed: "normal", game: "", looks: {} };
 const keyOf = (key: keyof Prefs) => `bored-games:${key}`;
 const listeners = new Set<() => void>();
-let prefs: Prefs = { ...START, name: read("name") ?? "", muted: read("muted") === "yes", simpleGraphics: read("simpleGraphics") === "yes", game: read("game") ?? "", looks: readLooks() };
+let prefs: Prefs = { ...START, name: read("name") ?? "", muted: read("muted") === "yes", simpleGraphics: read("simpleGraphics") === "yes", drawSpeed: DRAW_SPEEDS.find((speed) => speed === read("drawSpeed")) ?? START.drawSpeed, game: read("game") ?? "", looks: readLooks() };
 
 function read(key: keyof Prefs): string | null {
   try {

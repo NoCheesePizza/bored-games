@@ -12,7 +12,7 @@ const some = (goods: Partial<Bag>): Bag => ({ ...emptyBag(), ...goods });
 const plenty = some({ timber: 3, clay: 3, wool: 3, grain: 3, stone: 3 });
 
 /** A game where a starts. `throws` are the dice to come. */
-function table({ count = 3, seed = 1, goal = 10 } = {}) {
+function table({ count = 3, seed = 1, goal = 10, opening = false } = {}) {
   const random = seededRandom(seed);
   const throws: number[] = [];
   const timers = new Map<string, number>();
@@ -23,6 +23,12 @@ function table({ count = 3, seed = 1, goal = 10 } = {}) {
     clearTimer: (name: string) => void timers.delete(name),
   };
   const state: State = hexholm.setup(ctx);
+  // Everyone throws in turn, and the first throws the most.
+  if (!opening) {
+    throws.push(6, 6, ...NAMES.slice(1, count).flatMap(() => [1, 1]));
+    for (const id of [...state.order]) hexholm.act(state, id, { type: "roll" }, ctx);
+    state.news = [];
+  }
   const names = [...state.order];
   const act = (player: string, action: Action) => {
     expect(hexholm.activePlayers(state)).toContain(player);
@@ -67,7 +73,7 @@ function table({ count = 3, seed = 1, goal = 10 } = {}) {
     balanced();
   };
   const timer = (name: string) => hexholm.onTimer!(state, name, ctx);
-  return { state, names, act, found, give, roll, view, hold, leave, skip, timer, timers, ctx };
+  return { state, names, act, found, give, roll, view, hold, leave, skip, timer, timers, ctx, throws };
 }
 
 /** After the first villages, when nobody has any goods. */
@@ -139,6 +145,49 @@ describe("the island", () => {
   it("has as many cards as it should", () => {
     expect(table().state.deck).toHaveLength(25);
     expect(table({ count: 5 }).state.deck).toHaveLength(34);
+  });
+});
+
+describe("who goes first", () => {
+  const throwing = (t: ReturnType<typeof table>, player: string, a: number, b: number) => {
+    t.throws.push(a, b);
+    t.act(player, { type: "roll" });
+  };
+  it("is whoever throws the most, in any order, and the others follow clockwise", () => {
+    const t = table({ count: 4, opening: true });
+    expect(hexholm.activePlayers(t.state)).toEqual(["a", "b", "c", "d"]);
+    expect(() => t.act("a", { type: "build", what: "village", at: 3 })).toThrow("who starts");
+    throwing(t, "c", 5, 4);
+    expect(() => hexholm.act(t.state, "a", { type: "end" }, t.ctx)).toThrow("who starts");
+    throwing(t, "a", 1, 2);
+    throwing(t, "d", 4, 4);
+    throwing(t, "b", 2, 2);
+    expect(t.state).toMatchObject({ phase: { name: "found" }, order: ["c", "d", "a", "b"], founding: ["c", "d", "a", "b", "b", "a", "d", "c"], turn: "c", rolls: 0 });
+  });
+  it("is settled by another throw between those with the same", () => {
+    const t = table({ count: 3, opening: true });
+    throwing(t, "a", 5, 5);
+    throwing(t, "b", 1, 2);
+    throwing(t, "c", 4, 6);
+    expect(hexholm.activePlayers(t.state)).toEqual(["a", "c"]);
+    throwing(t, "c", 3, 3);
+    throwing(t, "a", 2, 4);
+    expect(hexholm.activePlayers(t.state)).toEqual(["a", "c"]);
+    throwing(t, "c", 3, 3);
+    throwing(t, "a", 2, 3);
+    expect(t.state.order).toEqual(["c", "a", "b"]);
+  });
+  it("goes on when somebody is skipped or leaves", () => {
+    const t = table({ count: 4, opening: true });
+    throwing(t, "a", 5, 5);
+    throwing(t, "b", 1, 2);
+    t.leave("c");
+    expect(t.state.phase.name).toBe("start");
+    t.throws.push(1, 1);
+    t.skip("d");
+    expect(t.state.order).toEqual(["a", "b", "d"]);
+    t.found();
+    expect(t.state.phase.name).toBe("roll");
   });
 });
 
@@ -498,10 +547,27 @@ describe("trading", () => {
     expect(state.seats[a]!.goods).toEqual(some({ wool: 1, stone: 1 }));
   });
 
-  it("does not allow gifts, or swapping a good for itself", () => {
+  it("can be a gift or a favour", () => {
+    const { a, b, c, state, give, act } = empty();
+    give(a, { wool: 2 });
+    give(b, { clay: 1 });
+    act(a, { type: "offer", give: some({ wool: 1 }), want: some({}) });
+    act(c, { type: "answer", offer: state.offer!.id, yes: true });
+    act(a, { type: "trade", with: c, reply: state.replies[c]!.id });
+    expect(state.seats[c]!.goods).toEqual(some({ wool: 1 }));
+    act(a, { type: "offer", give: some({}), want: some({ clay: 1 }) });
+    act(b, { type: "answer", offer: state.offer!.id, yes: true });
+    act(a, { type: "trade", with: b, reply: state.replies[b]!.id });
+    expect(state.seats[a]!.goods).toEqual(some({ wool: 1, clay: 1 }));
+    act(c, { type: "propose", give: some({ wool: 1 }), want: some({}) });
+    act(a, { type: "trade", with: c, reply: state.replies[c]!.id });
+    expect(state.seats[a]!.goods).toEqual(some({ wool: 2, clay: 1 }));
+  });
+
+  it("needs something to trade, and does not swap a good for itself", () => {
     const { a, give, act } = empty();
     give(a, { wool: 2 });
-    expect(() => act(a, { type: "offer", give: some({ wool: 1 }), want: some({}) })).toThrow("Both sides");
+    expect(() => act(a, { type: "offer", give: some({}), want: some({}) })).toThrow("Choose what");
     expect(() => act(a, { type: "offer", give: some({ wool: 2 }), want: some({ wool: 1 }) })).toThrow("same good");
   });
 
@@ -654,6 +720,7 @@ describe("skipping and leaving", () => {
 
 it("runs in a real session and never shows hands to the others", () => {
   const session = new GameSession(hexholm, { players: NAMES.slice(0, 3), config: { goal: 10 }, random: seededRandom(5) });
+  for (let active = session.snapshot(null).active; (session.snapshot(null).view as View).phase.name === "start"; active = session.snapshot(null).active) session.act(active[0]!, { type: "roll" });
   const first = (session.snapshot(null).view as View).founding[0]!;
   session.act(first, { type: "build", what: "village", at: 3 });
   const seats = (session.snapshot("a").view as View).seats;

@@ -12,13 +12,13 @@ is in [AGENTS.md](../../AGENTS.md). `games/lostcities` is a complete example.
 | `Hand` | The player's cards along the bottom of the screen. Players can sort them, and drag them to a drop zone. The one under the mouse grows until it can be read. In `onTap`, show the card with the table's `closeUp`. Give cards a `tag` if their value is hard to see once they overlap. |
 | `Pile` | A deck or discard pile that gets thinner. The top card can be dragged off or tapped, or only played with if it is a `toy`. |
 | `OtherHand` | Another player's cards, face down in a row. They hop under the mouse, and nothing else. `cards` turns them face up for people who are only watching. Say where a card they took comes from with `arriving`. |
-| `CardThing` | One card on the table. It hops a little under the mouse. If there is something to read, show it with the table's `closeUp` in `onTap`. |
+| `CardThing` | One card on the table. It hops a little under the mouse. Tapping one that lies face up shows it from close by, and one that is face down twirls. `onTap` replaces the first, to add buttons with the table's `closeUp`, and follows the second. Let go over nothing, it floats back, and it never bumps into tokens. With `from`, it is drawn slowly (`DRAW_SECONDS`, and each player's own speed), and `wait` deals several one by one (`drawWait`). |
 | `DropZone` | A place that accepts things. `accepts` returns true, false, or the reason why not, which the player sees. Give it a `label` such as "Discard". |
 | `Highlight` | Makes what the player can use now glow, with a bright edge, and leaves the rest of the table as it is. Give each area's place and size, on top of any pile, and its `shape` if it is round or a hexagon. While something is picked, the places that accept it glow instead. |
 | `Ring` | The same around the foot of a piece. `highlight` on a `Piece` draws it. |
 | `LessonHighlight` | `Table` draws it. In a walkthrough, the things, pieces and drop zones whose ids are in the lesson's `focus` glow (cards in the hand rise), and `Highlight` stays out of the way. |
-| `Piece` | A solid piece that can be thrown and knocked over. It returns to its place by itself. |
-| `Thing` | Anything else that should glide when its position changes. `sound` plays when it sets off. |
+| `Piece` | Every token, meeple, coin, chip, house and other solid thing. It can be thrown and knocked over, bumps into others, falls into water, and returns to its place by itself. Give it `solid`, round or a box, if it is made of many parts, `turn` if it does not face forwards, and `from` if it comes from somewhere when it is new. |
+| `Thing` | What `CardThing` is made of, and for a tile of the board that players move. It glides when its position changes, and bumps into nothing. Do not use it for tokens. |
 | `Lamp` | A light that flickers like a flame, and can swing. Only one lamp should have a `shadow`. |
 | `Glow` | A soft pool of light under something, such as a piece to use now. It is only painted, so it can come and go. Real lights must not: the whole table freezes for a moment when their number changes. |
 | `Beacons` | A row of small lamps, such as along a runway. They are always there, and `on` lights them. |
@@ -39,6 +39,7 @@ is in [AGENTS.md](../../AGENTS.md). `games/lostcities` is a complete example.
 | `Die` | A six-sided die, with pips or your own `faces`, that tumbles to the number the rules chose. Throwing it only counts while `onRoll` is set. |
 | `Cutout` | A flat wooden token in the shape of any Font Awesome icon. Goes inside a `Piece` or `Thing`. |
 | `HexTile` | A thick wooden tile with six sides and a flat top edge. `hexPlace` says where it goes, for the grids made by `hexagon` in `@bored/engine`. |
+| `HexBlock` | Lets pieces stand on a `HexTile` and bump into it. |
 | `HexGlow` | Lights up a `HexTile` and makes it tappable. A `DropZone` can glow this way with `hex`. |
 | `hexShore`, `isOffshore` | The `shore` and `open` water of a `sea` around an island of `HexTile`s. |
 | `Dock` | A wooden deck in the water, for everything beside the island. |
@@ -67,8 +68,8 @@ is in [AGENTS.md](../../AGENTS.md). `games/lostcities` is a complete example.
 - **Playing is separate from the game:** throwing a piece around changes nothing. Only a `DropZone` or
   `onTap` sends an action. If the game refuses it, the thing goes back.
 - **Input:** dragging a thing moves it, dragging the table looks around, and pinching or scrolling zooms.
-  Tapping a card in the hand calls `onTap`. Without that, tapping a thing picks it, and then tapping a glowing
-  place puts it there. Double-tapping looks closer.
+  Tapping a card shows it up close, or calls `onTap`, which should show it with buttons to use it. Tapping anything
+  else picks it, and then tapping a glowing place puts it there. Double-tapping looks closer.
 - **Mouse:** cards only react to a real mouse, never to a finger. So hovering is an extra: anything it shows must
   also be there after a tap.
 - **Watching:** things are found by their `id`, so use the same one on every player's table. If a player is watched in

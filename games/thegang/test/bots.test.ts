@@ -53,6 +53,45 @@ it("does better on medium than on easy", () => {
   expect(rate("medium")).toBeGreaterThan(rate("easy") * 1.3);
 }, 60_000);
 
+it.each(["easy", "medium", "hard"])("makes room for a person on %s, and sorts itself out again", (id) => {
+  const config = { mode: "basic" as const };
+  const done = { cases: 0, settled: 0 };
+  for (let seed = 0; seed < 20; ++seed) {
+    const random = seededRandom(seed);
+    const session = new GameSession(game, { players: ["person", "b", "c", "d"], config, random });
+    const chips = () => (session.snapshot(null).view as View).chips[0]!;
+    const settle = () => {
+      for (let turn = 0, idle = 0; idle < 9; ++turn) {
+        const me = ["b", "c", "d"][turn % 3]!;
+        const { view } = session.snapshot(me);
+        const action = (view as View).ready.includes(me) ? null : (decide(level(id), { me, view, config, random }) as Action | null);
+        idle = action ? 0 : idle + 1;
+        if (turn > 400) throw new Error("They never sit still");
+        if (action) session.act(me, action);
+      }
+    };
+    settle();
+    const before = [...chips()];
+    // The chip of whoever says they are the strongest.
+    const stars = before.findLastIndex((owner) => owner !== null) + 1;
+    session.act("person", { type: "take", stars });
+    settle();
+    // If somebody took it back, the person takes what is left.
+    if (chips().includes(null)) {
+      session.act("person", { type: "take", stars: chips().indexOf(null) + 1 });
+      settle();
+    }
+    expect(new Set(chips()).size).toBe(4);
+    // Whoever had the best chip should push the others down, not settle for the worst.
+    if (stars === 4 && before[0] === null) {
+      ++done.cases;
+      done.settled += Number(chips()[0] === before[3]);
+    }
+  }
+  expect(done.cases).toBeGreaterThan(2);
+  expect(done.settled).toBeLessThan(done.cases / 2);
+}, 60_000);
+
 it("answers at once when it has to hurry", () => {
   const session = new GameSession(game, { players: ["a", "b", "c"], config: { mode: "basic" }, random: seededRandom(1) });
   const thinking = level("hard").choose({ me: "a", view: session.snapshot("a").view as View, config: { mode: "basic" }, random: seededRandom(1), hurry: true });

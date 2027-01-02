@@ -95,7 +95,7 @@ Teams are built in too. If a game's rules have `teams`, the room shows a team pi
 share a colour (`player.color`) and stand together in the player list, and `player.team` is the team's number.
 
 There are two kinds of settings. A game's rules are its `settings`, chosen by the host in the room. Personal
-choices for one game are its `looks`. Those for all games, such as sound and simple graphics, are in `src/prefs.ts`. Read
+choices for one game are its `looks`. Those for all games, such as sound, simple graphics and how fast cards are drawn, are in `src/prefs.ts`. Read
 them with `usePrefs()`, and add new ones there and in `PersonalSettings.tsx`.
 
 In a walkthrough, `Board` gets the same props but plays a practice game. Elements with a `data-lesson` that the lesson

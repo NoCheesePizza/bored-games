@@ -1,9 +1,9 @@
 import { seededRandom } from "@bored/engine";
-import { Disc, Dock, hexShore, HexTile, isOffshore, Still, type DockArea, type SeaLook, type TableLight, type Vec3 } from "@bored/table";
+import { Disc, Dock, HexBlock, hexShore, HexTile, isOffshore, Still, type DockArea, type SeaLook, type TableLight, type Vec3 } from "@bored/table";
 import { memo, useMemo } from "react";
-import { BufferGeometry, Float32BufferAttribute } from "three";
-import { islandOf, LEVEL, numberPlace, portPlace, RADIUS, TILE_HEIGHT } from "./layout.js";
-import { groundFace, LAND, numberFace, portFace } from "./look.js";
+import { BufferGeometry, Color, Float32BufferAttribute, Vector2 } from "three";
+import { islandOf, LEVEL, portPlace, RADIUS, TILE_HEIGHT } from "./layout.js";
+import { groundFace, LAND, portFace } from "./look.js";
 import { GRIDS, type Land, type Port, type Size, type Tile } from "./map.js";
 import type { Piece } from "./rules.js";
 
@@ -41,20 +41,30 @@ const Box = ({ size, position, color }: { size: Vec3; position: Vec3; color: str
   </mesh>
 );
 const DOOR = "#3b2a1e";
-const WALL = "#f3e8d0";
+const WALL = "#fff6e2";
+/** A dark rim around the foot of every piece, so that it stands out from any land. */
+const RIM = "#1d1713";
+/** Stronger than the colour of somebody's name, which has to be easy to read. */
+const vivid = (color: string) => `#${new Color(color).offsetHSL(0, 0.25, -0.1).getHexString()}`;
+/** How large each piece is on a tile that is 1 from its middle to its corners. */
+export const ON_BOARD: Record<Piece, number> = { road: 1.04, village: 1.42, town: 1.6 };
 
 /** A piece in a player's colour. Roads lie along the x axis. */
-export const Model = memo(({ what, color, scale = 1 }: { what: Piece; color: string; scale?: number }) => (
+export const Model = memo(({ what, color: plain, scale = 1 }: { what: Piece; color: string; scale?: number }) => {
+  const color = vivid(plain);
+  return (
   <group scale={scale}>
     {what === "road" ? (
       <>
-        <Box size={[0.6, 0.1, 0.13]} position={[0, 0.05, 0]} color={color} />
+        <Box size={[0.6, 0.06, 0.2]} position={[0, 0.03, 0]} color={RIM} />
+        <Box size={[0.56, 0.11, 0.145]} position={[0, 0.055, 0]} color={color} />
         {[-0.2, 0, 0.2].map((x) => (
-          <Box key={x} size={[0.03, 0.012, 0.13]} position={[x, 0.104, 0]} color="#2c2118" />
+          <Box key={x} size={[0.035, 0.012, 0.145]} position={[x, 0.112, 0]} color={WALL} />
         ))}
       </>
     ) : what === "village" ? (
       <>
+        <Box size={[0.33, 0.04, 0.38]} position={[0, 0.02, 0]} color={RIM} />
         <Box size={[0.25, 0.17, 0.3]} position={[0, 0.085, 0]} color={WALL} />
         <Roof shape="house" color={color} position={[0, 0.165, 0]} />
         <Box size={[0.075, 0.11, 0.012]} position={[0, 0.055, 0.153]} color={DOOR} />
@@ -62,6 +72,7 @@ export const Model = memo(({ what, color, scale = 1 }: { what: Piece; color: str
       </>
     ) : (
       <>
+        <Box size={[0.58, 0.04, 0.38]} position={[0.015, 0.02, 0.01]} color={RIM} />
         <Box size={[0.3, 0.24, 0.28]} position={[0.11, 0.12, 0.02]} color={WALL} />
         <Roof shape="hall" color={color} position={[0.11, 0.235, 0.02]} />
         <Box size={[0.19, 0.54, 0.19]} position={[-0.14, 0.27, -0.02]} color={WALL} />
@@ -72,36 +83,76 @@ export const Model = memo(({ what, color, scale = 1 }: { what: Piece; color: str
       </>
     )}
   </group>
-));
+  );
+});
 
-/** A cloaked figure with a sack. */
+/** How much room a piece of this size takes up. */
+export const solidOf = (what: Piece, scale: number): { size: Vec3 } => {
+  const [x, y, z] = what === "road" ? [0.6, 0.12, 0.2] : what === "village" ? [0.33, 0.31, 0.38] : [0.56, 0.7, 0.36];
+  return { size: [x * scale, y * scale, z * scale] };
+};
+export const BANDIT = { radius: 0.19, height: 0.55, scale: 1.35 };
+
+const [CLOAK, HOOD, LEATHER, SKIN, BOW] = ["#5d6b43", "#4b5837", "#6f5033", "#d9ab82", "#7d5a36"];
+/** A little wider at the hem, like cloth that falls to the ground. */
+const FOLDS = [[0, 0.2], [0.03, 0.195], [0.12, 0.155], [0.24, 0.12], [0.33, 0.1], [0.37, 0.06], [0.385, 0]].map(([y, wide]) => new Vector2(wide, y));
+/** Drawn together behind the head, where it hangs down in a point. */
+const COWL = [[0, 0.118], [0.05, 0.135], [0.11, 0.128], [0.17, 0.09], [0.215, 0.04], [0.245, 0]].map(([y, wide]) => new Vector2(wide, y));
+
+/** An outlaw of the woods: a hooded cloak, a feather, a bow on the back, and a pouch of other people's goods. */
 export const Bandit = memo(() => (
-  <group>
-    <mesh position={[0, 0.2, 0]} castShadow receiveShadow>
-      <coneGeometry args={[0.2, 0.42, 14]} />
-      <Painted color="#2b2733" />
+  <Still>
+    <mesh castShadow receiveShadow>
+      <latheGeometry args={[FOLDS, 20]} />
+      <Painted color={CLOAK} />
     </mesh>
-    <mesh position={[0, 0.43, 0]} castShadow>
-      <sphereGeometry args={[0.115, 16, 12]} />
-      <Painted color="#e0b48c" />
+    {/* A strap across the chest, and a belt. */}
+    <mesh position={[0, 0.2, 0]}>
+      <cylinderGeometry args={[0.13, 0.138, 0.028, 20]} />
+      <Painted color={LEATHER} />
     </mesh>
-    <mesh position={[0, 0.46, -0.018]} scale={[1, 1.05, 1]} castShadow>
-      <sphereGeometry args={[0.13, 16, 12, 0, Math.PI * 2, 0, 1.45]} />
-      <Painted color="#2b2733" />
+    <mesh position={[0, 0.27, 0]} rotation={[0, 0, 0.75]}>
+      <torusGeometry args={[0.125, 0.012, 6, 24]} />
+      <Painted color={LEATHER} />
     </mesh>
-    <mesh position={[0, 0.425, 0.03]}>
-      <boxGeometry args={[0.2, 0.05, 0.19]} />
-      <Painted color="#a32c22" />
+    {/* Looking up a little, since the players see it from above. */}
+    <group position={[0, 0.36, 0.005]} rotation={[-0.55, 0, 0]}>
+      <mesh position={[0, 0.07, 0.035]} castShadow>
+        <sphereGeometry args={[0.1, 16, 12]} />
+        <Painted color={SKIN} />
+      </mesh>
+      <mesh position={[0, 0.1, -0.028]} rotation={[-0.35, 0, 0]} castShadow receiveShadow>
+        <latheGeometry args={[COWL, 18]} />
+        <Painted color={HOOD} />
+      </mesh>
+      <mesh position={[0, 0.01, -0.01]} castShadow>
+        <cylinderGeometry args={[0.125, 0.13, 0.11, 18, 1, false, 1.0, Math.PI * 2 - 2.0]} />
+        <Painted color={HOOD} />
+      </mesh>
+      {[-0.034, 0.034].map((x) => (
+        <mesh key={x} position={[x, 0.078, 0.128]}>
+          <sphereGeometry args={[0.012, 8, 8]} />
+          <Painted color="#2c2118" />
+        </mesh>
+      ))}
+      <mesh position={[0.1, 0.2, -0.045]} rotation={[-0.5, 0, -0.55]} scale={[0.3, 1, 0.75]} castShadow>
+        <coneGeometry args={[0.035, 0.17, 8]} />
+        <Painted color="#a8503a" />
+      </mesh>
+    </group>
+    <mesh position={[0, 0.25, -0.15]} rotation={[0.12, 0, 0.55]} castShadow>
+      <torusGeometry args={[0.2, 0.012, 6, 24, Math.PI]} />
+      <Painted color={BOW} />
     </mesh>
-    <mesh position={[0.17, 0.11, 0.06]} scale={[1, 1.1, 1]} castShadow>
-      <sphereGeometry args={[0.1, 12, 10]} />
-      <Painted color="#b08a52" />
+    <mesh position={[0.13, 0.15, 0.09]} scale={[1, 1.1, 0.9]} castShadow>
+      <sphereGeometry args={[0.045, 12, 10]} />
+      <Painted color="#a8824f" />
     </mesh>
-    <mesh position={[0.17, 0.235, 0.06]} castShadow>
-      <coneGeometry args={[0.045, 0.07, 8]} />
-      <Painted color="#8c6b3c" />
+    <mesh position={[0.13, 0.2, 0.09]} castShadow>
+      <cylinderGeometry args={[0.024, 0.014, 0.025, 10]} />
+      <Painted color="#a8824f" />
     </mesh>
-  </group>
+  </Still>
 ));
 
 // ---- What grows on the tiles
@@ -276,7 +327,9 @@ export const Island = memo(({ size, tiles, ports }: { size: Size; tiles: Tile[];
           </group>
         ))}
       </Still>
-      {tiles.map(({ number }, i) => number !== null && <Disc key={i} radius={0.3 * radius} height={0.06} color="#d8c69a" face={numberFace(number)} position={numberPlace(size, i)} />)}
+      {places.map((place, i) => (
+        <HexBlock key={i} radius={radius * 1.12} height={TILE_HEIGHT} position={place} />
+      ))}
       {ports.map((port) => (
         <PortRaft key={port.edge} size={size} port={port} />
       ))}

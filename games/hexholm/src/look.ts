@@ -190,7 +190,7 @@ export const GOODS_BACK = back("goods", "#2c5a66", "#e8cf94", faSackDollar);
 export const CARD_BACK = back("cards", "#5a2c4c", "#ecc98a", faScroll);
 
 export const CARD_LOOK: Record<Card, { name: string; icon: IconDefinition; color: string; text: string }> = {
-  guard: { name: "Guard", icon: faShieldHalved, color: "#8c3b32", text: "Chase the bandit to another tile, and steal a card from someone there." },
+  guard: { name: "Guard", icon: faShieldHalved, color: "#8c3b32", text: "Chase Robin to another tile, and steal a card from someone there." },
   crew: { name: "Road Crew", icon: faTrowelBricks, color: "#8a6a2d", text: "Build two roads for free." },
   harvest: { name: "Good Harvest", icon: faWheatAwn, color: "#5f7d2e", text: "Take any two goods from the supply." },
   collector: { name: "Tax Collector", icon: faHatCowboy, color: "#4a4f8c", text: "Name a good. Everyone gives you all they have of it." },

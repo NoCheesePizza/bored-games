@@ -89,7 +89,6 @@ const FIRST_MS = 500;
 const CARD_MS = 950;
 /** A crisis needs a moment to sink in. */
 const CRISIS_MS = 2000;
-const CARD_SECONDS = 0.7;
 
 /** Draws the cards of a new turn one by one. The rules have already drawn them all. */
 function useDeal(view: View) {
@@ -594,7 +593,6 @@ function Everything({ view, canAct, act, lookAt, trip, onLanded, onDropped }: Pr
             face={faceOf(id)}
             back={BACKS.boneyard}
             from="boneyard"
-            seconds={CARD_SECONDS}
             position={[x + row(all.map(() => CARD_WIDTH * play.scale), play.width - 0.1).middles[i]!, y + i * CARD_THICKNESS * 1.2 + 0.02, z]}
             scale={play.scale}
             {...looking([id], describe(id).name, lookAt)}
@@ -651,7 +649,7 @@ function Everything({ view, canAct, act, lookAt, trip, onLanded, onDropped }: Pr
       />
 
       {/* Also for people watching, who cannot use the cards. */}
-      <Hand back={BACKS.boneyard} accepts={(item) => can("draw") && item.kind === "deck"} onDrop={() => act({ type: "draw" })} onTap={({ id }) => lookAt("", [id])} cards={view.hand.map((id) => ({ id, face: faceOf(id), data: id, from: "boneyard", seconds: CARD_SECONDS, ...(canister(id) && { tag: `${canister(id)}` }) }))} />
+      <Hand back={BACKS.boneyard} accepts={(item) => can("draw") && item.kind === "deck"} onDrop={() => act({ type: "draw" })} onTap={({ id }) => lookAt("", [id])} cards={view.hand.map((id) => ({ id, face: faceOf(id), data: id, from: "boneyard", ...(canister(id) && { tag: `${canister(id)}` }) }))} />
     </>
   );
 }

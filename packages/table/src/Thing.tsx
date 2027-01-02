@@ -40,12 +40,16 @@ export interface ThingProps {
   kind?: string;
   data?: unknown;
   grab?: boolean;
-  /** Only for fun: it can be picked up, and twirls when tapped, but no drop zone gets to see it. */
+  /** Only for fun: it can be picked up, and twirls when tapped unless there is an `onTap`, but no drop zone gets to see it. */
   toy?: boolean;
-  /** Twirls when tapped even though it is not a toy, and does what `onTap` says after that. */
+  /** Twirls when tapped, and does what `onTap` says after that. */
   twirls?: boolean;
   /** How long it takes to get to its next place. */
   seconds?: number;
+  /** The same for the way from `from`, and how long it waits there first. */
+  arrival?: { seconds: number; wait?: number };
+  /** Goes straight back when it is let go, and never falls into the water. Cards do this. */
+  floats?: boolean;
   /** How far it swings out to its left on the way, and how high it rises. Two that trade places then circle around each other. */
   swing?: { out: number; up: number };
   /** Goes to its next place quickly and with a bounce. */
@@ -59,7 +63,7 @@ export interface ThingProps {
   children: ReactNode;
 }
 
-/** Anything flat or loose on the table that glides to its place, and can be dragged if `grab` is set. */
+/** A card, tile or anything else that glides to its place, and can be dragged if `grab` is set. Tokens are a `Piece` instead. */
 export function Thing(props: ThingProps) {
   const { id, position = [0, 0, 0], rotation = [0, 0, 0], scale = 1, from, toy = false } = props;
   const kind = toy ? "toy" : (props.kind ?? "thing");
@@ -75,6 +79,8 @@ export function Thing(props: ThingProps) {
 
   /** Goes from 0 to 1 while it twirls. */
   const twirl = useRef(1);
+  /** On its way from `from`, and the seconds left before it sets off. */
+  const arriving = useRef<{ seconds: number; wait: number } | null>(null);
 
   const spin = (then?: () => void) => {
     if (twirl.current < 1) return;
@@ -93,6 +99,7 @@ export function Thing(props: ThingProps) {
     const m = motion.current;
     if (!m) return;
     m.aim = m.dive = null;
+    arriving.current = null;
     m.start = copyPose(m.now);
     m.progress = 0;
     m.spring = latest.current.spring ?? false;
@@ -104,20 +111,30 @@ export function Thing(props: ThingProps) {
     if (!m) return;
     glide();
     // After a quick flick it still has to get there.
-    if (at && table.wet(at.x, at.z)) m.aim = at;
+    if (at && !latest.current.floats && table.wet(at.x, at.z)) m.aim = at;
   };
 
   useLayoutEffect(() => {
     if (!motion.current) {
-      const start = table.recall(id) ?? (typeof from === "string" ? table.recall(from) : from && makePose(from));
+      const known = table.recall(id);
+      const start = known ?? (typeof from === "string" ? table.recall(from) : from && makePose(from));
       const now = copyPose(start || target());
       motion.current = { now, start: copyPose(now), progress: start ? 0 : 1, waiting: null, spring: false };
-      hear();
+      const { arrival } = latest.current;
+      if (start && !known && arrival) arriving.current = { seconds: arrival.seconds, wait: arrival.wait ?? 0 };
+      if (!arriving.current?.wait) hear();
       return;
     }
     motion.current.waiting = null;
     hear();
+    // Others that arrive at the same time may move its place a little.
+    const coming = arriving.current;
+    const { start, progress } = motion.current;
     glide();
+    if (coming && progress < 1) {
+      arriving.current = coming;
+      Object.assign(motion.current, { start, progress });
+    }
   }, [key]);
 
   useNamed(id, group);
@@ -158,7 +175,7 @@ export function Thing(props: ThingProps) {
     item: { id, kind, data: props.data },
     grab,
     onRelease: release,
-    ...(toy ? { onTap: () => spin() } : props.onTap && { onTap: props.twirls ? () => spin(latest.current.onTap) : props.onTap }),
+    ...(props.twirls || (toy && !props.onTap) ? { onTap: () => spin(latest.current.onTap) } : props.onTap && { onTap: props.onTap }),
     ...(props.onMove && { onMove: props.onMove }),
   });
 
@@ -214,7 +231,14 @@ export function Thing(props: ThingProps) {
       group.current.rotateX(MathUtils.clamp(lean.z, -0.35, 0.35));
     } else {
       const goal = target();
-      m.progress = Math.min(1, m.progress + delta / (m.spring ? SPRING_SECONDS : (props.seconds ?? MOVE_SECONDS)));
+      const coming = arriving.current;
+      if (coming && coming.wait > 0) {
+        coming.wait -= delta;
+        if (coming.wait <= 0) hear();
+      } else {
+        m.progress = Math.min(1, m.progress + delta / (m.spring ? SPRING_SECONDS : (coming?.seconds ?? props.seconds ?? MOVE_SECONDS)));
+        if (m.progress === 1) arriving.current = null;
+      }
       const { swing } = props;
       // Starts slowly when it swings, so that people see what is about to move.
       const t = m.spring ? springOut(m.progress) : swing ? MathUtils.smootherstep(m.progress, 0, 1) : easeOut(m.progress);

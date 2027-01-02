@@ -43,6 +43,8 @@ export interface Deal {
 export type Reply = { id: number; kind: "yes" } | { id: number; kind: "no" } | ({ id: number; kind: "deal" } & Deal);
 
 export type Phase =
+  /** Everyone throws the dice to see who starts. `rolling` are those who can still become first, and `throws` is what they threw. */
+  | { name: "start"; rolling: PlayerId[]; throws: Record<PlayerId, [number, number]> }
   /** Placing the first two villages, each with a road. `village` is where the one without its road is. */
   | { name: "found"; village: number | null }
   | { name: "roll" }
@@ -55,6 +57,10 @@ export type Phase =
 
 /** Something that happened, for everyone to see. */
 export type News = { id: number; player: PlayerId } & (
+  | { kind: "first"; dice: [number, number] }
+  /** Several threw the same, and have to throw again. */
+  | { kind: "tie"; players: PlayerId[] }
+  | { kind: "starts"; dice: [number, number] }
   | { kind: "roll"; dice: [number, number]; gains: Record<PlayerId, Bag>; short: Good[] }
   /** `good` is null for those who may not know what was stolen. */
   | { kind: "bandit"; tile: number; victim: PlayerId | null; good: Good | null }
@@ -105,6 +111,8 @@ interface State extends Board {
   played: boolean;
   dice: [number, number] | null;
   rolls: number;
+  /** Throws to see who starts. Missing in older saves. */
+  openings?: number;
   supply: Bag;
   deck: Card[];
   seats: Record<PlayerId, Seat>;
@@ -255,7 +263,7 @@ function judge(state: State): void {
 
 /** Nobody can win before their own turn. */
 function checkWin(state: State): void {
-  if (state.phase.name === "found" || state.phase.name === "over" || points(state, state.actor) < state.goal) return;
+  if (state.phase.name === "start" || state.phase.name === "found" || state.phase.name === "over" || points(state, state.actor) < state.goal) return;
   state.winner = state.actor;
   state.phase = { name: "over" };
 }
@@ -310,6 +318,33 @@ function nextTurn(state: State, player: PlayerId, ctx: Ctx): void {
 function goOn(state: State, back: "roll" | "build", ctx: Ctx): void {
   state.phase = { name: back };
   if (state.hurried) endTurn(state, ctx);
+}
+
+/** One throw to see who starts. Whoever throws the most does, and everyone with the same throws again. */
+function throwForStart(state: State, player: PlayerId, ctx: Ctx): void {
+  const { throws } = state.phase as Extract<Phase, { name: "start" }>;
+  const dice: [number, number] = [ctx.random.die(), ctx.random.die()];
+  throws[player] = dice;
+  state.dice = dice;
+  state.openings = (state.openings ?? 0) + 1;
+  tell(state, { kind: "first", player, dice });
+  findStart(state);
+}
+function findStart(state: State): void {
+  const { rolling, throws } = state.phase as Extract<Phase, { name: "start" }>;
+  if (rolling.some((id) => !throws[id])) return;
+  const sum = (id: PlayerId) => throws[id]![0] + throws[id]![1];
+  const most = Math.max(...rolling.map(sum));
+  const top = rolling.filter((id) => sum(id) === most);
+  if (top.length > 1) {
+    state.phase = { name: "start", rolling: top, throws: {} };
+    return tell(state, { kind: "tie", player: top[0]!, players: top });
+  }
+  const first = top[0]!;
+  const at = state.order.indexOf(first);
+  state.order = [...state.order.slice(at), ...state.order.slice(0, at)];
+  Object.assign(state, { turn: first, actor: first, founding: [...state.order, ...state.order.toReversed()], phase: { name: "found", village: null } } satisfies Partial<State>);
+  tell(state, { kind: "starts", player: first, dice: throws[first]! });
 }
 
 function roll(state: State, ctx: Ctx): void {
@@ -481,7 +516,8 @@ function playCard(state: State, player: PlayerId, action: Extract<Action, { type
 }
 
 function checkDeal(state: State, player: PlayerId, { give, want }: Deal): void {
-  if (countGoods(give) === 0 || countGoods(want) === 0) throw new RuleError("Both sides have to give something");
+  // One side may be empty: a gift, or a favour to be returned some day.
+  if (countGoods(give) + countGoods(want) === 0) throw new RuleError("Choose what to trade first");
   if (GOODS.some((good) => give[good] > 0 && want[good] > 0)) throw new RuleError("You cannot swap a good for the same good");
   if (!covers(state.seats[player]!.goods, give)) throw new RuleError("You do not have that many");
 }
@@ -503,6 +539,8 @@ const inTrading = (state: State) => {
 
 function activePlayers({ phase, founding, actor, turn, order }: State): PlayerId[] {
   switch (phase.name) {
+    case "start":
+      return phase.rolling.filter((id) => !phase.throws[id]);
     case "found":
       return founding.slice(0, 1);
     case "discard":
@@ -554,16 +592,15 @@ export const hexholm = defineGame({
   setup: ({ players, config, random }): State => {
     const size: Size = players.length >= CROWD ? "large" : "small";
     const box = BOXES[size];
-    const first = random.int(players.length);
-    const order = [...players.slice(first), ...players.slice(0, first)];
+    const order = [...players];
     const { tiles, ports } = makeIsland(size, random);
     return {
       size, tiles, ports, order, goal: config.goal,
       buildings: {}, roads: {},
       bandit: tiles.findIndex(({ land }) => land === "barren"),
-      founding: [...order, ...order.toReversed()],
-      phase: { name: "found", village: null },
-      turn: order[0]!, actor: order[0]!, moment: 0, played: false, dice: null, rolls: 0,
+      founding: [],
+      phase: { name: "start", rolling: order, throws: {} },
+      turn: order[0]!, actor: order[0]!, moment: 0, played: false, dice: null, rolls: 0, openings: 0,
       supply: bag(Object.fromEntries(GOODS.map((each) => [each, box.goods]))),
       deck: random.shuffle(CARDS.flatMap((card) => Array.from({ length: box.cards[card] }, () => card))),
       seats: Object.fromEntries(order.map((id) => [id, { goods: bag(), cards: [], guards: 0 }])),
@@ -579,9 +616,13 @@ export const hexholm = defineGame({
     return activePlayers(state);
   },
 
-  step: ({ moment, founding, rolls }) => [moment, founding.length, rolls].join(),
+  step: ({ moment, founding, rolls, openings }) => [moment, founding.length, rolls, openings].join(),
 
   act: (state, player, action, ctx) => {
+    if (state.phase.name === "start") {
+      if (action.type !== "roll") throw new RuleError("First see who starts. Throw the dice");
+      return throwForStart(state, player, ctx);
+    }
     if (state.phase.name === "found") {
       if (action.type !== "build") throw new RuleError("Place your first villages and roads before anything else");
       return found(state, player, action.what, action.at, ctx);
@@ -642,9 +683,9 @@ export const hexholm = defineGame({
         break;
       case "bandit": {
         const { phase } = state;
-        if (phase.name !== "bandit") throw new RuleError("The bandit stays where it is for now");
+        if (phase.name !== "bandit") throw new RuleError("Robin stays where he is for now");
         if (!state.tiles[action.tile]) throw new RuleError("There is no such tile");
-        if (action.tile === state.bandit) throw new RuleError("The bandit has to go somewhere else");
+        if (action.tile === state.bandit) throw new RuleError("Robin has to go somewhere else");
         const victims = neighboursOf(state, action.tile).filter((id) => id !== player && countGoods(state.seats[id]!.goods) > 0);
         if (action.victim === null ? victims.length > 0 : !victims.includes(action.victim)) throw new RuleError("Choose who to rob on that tile");
         state.bandit = action.tile;
@@ -717,6 +758,9 @@ export const hexholm = defineGame({
   onSkip: (state, player, ctx) => {
     const { phase } = state;
     switch (phase.name) {
+      case "start":
+        throwForStart(state, player, ctx);
+        return;
       case "found":
         if (phase.village === null) found(state, player, "village", bestSpot(state, foundingSpots(state)), ctx);
         found(state, player, "road", ctx.random.pick(spotsFor(state, player, "road")), ctx);
@@ -754,6 +798,14 @@ export const hexholm = defineGame({
     if (state.biggestGuard === player) state.biggestGuard = null;
     if (phase.name === "over") return;
     judge(state);
+    if (phase.name === "start") {
+      phase.rolling = phase.rolling.filter((id) => id !== player);
+      delete phase.throws[player];
+      // The others in a tie have gone, so this one starts.
+      if (phase.rolling.length === 0) phase.rolling = [...state.order];
+      state.turn = state.actor = state.order[0]!;
+      return findStart(state);
+    }
     if (phase.name === "found") {
       if (state.founding[0] === player) phase.village = null;
       state.founding = state.founding.filter((id) => id !== player);

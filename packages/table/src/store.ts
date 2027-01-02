@@ -1,5 +1,6 @@
 import type { LitArea } from "./Highlight.js";
 import type { Note } from "./Note.js";
+import type { Face } from "./face.js";
 import { playSound, type Gesture, type GestureLink } from "@bored/ui";
 import type { CameraControls } from "@react-three/drei";
 import { createContext, useContext, useEffect, useSyncExternalStore, type RefObject } from "react";
@@ -59,6 +60,8 @@ export interface TableState {
   closeUp: string | null;
   /** Opened from a question mark. */
   note: Note | null;
+  /** A card that the player tapped to read it, where the game has nothing to add. */
+  inspected: { id: string; face: Face; back?: Face } | null;
 }
 
 /** How long a thing that disappeared is remembered, so it can reappear elsewhere and fly there. */
@@ -120,7 +123,7 @@ export class TableStore {
   readonly #poses = new Map<string, Pose & { at: number }>();
   readonly #listeners = new Set<() => void>();
   readonly #raycaster = new Raycaster();
-  #state: TableState = { active: null, dragging: false, over: null, reason: null, hovered: null, closeUp: null, note: null };
+  #state: TableState = { active: null, dragging: false, over: null, reason: null, hovered: null, closeUp: null, note: null, inspected: null };
 
   onSplash(listener: (splash: Splash) => void): () => void {
     this.#splashed.add(listener);

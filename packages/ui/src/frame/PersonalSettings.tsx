@@ -13,12 +13,17 @@ export function PersonalSettingsDialog({ ui, onClose }: { ui?: GameUI | undefine
         settings={[
           { key: "sound", label: "Sound" },
           { key: "simpleGraphics", label: "Simple graphics", help: "Try this if a 3D table is slow or drains your battery." },
+          {
+            key: "drawSpeed", label: "Drawing cards", help: "How fast cards come from the deck, in every game.",
+            options: [{ value: "slow", label: "Slow" }, { value: "normal", label: "Normal" }, { value: "fast", label: "Fast" }],
+          },
         ]}
-        config={{ sound: !prefs.muted, simpleGraphics: prefs.simpleGraphics }}
+        config={{ sound: !prefs.muted, simpleGraphics: prefs.simpleGraphics, drawSpeed: prefs.drawSpeed }}
         disabled={false}
-        onChange={({ sound, simpleGraphics }) => {
+        onChange={({ sound, simpleGraphics, drawSpeed }) => {
           if (sound === prefs.muted) setPref("muted", !sound);
           if (simpleGraphics !== prefs.simpleGraphics) setPref("simpleGraphics", simpleGraphics);
+          if (drawSpeed !== prefs.drawSpeed) setPref("drawSpeed", drawSpeed);
         }}
       />
       {ui?.looks && (

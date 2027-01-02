@@ -1,6 +1,6 @@
 import { ACE, cardName, HAND_RANKS, handName, JACK, LOWEST_VALUE, readCard, valueLetter, valueName } from "@bored/engine";
 import {
-  CardThing, Chip, CHIP, Disc, DropZone, Hand, Highlight, Label, Lamp, Mark, OtherHand, Piece, Pile, playingFace, Sheet, Slab, Table, usePicked, useWide,
+  CardThing, Chip, CHIP, Disc, drawWait, DropZone, Hand, Highlight, Label, Lamp, Mark, OtherHand, Piece, Pile, playingFace, Sheet, Slab, Table, useWide,
   CARD_HEIGHT, CARD_WIDTH, type CardFinish, type CloseUpProps, type Item, type LitArea, type TableLight, type Vec3,
 } from "@bored/table";
 import { Button, Dialog, playSound, Tray, useColor, useSoundWhen, type BoardProps, type PlayerInfo } from "@bored/ui";
@@ -15,7 +15,7 @@ import { list, outcomeText, placeText, sorted, winningCards } from "./words.js";
 
 type Props = BoardProps<View, Action, Config>;
 type Job = { kind: Kind; id: number };
-type Ask = { looking: Job | null; look: (job: Job | null) => void; dark: number | null; askDark: (stars: number | null) => void; open: Open; setOpen: (open: Open) => void };
+type Ask = { looking: Job | null; look: (job: Job | null) => void; /** One of the player's own cards. */ lookAt: (card: string | null) => void; dark: number | null; askDark: (stars: number | null) => void; open: Open; setOpen: (open: Open) => void };
 /** Which question or list is on the screen. */
 type Open = "specialist" | "ranks" | "guess" | null;
 
@@ -49,9 +49,10 @@ const plus = ([x, y, z]: Vec3, [dx, dy, dz]: Vec3): Vec3 => [x + dx, y + dy, z +
 export default function Board(props: Props) {
   const { view, me, canAct } = props;
   const [looking, look] = useState<Job | null>(null);
+  const [card, lookAt] = useState<string | null>(null);
   const [dark, askDark] = useState<number | null>(null);
   const [open, setOpen] = useState<Open>(null);
-  const asking: Ask = { looking, look, dark, askDark, open, setOpen };
+  const asking: Ask = { looking, look, lookAt, dark, askDark, open, setOpen };
 
   const caught = view.outcome?.success === false;
   useSoundWhen("alarm", view.alarms);
@@ -74,7 +75,7 @@ export default function Board(props: Props) {
         color="#33231b"
         surface={deskFace}
         finish={props.looks.cards as CardFinish}
-        closeUp={looking && closeUpOf(props, asking)}
+        closeUp={card && me && view.seats[me]?.pocket?.includes(card) ? pocketCloseUp(props, card, lookAt) : looking && closeUpOf(props, asking)}
         tray={<Controls {...props} {...asking} />}
         {...(me === null && {
           seatOf: (zone: string, player: string, wide: boolean) => {
@@ -122,6 +123,32 @@ function closeUpOf(props: Props, { looking, look, setOpen }: Ask): CloseUpProps 
   };
 }
 
+/** One of the player's cards up close, with whatever they may do with it now. */
+function pocketCloseUp({ view, me, act, player, canAct, ...rest }: Props, card: string, lookAt: (card: string | null) => void): CloseUpProps {
+  const use = (action: Action) => () => {
+    lookAt(null);
+    void act(action);
+  };
+  const giving = canAct && (view.phase === "pass" ? view.passing.includes(me!) : view.choosing === me);
+  const showing = canUse({ view, me, act, player, canAct, ...rest }) && view.specialist === 1;
+  return {
+    id: card,
+    face: playingFace(card),
+    back: BACK,
+    label: cardName(card),
+    onClose: () => lookAt(null),
+    children: giving ? (
+      <Button kind="primary" icon={view.phase === "pass" ? faArrowRight : faTrash} onClick={use({ type: "giveUp", card })}>
+        {view.phase === "pass" ? "Pass it on" : "Discard it"}
+      </Button>
+    ) : showing && view.order.filter((id) => id !== me).map((id) => (
+      <Button key={id} icon={faEye} onClick={use({ type: "show", card, to: id })}>
+        {`Show ${player(id).name}`}
+      </Button>
+    )),
+  };
+}
+
 const PLAIN = { margin: 0 };
 
 function UseSpecialist({ view, me, act, id, onClose }: Props & { id: number; onClose: () => void }) {
@@ -136,7 +163,7 @@ function UseSpecialist({ view, me, act, id, onClose }: Props & { id: number; onC
       <p style={PLAIN}>{text}</p>
       <p className="bg-muted" style={PLAIN}>Only one of you can do this, once per heist.</p>
       {id === 1 ? (
-        <p style={PLAIN}>Drag one of your pocket cards onto the player who may see it. Or tap the card first, and then the player.</p>
+        <p style={PLAIN}>Drag one of your pocket cards onto the player who may see it. Or tap the card, and choose the player.</p>
       ) : id === 4 ? (
         <div className="bg-row">
           {VALUES.map((value) => (
@@ -216,13 +243,11 @@ function Ranks({ mine, onClose }: { mine: number | null; onClose: () => void }) 
 /** What is happening and what the player can do, in the strip under the table. */
 function Controls(props: Props & Ask) {
   const { view, me, canAct, act, player, result, dark, askDark, setOpen } = props;
-  const { item, putBack } = usePicked();
   const name = (id: string) => (id === me ? "you" : player(id).name);
   const { phase, round, ready, order, choosing, specialist } = view;
   const chips = view.chips[round - 1]!;
   const color = CHIP_COLORS[round - 1]!;
   const mine = me ? view.seats[me] : null;
-  const picked = item?.kind === "card" && mine?.pocket?.includes(item.id) ? item.id : null;
   const has = mine?.hand ? `You have: ${handName(mine.hand).toLowerCase()}.` : "";
   const ranks = (
     <Button icon={faListOl} onClick={() => setOpen("ranks")}>
@@ -234,19 +259,6 @@ function Controls(props: Props & Ask) {
       {me && ready.includes(me) ? `Wait (${ready.length}/${order.length})` : `${label} (${ready.length}/${order.length})`}
     </Button>
   );
-  const giveUp = (verb: string) =>
-    picked && (
-      <Button
-        kind="primary"
-        icon={verb === "Pass" ? faArrowRight : faTrash}
-        onClick={() => {
-          putBack();
-          void act({ type: "giveUp", card: picked });
-        }}
-      >
-        {`${verb} the ${cardName(picked)}`}
-      </Button>
-    );
 
   if (result) return <Tray title={result.winners.length > 0 ? "You got away with it!" : "Busted!"} text={result.reason ?? ""} />;
 
@@ -261,9 +273,7 @@ function Controls(props: Props & Ask) {
       const waiting = view.passing.filter((id) => id !== me).map(name);
       const left = me ? name(order[(order.indexOf(me) + 1) % order.length]!) : "";
       return canAct ? (
-        <Tray title={`Pass a card to ${left}`} text="Everyone passes one to the left. Tap a card, or drag it over.">
-          {giveUp("Pass")}
-        </Tray>
+        <Tray title={`Pass a card to ${left}`} text="Everyone passes one to the left. Tap a card, or drag it over." />
       ) : (
         <Tray title="Passing cards" text={`Waiting for ${list(waiting)}.`} />
       );
@@ -289,9 +299,7 @@ function Controls(props: Props & Ask) {
         );
       if (choosing)
         return choosing === me ? (
-          <Tray title="Discard a card" text={`${has} Tap a card, or drag it to the discard pile.`}>
-            {giveUp("Discard")}
-          </Tray>
+          <Tray title="Discard a card" text={`${has} Tap a card, or drag it to the discard pile.`} />
         ) : (
           <Tray title={`${name(choosing)} got an extra card`} text="They are choosing one to discard." />
         );
@@ -364,7 +372,7 @@ function Verdict({ view, id, position }: { view: View; id: string; position: Vec
 }
 
 function Everything(props: Props & Ask) {
-  const { view, me, canAct, act, player, look, askDark } = props;
+  const { view, me, canAct, act, player, look, lookAt, askDark } = props;
   const { phase, round, shared, order, specialist } = view;
   const layout = layoutOf(props, useWide());
   const { bottom, others } = around(props);
@@ -458,7 +466,7 @@ function Everything(props: Props & Ask) {
 
       <Pile count={view.deck} position={layout.deck} scale={0.62} back={BACK} topId="deck" toy />
       {shared.map((id, i) => (
-        <CardThing key={id} id={id} face={playingFace(id)} back={BACK} from="deck" seconds={0.5 + (i % 3) * 0.16} position={layout.shared(i)} toy />
+        <CardThing key={id} id={id} face={playingFace(id)} back={BACK} from="deck" wait={i < 3 ? drawWait(i, 3) : 0} position={layout.shared(i)} toy />
       ))}
       <Pile count={view.discards} position={layout.discards} scale={0.62} back={BACK} topId="discards" toy />
 
@@ -548,7 +556,8 @@ function Everything(props: Props & Ask) {
       {me && view.seats[me]!.pocket && (
         <Hand
           back={BACK}
-          cards={view.seats[me]!.pocket!.map((id) => ({ id, face: playingFace(id), from: "deck", seconds: 0.7 }))}
+          onTap={({ id }) => lookAt(id)}
+          cards={view.seats[me]!.pocket!.map((id) => ({ id, face: playingFace(id), from: "deck" }))}
         />
       )}
     </>

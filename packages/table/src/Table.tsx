@@ -3,7 +3,7 @@ import { faEye, faExpand } from "@fortawesome/free-solid-svg-icons";
 import { CameraControls, CameraControlsImpl } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { CuboidCollider, Physics, RigidBody } from "@react-three/rapier";
-import { createContext, useContext, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { Box3, Vector3, type PerspectiveCamera } from "three";
 import { CARD_WIDTH, CardWidthContext, Slab } from "./parts.js";
 import { CloseUpScreen, FloatingCard, type CloseUpProps } from "./CloseUp.js";
@@ -73,8 +73,10 @@ const styles = {
  * A table seen from above. Drag it to look around, pinch or scroll to zoom, and use two fingers or
  * the right mouse button to turn it.
  */
-export function Table({ home, places, field, tilt = 0.32, color = "#16302a", surface, sea, light, children, overlay, tray, closeUp, cardWidth = CARD_WIDTH, finish = "smooth", seatOf }: TableProps) {
+export function Table({ home, places, field, tilt = 0.32, color = "#16302a", surface, sea, light, children, overlay, tray, closeUp: asked, cardWidth = CARD_WIDTH, finish = "smooth", seatOf }: TableProps) {
   const store = useMemo(() => new TableStore(), []);
+  const inspected = useSyncExternalStore(store.subscribe, () => store.getState().inspected);
+  const closeUp: CloseUpProps | null = asked || (inspected && { ...inspected, label: "A card", onClose: () => store.set({ inspected: null }) });
   const { simpleGraphics } = usePrefs();
   const ready = useCurtain();
   const mood = { ...DAYLIGHT, ...light };

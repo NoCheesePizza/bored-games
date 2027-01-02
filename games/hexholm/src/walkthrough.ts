@@ -3,7 +3,7 @@ import { chances, GOODS, GRIDS, makeIsland, type Land, type Tile } from "./map.j
 import { countGoods, emptyBag, hexholm, type Action, type Bag, type View } from "./rules.js";
 
 type State = ReturnType<typeof hexholm.setup>;
-const [ROBIN, SAM] = ["practice-robin", "practice-sam"];
+const [ALEX, SAM] = ["practice-alex", "practice-sam"];
 
 /** The island of every lesson, tile by tile. */
 const TILES: Tile[] = (
@@ -24,17 +24,17 @@ const some = (goods: Partial<Bag>): Bag => ({ ...emptyBag(), ...goods });
 const ids = (me: string, goods: Partial<Bag>) => GOODS.flatMap((good) => Array.from({ length: goods[good] ?? 0 }, (_, i) => `${me}:${good}-${i}`));
 
 /** The same island with everyone's first pieces on it, and these cards in their hands. */
-function lay(state: State, me: string, phase: "roll" | "build", hands: { mine: Partial<Bag>; robin?: Partial<Bag>; sam?: Partial<Bag> }): void {
+function lay(state: State, me: string, phase: "roll" | "build", hands: { mine: Partial<Bag>; alex?: Partial<Bag>; sam?: Partial<Bag> }): void {
   Object.assign(state, {
-    tiles: TILES, ports: PORTS, bandit: 0, order: [me, ROBIN, SAM], turn: me, actor: me, moment: 5, founding: [], phase: { name: phase }, rolls: 4, dice: [3, 1], nextId: 100, news: [],
+    tiles: TILES, ports: PORTS, bandit: 0, order: [me, ALEX, SAM], turn: me, actor: me, moment: 5, founding: [], phase: { name: phase }, rolls: 4, dice: [3, 1], nextId: 100, news: [],
     buildings: {
       [SOUTH]: { owner: me, town: false }, [NORTH]: { owner: me, town: false },
-      19: { owner: ROBIN, town: false }, 22: { owner: ROBIN, town: false },
+      19: { owner: ALEX, town: false }, 22: { owner: ALEX, town: false },
       41: { owner: SAM, town: false }, 11: { owner: SAM, town: false },
     },
-    roads: { [OUT]: me, [BACK]: me, 22: ROBIN, 30: ROBIN, 63: SAM, 11: SAM },
+    roads: { [OUT]: me, [BACK]: me, 22: ALEX, 30: ALEX, 63: SAM, 11: SAM },
   } satisfies Partial<State>);
-  for (const [id, goods] of [[me, hands.mine], [ROBIN, hands.robin ?? {}], [SAM, hands.sam ?? {}]] as const) {
+  for (const [id, goods] of [[me, hands.mine], [ALEX, hands.alex ?? {}], [SAM, hands.sam ?? {}]] as const) {
     state.seats[id]!.goods = some(goods);
     state.guesses[id] = some(goods);
     for (const good of GOODS) state.supply[good] -= goods[good] ?? 0;
@@ -49,7 +49,7 @@ const spots = (what: Build["what"], at: readonly number[]) => at.map((place) => 
 
 export const walkthrough = defineWalkthrough({
   rules: hexholm,
-  others: [{ id: ROBIN, name: "Robin" }, { id: SAM, name: "Sam" }],
+  others: [{ id: ALEX, name: "Alex" }, { id: SAM, name: "Sam" }],
   chapters: (me): Chapter<State, Action, View>[] => [
     {
       title: "Settling down",
@@ -94,8 +94,8 @@ export const walkthrough = defineWalkthrough({
     },
     {
       title: "Your turn",
-      seed: 6,
-      prepare: (state) => lay(state, me, "roll", { mine: { timber: 2, clay: 1, grain: 1 }, robin: { wool: 1, stone: 1 }, sam: { grain: 2 } }),
+      seed: 5,
+      prepare: (state) => lay(state, me, "roll", { mine: { timber: 2, clay: 1, grain: 1 }, alex: { wool: 1, stone: 1 }, sam: { grain: 2 } }),
       lessons: [
         {
           title: "Throw the dice",
@@ -126,7 +126,7 @@ export const walkthrough = defineWalkthrough({
     },
     {
       title: "Trading",
-      prepare: (state) => lay(state, me, "build", { mine: { timber: 1, wool: 4, grain: 1, stone: 2 }, robin: { stone: 2, clay: 1 }, sam: { grain: 1, wool: 1 } }),
+      prepare: (state) => lay(state, me, "build", { mine: { timber: 1, wool: 4, grain: 1, stone: 2 }, alex: { stone: 2, clay: 1 }, sam: { grain: 1, wool: 1 } }),
       lessons: [
         {
           title: "Ask the others",
@@ -139,11 +139,11 @@ export const walkthrough = defineWalkthrough({
           title: "Close the deal",
           first: [
             { player: SAM, action: { type: "answer", offer: 100, yes: false } },
-            { player: ROBIN, action: { type: "answer", offer: 100, yes: true } },
+            { player: ALEX, action: { type: "answer", offer: 100, yes: true } },
           ],
-          text: "Robin says yes! If several people do, you choose one of them. They can also answer with another deal. Look at the answers, and trade with Robin.",
-          allow: (action) => action.type === "trade" && action.with === ROBIN,
-          example: (view) => [{ type: "trade", with: ROBIN, reply: view.replies[ROBIN]!.id }],
+          text: "Alex says yes! If several people do, you choose one of them. They can also answer with another deal. Look at the answers, and trade with Alex.",
+          allow: (action) => action.type === "trade" && action.with === ALEX,
+          example: (view) => [{ type: "trade", with: ALEX, reply: view.replies[ALEX]!.id }],
         },
         {
           title: "Trade with the supply",
@@ -166,9 +166,9 @@ export const walkthrough = defineWalkthrough({
       ],
     },
     {
-      title: "The bandit",
-      seed: 11,
-      prepare: (state) => lay(state, me, "roll", { mine: { timber: 3, clay: 1, wool: 3, grain: 1 }, robin: { stone: 2, clay: 1 }, sam: { grain: 2, wool: 1 } }),
+      title: "Robin the outlaw",
+      seed: 41,
+      prepare: (state) => lay(state, me, "roll", { mine: { timber: 3, clay: 1, wool: 3, grain: 1 }, alex: { stone: 2, clay: 1 }, sam: { grain: 2, wool: 1 } }),
       lessons: [
         {
           title: "Too many cards",
@@ -183,19 +183,19 @@ export const walkthrough = defineWalkthrough({
           example: () => [{ type: "discard", goods: some({ timber: 2, wool: 2 }) }],
         },
         {
-          title: "Move the bandit",
-          text: "Whoever throws a 7 moves the bandit. Its tile makes nothing, and you steal a card from somebody beside it. Tap a tile with a village of Robin or Sam, and choose who to rob.",
+          title: "Move Robin",
+          text: "Whoever throws a 7 moves Robin, the outlaw. His tile makes nothing, and you steal a card from somebody beside it. Tap a tile with a village of Alex or Sam, and choose who to rob.",
           focus: ["bandit"],
           allow: (action, view) => action.type === "bandit" && action.victim !== null && !touches(view, me, action.tile),
-          example: () => [{ type: "bandit", tile: 4, victim: ROBIN }],
-          hint: "Choose a tile with a village of Robin or Sam, but none of your own",
+          example: () => [{ type: "bandit", tile: 4, victim: ALEX }],
+          hint: "Choose a tile with a village of Alex or Sam, but none of your own",
         },
       ],
     },
     {
       title: "Cards and awards",
       prepare: (state) => {
-        lay(state, me, "build", { mine: { timber: 1, clay: 1, wool: 1, grain: 1, stone: 1 }, robin: { stone: 2, clay: 1 }, sam: { grain: 2, wool: 1 } });
+        lay(state, me, "build", { mine: { timber: 1, clay: 1, wool: 1, grain: 1, stone: 1 }, alex: { stone: 2, clay: 1 }, sam: { grain: 2, wool: 1 } });
         state.buildings[SOUTH]!.town = true;
         state.buildings[NORTH]!.town = true;
         state.buildings[MIDDLE] = { owner: me, town: false };
@@ -206,21 +206,21 @@ export const walkthrough = defineWalkthrough({
       lessons: [
         {
           title: "Play a card",
-          text: "We skipped ahead: you have 5 points. You also have a card, and can play one each turn. Tap the Guard in your hand and play it. It moves the bandit, like a 7.",
+          text: "We skipped ahead: you have 5 points. You also have a card, and can play one each turn. Tap the Guard in your hand and play it. It moves Robin, like a 7.",
           focus: [`${me}:secret-guard-0`],
           moves: [{ type: "play", card: "guard" }],
         },
         {
           title: "The biggest guard",
-          text: "That was your third guard, and the most of everyone, which is worth 2 points until somebody has more. Now move the bandit, and steal a card again.",
+          text: "That was your third guard, and the most of everyone, which is worth 2 points until somebody has more. Now move Robin, and steal a card again.",
           focus: ["bandit", "award-guard"],
           allow: (action) => action.type === "bandit" && action.victim !== null,
-          example: () => [{ type: "bandit", tile: 4, victim: ROBIN }],
-          hint: "Choose a tile with a village of Robin or Sam",
+          example: () => [{ type: "bandit", tile: 4, victim: ALEX }],
+          hint: "Choose a tile with a village of Alex or Sam",
         },
         {
           title: "Buy a card",
-          text: "Cards cost wool, grain and stone. Most are guards, but some bring roads or goods, and a few are worth a point. You can only play them from your next turn on. Buy one.",
+          text: "Cards cost wool, grain and stone. Most are guards, but some bring roads or goods, and a few are worth a point. You can only play them from your next turn on. Drag one to your hand.",
           focus: ["plate-card", "deck"],
           moves: [{ type: "buy" }],
         },

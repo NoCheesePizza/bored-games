@@ -4,7 +4,8 @@ import { lazy } from "react";
 import type { Action, Config, View } from "./rules.js";
 
 const STATUS: Record<View["phase"]["name"], string> = {
-  found: "first villages", roll: "throwing the dice", discard: "giving up cards", bandit: "moving the bandit", roads: "free roads", build: "building and trading", over: "the end",
+  start: "who goes first",
+  found: "first villages", roll: "throwing the dice", discard: "giving up cards", bandit: "moving Robin", roads: "free roads", build: "building and trading", over: "the end",
 };
 
 export const hexholmUI = defineGameUI<View, Action, Config>({
@@ -71,7 +72,7 @@ export const hexholmUI = defineGameUI<View, Action, Config>({
         Settle an island, and be the first to have 10 points on your own turn. A village is worth 1 point and a town 2.
       </p>
       <p>
-        <strong>The start.</strong> Everyone places a village with a road, and then in reverse order a second one, which brings one
+        <strong>The start.</strong> Everyone throws the dice, and the highest total goes first. Then, one after the other, everyone places a village with a road, and then in reverse order a second one, which brings one
         card for each tile around it. Villages always need at least two roads between them, whoever owns them.
       </p>
       <p>
@@ -85,15 +86,16 @@ export const hexholmUI = defineGameUI<View, Action, Config>({
         <li><Icon icon={faScroll} /> <strong>Card:</strong> wool, grain and stone. You can play it from your next turn on.</li>
       </ul>
       <p>
-        <strong>Trading.</strong> Whoever has the turn can trade with everyone, and the others can answer with another deal. The
+        <strong>Trading.</strong> Whoever has the turn can trade with everyone, and the others can answer with another deal. Any deal is fine, even
+        a gift, or a favour to be returned later. The
         supply always gives one card for four of a kind. With a village at a harbour, it takes three, or two of the good shown there.
       </p>
       <p>
-        <strong>A 7</strong> makes nothing. Everyone with more than seven cards loses half of them. Then whoever threw it moves the
-        bandit, who stops the tile it stands on, and steals a card from somebody beside it.
+        <strong>A 7</strong> makes nothing. Everyone with more than seven cards loses half of them. Then whoever threw it moves
+        Robin, the outlaw in the hood, who stops the tile he stands on, and steals a card from somebody beside it.
       </p>
       <p>
-        <strong>Cards.</strong> <Icon icon={faShieldHalved} /> Guards move the bandit too. Others bring two free roads, two goods, or
+        <strong>Cards.</strong> <Icon icon={faShieldHalved} /> Guards move Robin too. Others bring two free roads, two goods, or
         everything that the others have of one good. Landmarks are secret points.
       </p>
       <p>

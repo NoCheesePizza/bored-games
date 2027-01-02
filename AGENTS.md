@@ -28,6 +28,11 @@ quizzes and other games made of text use the flat blocks in `packages/ui`. On th
 physical where you can: drag cards and pieces, print values on them, and let players look closer instead
 of opening a panel. Fall back to flat UI over the table when that would be awkward.
 
+Only cards (`CardThing`, `Hand`, `Pile`) move like cards. Every token, house, coin, chip and figure is a `Piece`, so that
+it is solid, can be thrown and falls into water. Cards float back when they are let go over nothing. Tapping a card that
+lies face up shows it up close, and one that is face down twirls, also on a deck. Draw cards with `from` set to
+the deck, which gives every game the same slow speed. Players can change it for all games in their own settings.
+
 Never leave players guessing what to do. Every place that takes a card or piece is marked on the table
 and has a `label`. Whenever a player must do something specific, use `Highlight` to make it glow and
 `Prompt` to say what it is. Shared places must look different from a player's own.

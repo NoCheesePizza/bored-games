@@ -43,6 +43,14 @@ export interface Outcome {
 
 export type Scan = "value" | "hand";
 
+/** Somebody takes a chip, perhaps from another player, while so many lie in the middle. */
+export interface Take {
+  player: PlayerId;
+  stars: number;
+  from: PlayerId | null;
+  free: number;
+}
+
 interface State {
   mode: Mode;
   /** Clockwise. The next player sits on someone's left. */
@@ -74,8 +82,8 @@ interface State {
   shared: string[];
   /** Who has each chip, by round and then by stars, both from 0. */
   chips: (PlayerId | null)[][];
-  /** How often someone took a chip from someone else in this round. Missing in older saves. */
-  grabs?: number;
+  /** Every chip somebody took in this round, in order. Missing in older saves. */
+  takes?: Take[];
   ready: PlayerId[];
   facts: Fact[];
   /** Cards chosen for the Coordinator. */
@@ -144,7 +152,7 @@ function needed(state: State): PlayerId[] {
 /** A new step, so everyone who is connected counts again. */
 function enter(state: State, phase: PhaseName): void {
   state.phase = phase;
-  state.grabs = 0;
+  state.takes = [];
   state.ready = [];
   state.excused = state.excused.filter((id) => state.gone.includes(id));
 }
@@ -414,8 +422,9 @@ export const thegang = defineGame({
         if (chips[at] !== null && isDark(state, state.round, action.stars)) throw new RuleError("A dark chip stays with whoever took it first");
         const mine = starsOf(state, player);
         if (mine && isDark(state, state.round, mine)) throw new RuleError("You have to keep your dark chip");
+        // What it says about a hand depends on what else there was to take.
+        (state.takes ??= []).push({ player, stars: action.stars, from: chips[at]!, free: chips.filter((owner) => owner === null).length });
         if (mine) chips[mine - 1] = null;
-        if (chips[at] !== null) state.grabs = (state.grabs ?? 0) + 1;
         chips[at] = player;
         state.ready = [];
         break;
@@ -525,7 +534,7 @@ export const thegang = defineGame({
     return {
       mode, heist, gold, alarms, round, phase, order, shared, ready, facts, revealed, outcome, votes, answers, muscle, choosing, used, specialist, permanent, challenges,
       deal: state.deal,
-      grabs: state.grabs ?? 0,
+      takes: state.takes ?? [],
       alarmLimit: alarmLimit(mode),
       deck: state.deck.length,
       discards: state.discards.length,

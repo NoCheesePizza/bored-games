@@ -1,4 +1,4 @@
-import { useLessonFocus } from "@bored/ui";
+import { useLessonFocus, usePrefs, type DrawSpeed } from "@bored/ui";
 import { useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Vector3, type PerspectiveCamera } from "three";
@@ -9,7 +9,28 @@ import { FACE_DOWN, facing, makePose, type Pose, type Vec3 } from "./pose.js";
 import { useHovered, useTable, useTableState, type Item, type Pointer, type Verdict } from "./store.js";
 import { Thing, type ThingProps } from "./Thing.js";
 
-export interface CardThingProps extends Omit<ThingProps, "children" | "spring" | "shake"> {
+/** How long a card takes from the deck to where it goes, slow enough to be exciting. Each player can change the speed in their settings. */
+export const DRAW_SECONDS = 0.7;
+const PACE: Record<DrawSpeed, number> = { slow: 1.8, normal: 1, fast: 0.45 };
+/** Cards that are drawn together come one by one, this far apart, but all within the longest time. */
+const ONE_BY_ONE = 0.35;
+const LONGEST_DEAL = 1.6;
+/** How long the card with this place among `count` new ones waits before it sets off. */
+export const drawWait = (index: number, count: number): number => index * Math.min(ONE_BY_ONE, LONGEST_DEAL / Math.max(1, count - 1));
+
+/** New cards, and how long each has to wait for the ones before it. */
+function useDealt(ids: readonly string[]): (id: string) => number {
+  const waits = useRef(new Map<string, number>());
+  const fresh = ids.filter((id) => !waits.current.has(id));
+  fresh.forEach((id, i) => waits.current.set(id, drawWait(i, fresh.length)));
+  // So that a card that comes back later counts as new again.
+  for (const id of waits.current.keys()) if (!ids.includes(id)) waits.current.delete(id);
+  return (id) => waits.current.get(id) ?? 0;
+}
+
+export interface CardThingProps extends Omit<ThingProps, "children" | "spring" | "shake" | "arrival" | "floats"> {
+  /** With `from`: how long it waits there, for cards that are dealt one by one. See `drawWait`. */
+  wait?: number;
   face?: Face;
   back?: Face;
   shadow?: boolean;
@@ -21,10 +42,11 @@ const HOP = 0.22;
 const SHAKE = 0.09;
 
 /** The card itself, which does not react to the mouse. */
-function PlainCard({ face, back, shadow, tag, kind = "card", ...thing }: CardThingProps & Pick<ThingProps, "spring" | "shake">) {
+function PlainCard({ face, back, shadow, tag, wait = 0, kind = "card", ...thing }: CardThingProps & Pick<ThingProps, "spring" | "shake">) {
   const cardWidth = useCardWidth();
+  const pace = PACE[usePrefs().drawSpeed];
   return (
-    <Thing kind={kind} sound="card" {...thing}>
+    <Thing kind={kind} sound="card" floats arrival={{ seconds: Math.max(DRAW_SECONDS, thing.seconds ?? 0) * pace, wait: wait * pace }} {...thing}>
       <CardBody face={face} back={back} shadow={shadow} />
       {tag && (
         <Label
@@ -41,7 +63,10 @@ function PlainCard({ face, back, shadow, tag, kind = "card", ...thing }: CardThi
   );
 }
 
-/** One card on the table. It hops a little under the mouse, and face down it is a toy unless it can be taken. To let players read it, show it with the table's `closeUp` in `onTap`. */
+/**
+ * One card on the table. It hops a little under the mouse. A tap shows a card that lies face up from close by, and
+ * twirls one that is face down. `onTap` does something else, after the twirl.
+ */
 export function CardThing(card: CardThingProps) {
   const { id, position = [0, 0, 0], rotation = [0, 0, 0], scale = 1 } = card;
   const table = useTable();
@@ -69,9 +94,14 @@ export function CardThing(card: CardThingProps) {
     // It has a sound of its own.
     ...((hovered || before.current) && { sound: undefined }),
   };
-  const toy = card.toy ?? (rotation === FACE_DOWN && !card.grab);
-  if (!hovered) return <PlainCard {...card} {...moving} toy={toy} />;
-  return <PlainCard {...card} {...moving} toy={toy} position={[x, y + HOP * scale, z]} scale={scale * 1.08} />;
+  const hidden = !card.face || Math.abs(rotation[2]) > Math.PI / 2;
+  const taps = {
+    // Any card can be played with.
+    toy: card.toy ?? !card.grab,
+    ...(hidden ? { twirls: true } : !card.onTap && (card.toy || !card.grab) && { onTap: () => table.set({ inspected: { id, face: card.face!, ...(card.back && { back: card.back }) } }) }),
+  };
+  if (!hovered) return <PlainCard {...taps} {...card} {...moving} toy={taps.toy} />;
+  return <PlainCard {...taps} {...card} {...moving} toy={taps.toy} position={[x, y + HOP * scale, z]} scale={scale * 1.08} />;
 }
 
 /** Tips a card as if the mouse pressed on it. */
@@ -89,8 +119,6 @@ export interface HandCard {
   tag?: string;
   /** Where a new card comes from: a place, or the id of something on the table such as the deck. */
   from?: Vec3 | string;
-  /** How long it takes to get to its place. */
-  seconds?: number;
 }
 
 export interface HandProps {
@@ -100,7 +128,7 @@ export interface HandProps {
   /** Lets things be dropped into the hand, such as a card being drawn. */
   accepts?: (item: Item) => Verdict;
   onDrop?: (item: Item) => Promise<boolean> | boolean | void;
-  /** Shows a card up close, usually with the table's `closeUp`. Without it, a tap picks the card. */
+  /** Shows a card up close with the table's `closeUp`, and buttons to use it. Without it, a tap shows only the card. */
   onTap?: (card: HandCard) => void;
 }
 
@@ -120,6 +148,7 @@ export function Hand({ cards, back, kind = "card", accepts, onDrop, onTap }: Han
   const [order, setOrder] = useState<string[]>([]);
   const ids = keepOrder(order, cards.map((c) => c.id));
   const focus = useLessonFocus();
+  const waitOf = useDealt(cards.map((c) => c.id));
   const layout = handLayout(size.width, size.height, ids.length, cardWidth / CARD_HEIGHT);
 
   /** How much of a card the next one leaves in view. */
@@ -199,12 +228,12 @@ export function Hand({ cards, back, kind = "card", accepts, onDrop, onTap }: Han
           tag: { text: card.tag, width: Math.min(0.36, showing * 0.9) },
         })}
         {...(card.from !== undefined && { from: card.from })}
-        {...(card.seconds !== undefined && { seconds: card.seconds })}
+        wait={waitOf(id)}
         // The hand floats in front of the camera, so its shadow would fall somewhere odd.
         shadow={active?.id === id && dragging}
         grab
         onMove={sort(id)}
-        {...(onTap && { onTap: () => onTap(card) })}
+        onTap={() => (onTap ? onTap(card) : table.set({ inspected: { id, face: card.face, ...(back && { back }) } }))}
         spring={flicked}
         // Runs along the hand like a riffle.
         shake={{ key: lifted >= 0 && Math.abs(apart) <= 3 ? ids[lifted]! : null, strength: SHAKE / (1 + Math.abs(apart)), delay: Math.abs(apart) * 0.035 }}
@@ -242,10 +271,12 @@ export interface OtherHandProps {
 
 /** Slow enough to see where a card goes. */
 const TAKE_SECONDS = 0.9;
+const NONE: HandCard[] = [];
 
 /** Another player's cards in a row, face down unless `cards` shows them. New ones slide in, and they stir under the mouse. */
 export function OtherHand(props: OtherHandProps) {
   const { cards, onTap, back, arriving, position: [x, y, z], scale = 0.42, spacing = 0.32 } = props;
+  const waitOf = useDealt((cards ?? NONE).map((card) => card.id));
   if (!cards) return <HiddenHand {...props} />;
   return cards.map((card, i) => (
     <CardThing
@@ -257,6 +288,7 @@ export function OtherHand(props: OtherHandProps) {
       kind="look"
       grab={!!onTap}
       {...(onTap && { onTap: () => onTap(card) })}
+      wait={waitOf(card.id)}
       seconds={TAKE_SECONDS}
       position={[x + i * spacing, y + CARD_THICKNESS * scale * i * 1.2, z]}
       scale={scale}
@@ -271,10 +303,12 @@ function HiddenHand({ player, count, position: [x, y, z], scale = 0.42, spacing 
   // Nobody knows which one was played, so the last one goes.
   cards.length = Math.min(cards.length, count);
   while (cards.length < count) cards.push({ id: `hand of ${player} ${held.current.made++}`, ...arriving });
+  const waitOf = useDealt(cards.map((card) => card.id));
   return cards.map((card, i) => (
     <CardThing
       key={card.id}
       {...card}
+      wait={waitOf(card.id)}
       seconds={TAKE_SECONDS}
       position={[x + i * spacing, y + CARD_THICKNESS * scale * (i + 1), z]}
       rotation={FACE_DOWN}
@@ -297,7 +331,7 @@ export interface PileProps {
   data?: unknown;
   /** Whether the top card can be taken. */
   grab?: boolean;
-  /** Lets players fiddle with the top card when it cannot be taken. It goes back by itself. Always so for a pile that is face down. */
+  /** Lets players fiddle with the top card when it cannot be taken. It goes back by itself. */
   toy?: boolean;
   onTap?: () => void;
   /** Where a newly placed top card comes from, if it was not on the table already. */
@@ -305,7 +339,7 @@ export interface PileProps {
 }
 
 /** A stack of cards that gets thinner as it runs out. The top card can be dragged off. */
-export function Pile({ count, position: [x, y, z], scale = 1, top, topId = "pile", back, kind = "pile", data, grab = false, toy = !top && !grab, onTap, from }: PileProps) {
+export function Pile({ count, position: [x, y, z], scale = 1, top, topId = "pile", back, kind = "pile", data, grab = false, toy = !grab, onTap, from }: PileProps) {
   const cardWidth = useCardWidth();
   if (count === 0) return null;
   const under = count - 1;
