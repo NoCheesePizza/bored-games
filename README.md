@@ -83,6 +83,7 @@ Change `state` directly. If `act` throws, the move is undone completely.
 | Something that changes from game to game | Use `ctx.gamesPlayed` in `setup` |
 | Questions that should not repeat | Return their ids from `remember`, and avoid `ctx.remembered` in `setup` |
 | Rounds where players stay active | Return the round number from `step`, so late moves are rejected |
+| Things players can do at any time, like talking | Everyone in `activePlayers`, who the game waits for in `visibleActive`, and `timeless` for moves that are never late |
 | Teams | Return true from `teams(config)`, and look up each player's team with `ctx.team(id)` in `setup` |
 | Players leaving or being removed part way | Write `onLeave`, otherwise the game ends. It also ends with fewer than `minPlayers` left. |
 | Turns the host can skip | Write `onSkip`. Finish or drop what the player was doing, then move on. |
@@ -195,7 +196,7 @@ export const nimWithBots = withBots(nim, [
 ]);
 ```
 
-A bot only gets the `view` of its own seat, so it cannot know more than a person would. It returns an action, or null to wait
+A bot only gets the `view` of its own seat, so it cannot know more than a person would, and `people`, who are not bots. It returns an action, or null to wait
 until something changes. One that thinks for longer has to `yield` every few milliseconds, because the server runs every
 room in between, and should answer once `hurry` is true (after 4 seconds). Everything else is taken care of:
 

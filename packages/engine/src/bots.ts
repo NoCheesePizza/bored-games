@@ -7,6 +7,8 @@ export interface BotSeat<View = any, Config = any> {
   view: View;
   config: Config;
   random: Random;
+  /** Everyone in the game who is not a bot. Missing when bots play each other without a room. */
+  people?: PlayerId[];
   /** Becomes true when it is time to answer with the best move found so far. Look at it after each `yield`. */
   readonly hurry: boolean;
 }

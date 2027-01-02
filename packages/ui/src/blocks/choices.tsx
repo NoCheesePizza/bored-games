@@ -3,6 +3,7 @@ import { faMagnifyingGlass } from "@fortawesome/free-solid-svg-icons";
 import type { ReactNode } from "react";
 import { playSound } from "../sound.js";
 import { Icon } from "./icon.js";
+import { withNames } from "./players.js";
 
 export interface TabsProps<T extends string> {
   label: string;
@@ -37,13 +38,15 @@ export interface ToggleChipsProps<T extends string> {
   options: { value: T; label: string }[];
   values: T[];
   disabled?: boolean;
+  /** For names and other words, instead of a letter or a number. */
+  wide?: boolean;
   onChange: (values: T[]) => void;
 }
 
 /** Turns any number of short options on or off, all in view at once. The last one cannot be turned off. */
-export function ToggleChips<T extends string>({ label, options, values, disabled, onChange }: ToggleChipsProps<T>) {
+export function ToggleChips<T extends string>({ label, options, values, disabled, wide, onChange }: ToggleChipsProps<T>) {
   return (
-    <div className="bg-chips" role="group" aria-label={label}>
+    <div className={wide ? "bg-chips bg-chips-wide" : "bg-chips"} role="group" aria-label={label}>
       {options.map((option) => {
         const on = values.includes(option.value);
         return (
@@ -57,7 +60,7 @@ export function ToggleChips<T extends string>({ label, options, values, disabled
               onChange(options.map((o) => o.value).filter((v) => (v === option.value ? !on : values.includes(v))));
             }}
           >
-            {option.label}
+            {withNames(option.label)}
           </button>
         );
       })}

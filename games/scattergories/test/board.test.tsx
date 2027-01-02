@@ -128,7 +128,7 @@ it("keeps teammates off the question someone is on, and shows what they write", 
   const inputs = screen.getAllByRole<HTMLInputElement>("textbox");
   bob({ 1: "Sun" }, 1);
   await act(async () => update());
-  expect(screen.getByText("Bob is answering")).toBeTruthy();
+  expect(document.body.textContent).toContain("Bob is answering");
   expect([inputs[1]!.value, inputs[1]!.disabled]).toEqual(["Sun", true]);
 
   await act(async () => inputs[0]!.focus());

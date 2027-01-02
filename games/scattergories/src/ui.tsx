@@ -1,4 +1,4 @@
-import { Button, defineGameUI, type BoardProps, type SettingsProps } from "@bored/ui";
+import { Button, defineGameUI, mention, Names, PlayerTag, type BoardProps, type SettingsProps } from "@bored/ui";
 import { faFont, faListCheck } from "@fortawesome/free-solid-svg-icons";
 import { lazy, Suspense, useState } from "react";
 import { Board } from "./Board.js";
@@ -31,8 +31,8 @@ function Status({ view, me, active, player, totals, hosts, host }: BoardProps<Vi
   if (phase === "collect") return <>Time is up!</>;
   if (phase === "best") return <>The best answers</>;
   if (me && active.includes(me)) return <>Vote on the answers</>;
-  if (active.length === 0) return hosts ? <>Everyone has voted</> : <>Waiting for {host.name} to go on</>;
-  return <>Waiting for {active.length > 2 ? `${active.length} players` : active.map((id) => player(id).name).join(" and ")}</>;
+  if (active.length === 0) return hosts ? <>Everyone has voted</> : <>Waiting for <PlayerTag player={host} /> to go on</>;
+  return <Names>{`Waiting for ${active.length > 2 ? `${active.length} players` : active.map((id) => mention(player(id))).join(" and ")}`}</Names>;
 }
 
 export const scattergoriesUI = defineGameUI<View, Action, Config>({

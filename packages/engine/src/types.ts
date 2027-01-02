@@ -90,12 +90,18 @@ export interface GameDefinition<State extends object = any, Action = any, View =
 
   onTimer?(state: State, name: string, ctx: GameContext<Config>): void;
 
+  /** Names of timers that nobody has to hurry for, so players do not see them. */
+  quietTimers?: string[];
+
   /**
    * Return something that changes whenever earlier moves should stop counting, such as the
    * question number. A late move made during a previous step is then rejected. This is only
    * needed when a player can stay active from one step to the next.
    */
   step?(state: State): string | number;
+
+  /** Moves that still count after the game has moved on to another `step`, such as talking to each other. */
+  timeless?(action: Action): boolean;
 
   /**
    * Active players as shown to this viewer. Override it when knowing who is acting gives

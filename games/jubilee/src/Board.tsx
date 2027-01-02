@@ -8,7 +8,9 @@ import {
   faArrowRight, faArrowRotateLeft, faCheck, faFlagCheckered, faHeart, faLocust, faPersonWalking,
   faShoePrints, faStore, faTriangleExclamation, faXmark,
 } from "@fortawesome/free-solid-svg-icons";
+import { useFrame } from "@react-three/fiber";
 import { useEffect, useRef, useState } from "react";
+import { MathUtils, type Group } from "three";
 import { calamityOf, cardOf, COLORS, seasonOf, SUMMER, WINTER, type Color, type Step } from "./cards.js";
 import { Ground, Idol, IdolLight, Nature, SEAS, SKIES, snowFace, isOpenSea } from "./island.js";
 import { makeLayout, RADIUS, SHELF_HEIGHT, TILE_HEIGHT, type Layout } from "./layout.js";
@@ -321,8 +323,8 @@ function Controls({ view, canAct, act, result, draft, setDraft, onChoose }: Prop
     const hurts = danger(view).includes(view.at);
     return (
       <Tray
-        title={view.cover > 0 ? `${name} (ignored)` : name}
-        text={view.cover > 0 ? "Sunshine and Rainbows keeps it away." : hurts ? `${text} You are on a harmful tile!` : text}
+        title={hurts ? "Get off this harmful tile!" : "Play a card, or stay"}
+        text={view.cover > 0 ? `${name} is next, but Sunshine and Rainbows keeps it away.` : `${name} is next: ${text}`}
       >
         <Button kind={hurts ? "danger" : "primary"} icon={faPersonWalking} onClick={() => void act({ type: "stay" })}>
           Stay here
@@ -467,6 +469,7 @@ function Everything({ view, canAct, act, draft, setDraft, look }: Props & Local)
             id={`plant ${tile.id}`}
             position={tile.plant ? beside(placeOf(cell), 0.34, -0.32) : layout.plant(variantOf(tile.id))}
             solid={{ radius: 0.2, height: 0.5 }}
+            grab={!steps.includes(cell)}
           >
             <Grow to={tile.plant ? GROWN[season] : WAITING}>
               {tile.plant && <Glow color={eaten.includes(cell) ? DANGER_LIGHT : PLANT_GLOW} size={1} position={[0, 0.03, 0]} strength={tile.picked ? 0 : 0.9} breathing={0.25} />}
@@ -478,9 +481,17 @@ function Everything({ view, canAct, act, draft, setDraft, look }: Props & Local)
       {tiles.map(
         (tile, cell) =>
           tile.locust && (
-            <Piece key={tile.locust} id={tile.locust} kind="toy" position={beside(placeOf(cell), ...LOCUST_SPOT)} solid={{ radius: 0.26, height: 0.14 }}>
-              <Glow color={LOCUST_GLOW} size={1.4} position={[0, 0.02, 0]} strength={0.85} breathing={0.25} />
-              <Locust />
+            <Piece
+              key={tile.locust}
+              id={tile.locust}
+              kind="toy"
+              position={draft?.path.includes(cell) ? beside(placeOf(cell), ...BEATEN_SPOT) : beside(placeOf(cell), ...LOCUST_SPOT)}
+              solid={{ radius: 0.26, height: 0.14 }}
+              // Otherwise a finger that slips a little picks it up instead of walking there.
+              grab={!steps.includes(cell)}
+            >
+              <Glow color={LOCUST_GLOW} size={1.4} position={[0, 0.02, 0]} strength={draft?.path.includes(cell) ? 0 : 0.85} breathing={0.25} />
+              <Beaten now={!!draft?.path.includes(cell)} />
             </Piece>
           ),
       )}
@@ -679,7 +690,29 @@ const Farmer = () => (
 );
 
 const LOCUST_SPOT = [-0.05, 0.05] as const;
-const Locust = () => <Cutout icon={faLocust} size={0.66} thickness={0.14} color="#ff2438" />;
+/** Out of the way of the farmer, who walked over it. */
+const BEATEN_SPOT = [0.42, 0.36] as const;
+const Locust = ({ color = "#ff2438" }: { color?: string }) => <Cutout icon={faLocust} size={0.66} thickness={0.14} color={color} />;
+
+/** A locust that tumbles onto its back when somebody walks over it, and gets up again if they take it back. */
+function Beaten({ now }: { now: boolean }) {
+  const group = useRef<Group>(null);
+  const turned = useRef(0);
+  useFrame((_, delta) => {
+    turned.current = MathUtils.damp(turned.current, now ? 1 : 0, 7, Math.min(delta, 0.05));
+    group.current!.rotation.z = turned.current * Math.PI * 3;
+    group.current!.scale.setScalar(1 - turned.current * 0.25);
+  });
+  return (
+    <group position={[0, 0.07, 0]}>
+      <group ref={group}>
+        <group position={[0, -0.07, 0]}>
+          <Locust {...(now && { color: "#7a4a45" })} />
+        </group>
+      </group>
+    </group>
+  );
+}
 
 /** Shows where a locust is about to fly, with its ghost on the tile where it lands. */
 function Path({ flight: { locust, cells, dies }, tiles, direction }: { flight: Flight; tiles: View["tiles"]; direction: number }) {
@@ -707,14 +740,11 @@ function Path({ flight: { locust, cells, dies }, tiles, direction }: { flight: F
         );
       })}
       {!dies && cells.length > 0 && (
-        <>
-          <Glow color={LOCUST_GLOW} size={crowded ? 0.8 : 1.1} position={beside(placeOf(end, TILE_HEIGHT + 0.02), right, near)} strength={0.5} />
-          <Ghost position={beside(placeOf(end), right, near)} color="#ff5a3c">
-            <group scale={crowded ? 0.6 : 1}>
-              <Locust />
-            </group>
-          </Ghost>
-        </>
+        <Ghost position={beside(placeOf(end), right, near)} color="#ff5a3c" strength={0.34} glow={0}>
+          <group scale={crowded ? 0.6 : 1}>
+            <Locust />
+          </group>
+        </Ghost>
       )}
     </>
   );

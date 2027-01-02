@@ -97,6 +97,16 @@ export interface State {
   /** How many crossings end the game. Missing in games saved before this could be chosen. */
   lastCrossing?: number;
   ended: "bridge" | "deck" | null;
+  /** What somebody did last, to tell the others. Missing until then, and in older games. */
+  last?: Move;
+}
+
+export interface Move {
+  player: PlayerId;
+  card: Pick<Card, "color" | "value">;
+  played: boolean;
+  /** Missing until they have drawn. */
+  drew?: Color | "deck";
 }
 
 export const byColor = <T>(make: (color: Color) => T) =>
@@ -287,6 +297,7 @@ export const lostcities = defineGame({
         const reason = refusal(column, card, state.descending);
         if (reason) throw new RuleError(reason);
         column.push(card);
+        state.last = { player, card: { color: card.color, value: card.value }, played: true };
         const explorer = state.explorers.find((e) => e.owner === player && e.color === card.color);
         if (!explorer) {
           const waiting = state.explorers.filter((e) => e.owner === player && !e.color);
@@ -306,6 +317,7 @@ export const lostcities = defineGame({
         expect(state, "play");
         const card = takeFromHand(seat, action.card);
         state.discards[card.color].push(card);
+        state.last = { player, card: { color: card.color, value: card.value }, played: false };
         state.phase = { name: "draw" };
         return;
       }
@@ -333,6 +345,7 @@ export const lostcities = defineGame({
         const card = (action.from === "deck" ? state.deck : state.discards[action.from]).pop();
         if (!card) throw new RuleError("That pile is empty");
         seat.hand.push(card);
+        if (state.last) state.last.drew = action.from;
         if (state.deck.length === 0) state.ended = "deck";
         ++state.turn;
         state.phase = { name: "play" };
@@ -362,6 +375,7 @@ export const lostcities = defineGame({
   onLeave: (state, player, { random }) => {
     const turn = state.turn % state.order.length;
     const index = state.order.indexOf(player);
+    if (state.last?.player === player) delete state.last;
     if (index === turn) state.phase = { name: "play" };
     state.order.splice(index, 1);
     state.turn = (index < turn ? turn - 1 : turn) % state.order.length;
@@ -392,6 +406,7 @@ export const lostcities = defineGame({
     tiles: state.tiles,
     crossings: state.crossings,
     lastCrossing: lastCrossing(state),
+    last: state.last ?? null,
   }),
 
   result: (state) => {

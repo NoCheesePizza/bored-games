@@ -10,6 +10,8 @@ export interface SaveSummary {
   gameName: string;
   status: RoomStatus;
   players: string[];
+  /** The player color of each of them. */
+  colors: number[];
   savedAt: number;
   /** False if nothing has been played in the room yet, so there is nothing worth loading. */
   hasGame: boolean;
@@ -84,6 +86,7 @@ export class SaveStore {
         gameName: save.gameName,
         status: save.status,
         players: save.members.map((m) => m.name),
+        colors: save.members.map((m) => m.color),
         savedAt: save.savedAt,
         hasGame: hasGame(save),
       };

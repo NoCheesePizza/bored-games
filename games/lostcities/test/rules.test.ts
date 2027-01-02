@@ -114,7 +114,9 @@ describe("a turn", () => {
     g.act("a", { type: "discard", card: "red-4a" });
     expect(see(g).view.discards.red).toEqual({ top: card("red", 4), count: 1 });
     expect(() => g.act("a", { type: "draw", from: "blue" })).toThrow("empty");
+    expect(see(g).view.last).toEqual({ player: "a", card: { color: "red", value: 4 }, played: false });
     g.act("a", { type: "draw", from: "red" });
+    expect(see(g).view.last).toMatchObject({ player: "a", drew: "red" });
     expect(see(g).view.hand).toEqual([card("red", 4)]);
     expect(see(g).active).toEqual(["b"]);
   });

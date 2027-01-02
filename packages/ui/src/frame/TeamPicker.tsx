@@ -2,7 +2,7 @@ import type { RoomSnapshot } from "@bored/client";
 import { faArrowRight, faPlus } from "@fortawesome/free-solid-svg-icons";
 import { useState } from "react";
 import { Button, Panel } from "../blocks/basics.js";
-import { PlayerBadge, playerColor, teamName } from "../blocks/players.js";
+import { mention, PlayerBadge, playerColor, teamName } from "../blocks/players.js";
 import { playerInfo, useAttempt, useClient, useClientState } from "./context.js";
 
 /** Where everyone chooses a team. The host can also pick someone else and move them. */
@@ -23,7 +23,7 @@ export function TeamPicker({ room }: { room: RoomSnapshot }) {
     setPicked(null);
     void attempt(() => client.setTeam(moving!.id, team));
   };
-  const someoneElse = moving && moving.id !== playerId ? moving.name : null;
+  const someoneElse = moving && moving.id !== playerId ? mention(info(moving.id)) : null;
 
   return (
     <Panel title="Teams" note={isHost && "Tap a name to move that player"}>

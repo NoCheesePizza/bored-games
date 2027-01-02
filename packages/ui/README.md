@@ -13,6 +13,8 @@ Check here before building something for a game. How to add to it is in [AGENTS.
 | `Dialog` | A pop-up. Render it to open it. |
 | `useToast` | Short messages. Moves refused by the rules already show one. |
 | `PlayerBadge` | A player's name and colour, with room for extras such as a score. `teamName` names a team. |
+| `PlayerTag` | Only the name, on the player's colour. Every mention of a player outside the 3D table looks like this. `mention` gives the same for use in a sentence: buttons, titles, trays, prompts, chips and toasts show it by themselves, and `Names` (or `withNames`) does it for any other text. Labels on a canvas need the plain `player.name`. |
+| `PlayerTags` | The names of everyone in a room or saved game that is not open. |
 | `Timer` | Time left on a named timer. The frame already shows every timer in the bar. |
 | `Prompt` | Telling a player what to do now, with buttons for their choices. |
 | `Tray` | The same, in a strip of a fixed height under a table. For games where something is always being asked. On phones it fits two lines and a row of buttons, so keep the title and text under 110 characters together. Longer ones cover a little of the table. |
@@ -23,7 +25,7 @@ Check here before building something for a game. How to add to it is in [AGENTS.
 | `useAnswerSheet` | Keeping an `AnswerList` in step with the game, for one player or a team filling it in together. |
 | `Tabs` | Switching between a few pages of one dialog or board. |
 | `Stepper` | A whole number with minus and plus buttons, such as how many cards to trade. |
-| `ToggleChips` | Turning any number of short options on or off, all in view, such as letters. A setting with `many: true` uses it. |
+| `ToggleChips` | Turning any number of short options on or off, all in view, such as letters, or names if it is `wide`. A setting with `many: true` uses it. |
 | `SearchBox` | A search field for tight spaces. |
 | `CycleList` | A long numbered list where pressing an item goes through a few states, such as on, off and never. Put it in a `Dialog` with `size="full"`. |
 | `CycleMark` | The circle that shows one of those states, for explaining them. |

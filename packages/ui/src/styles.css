@@ -24,6 +24,8 @@
   --bg-radius: 0.75rem;
   --bg-gap: 0.75rem;
   --bg-edge: 0.2rem;
+  /* How much of a table's right side the bar and tray take on a phone on its side. */
+  --bg-side: 0px;
   --bg-font: ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", Nunito, "Segoe UI", system-ui, sans-serif;
   /* Readable across a room on a TV. */
   font-size: clamp(16px, 0.45vw + 0.45vh + 8px, 30px);
@@ -262,7 +264,11 @@ body { margin: 0; background: var(--bg-table); }
 .bg-button[aria-pressed="true"] { outline: 3px solid var(--bg-accent); }
 
 .bg-player { display: inline-flex; align-items: center; gap: 0.5rem; min-width: 0; }
-.bg-player-name { color: var(--player); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Like the last seconds on a timer, in the player's colour. */
+.bg-player-name {
+  display: inline-block; max-width: 100%; padding: 0 0.45em; border-radius: 0.5em; vertical-align: bottom;
+  background: var(--player); color: var(--bg-surface); font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 .bg-player-offline { opacity: 0.65; }
 
 .bg-timer { font-variant-numeric: tabular-nums; font-weight: 800; }
@@ -406,6 +412,7 @@ body { margin: 0; background: var(--bg-table); }
 .bg-app .bg-tabs button:focus-visible { outline-offset: -3px; }
 
 .bg-chips { display: grid; gap: 0.35rem; grid-template-columns: repeat(auto-fill, minmax(2.5rem, 1fr)); }
+.bg-chips-wide { grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr)); }
 .bg-chips button {
   min-height: 2.5rem; padding: 0; font-weight: 700; cursor: pointer; touch-action: manipulation;
   border: 1px solid var(--bg-field-line); border-radius: calc(var(--bg-radius) * 0.7); background: transparent;
@@ -519,14 +526,34 @@ body { margin: 0; background: var(--bg-table); }
 }
 .bg-play-edge .bg-bar-status { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* On a phone, the board needs the room. */
+/* On a phone, the board needs the room, and so does what is going on: two small lines are as high as the buttons. */
 @media (orientation: portrait) and (max-width: 40rem) {
-  .bg-bar { padding-block: 0.15rem; }
+  .bg-bar { padding-block: 0.15rem; gap: 0.5rem; }
+  .bg-bar .bg-bar-status { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; font-size: 0.95rem; line-height: 1.3; text-wrap: balance; }
+  .bg-bar-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 /* A phone on its side has very little height. */
 @media (orientation: landscape) and (max-height: 30rem) {
   .bg-bar { padding-block: 0; border-bottom: none; }
   .bg-stage { padding: 0.4rem; }
+}
+/* There a table gets the whole height. The bar and the tray share a column beside it. */
+.bg-table { display: flex; flex-direction: column; width: 100%; height: 100%; }
+@media (orientation: landscape) and (max-height: 30rem) {
+  .bg-play-edge:not(.bg-play-lesson):has(.bg-tray) {
+    --bg-side: 14.5rem; --bg-side-bar: 5.9rem;
+    grid-template: "alerts bar" auto "stage stage" minmax(0, 1fr) / minmax(0, 1fr) var(--bg-side);
+    .bg-bar { grid-row: 1 / 3; align-self: start; z-index: 3; flex-wrap: wrap; justify-content: end; gap: 0 0.5rem; height: var(--bg-side-bar); padding: 0.2rem 0.6rem; }
+    .bg-bar-status { order: 1; flex: 1 0 100%; font-size: 0.95rem; line-height: 1.25; white-space: normal; text-wrap: balance; }
+    .bg-timer { margin-right: auto; }
+    .bg-alerts { grid-row: 1; }
+    .bg-stage { grid-row: 2; }
+    .bg-table { flex-direction: row; }
+    .bg-tray { width: var(--bg-side); height: auto; padding-top: var(--bg-side-bar); background: var(--bg-surface); }
+    .bg-tray-panel { position: static; height: 100%; min-height: 0; max-height: none; flex-direction: column; justify-content: space-between; align-items: stretch; gap: 0.4rem; padding: 0.5rem 0.6rem; border: 0; }
+    .bg-tray-text { flex: 0 1 auto; font-size: 0.9rem; }
+    .bg-tray .bg-row { flex-wrap: wrap; gap: 0.4rem; }
+  }
 }
 /* There the lesson goes beside the board. */
 @media (orientation: landscape) and (max-height: 30rem) {

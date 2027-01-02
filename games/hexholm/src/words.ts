@@ -8,6 +8,9 @@ export const goodsText = (goods: Bag): string => join(GOODS.flatMap((good) => (g
 /** What somebody offers, such as "2 wool for 1 clay". A gift or a favour has only one side. */
 export const dealText = (give: Bag, want: Bag): string =>
   countGoods(want) === 0 ? `${goodsText(give)} as a gift` : countGoods(give) === 0 ? `nothing for ${goodsText(want)}` : `${goodsText(give)} for ${goodsText(want)}`;
+/** What somebody would like, such as "wants 2 wool", before it is a real trade. */
+export const hintText = (give: Bag, want: Bag): string =>
+  countGoods(give) === 0 ? `wants ${goodsText(want)}` : countGoods(want) === 0 ? `has ${goodsText(give)} to spare` : `would give ${dealText(give, want)}`;
 export const only = (good: Good, count = 1): Bag => ({ ...emptyBag(), [good]: count });
 
 const A: Record<"road" | "village" | "town", string> = { road: "a road", village: "a village", town: "a town" };

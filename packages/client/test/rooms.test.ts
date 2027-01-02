@@ -1,3 +1,4 @@
+import { markName } from "@bored/engine";
 import { expect, it } from "vitest";
 import { loadLast, setup, startGame, until } from "./helpers.js";
 
@@ -49,7 +50,7 @@ it("ends the game when a needed player leaves, and passes on the host role", asy
   await a.leaveRoom();
   expect(a.getState().leftBecause).toBe("left");
   await until(b, (s) => s.room?.status === "lobby" && s.room.hostId === s.playerId);
-  expect(b.getState().room!.notice).toBe("The game ended because Ann left");
+  expect(b.getState().room!.notice).toBe(`The game ended because ${markName("Ann", 0)} left`);
 });
 
 it("supports solo games", async () => {
@@ -108,7 +109,7 @@ it("lists rooms to people outside, and lets anyone close one without losing the 
   await until(c, (s) => s.rooms?.length === 1);
   const { code } = a.getState().room!;
   expect(c.getState().rooms![0]).toMatchObject({
-    code, gameName: "Adding", status: "playing", host: "Ann", members: ["Ann", "Bob"], connected: 2,
+    code, gameName: "Adding", status: "playing", host: "Ann", members: ["Ann", "Bob"], colors: [0, 1], connected: 2,
   });
 
   await c.closeRoom(code);

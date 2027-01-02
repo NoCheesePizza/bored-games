@@ -1,5 +1,5 @@
 export * from "./pose.js";
-export { cluster, type Area } from "./layout.js";
+export { around, cluster, type Area } from "./layout.js";
 export { faceImage, picture, printIcon, printParagraph, printText, useFace, type Draw, type Face } from "./face.js";
 export { CARD_HEIGHT, CARD_THICKNESS, CARD_WIDTH, CardBody, Disc, Label, Pawn, plainBack, Block, Sheet, Slab, useCardWidth } from "./parts.js";
 export { CardThing, DRAW_SECONDS, drawWait, Hand, OtherHand, Pile, type HandCard, type HandProps, type OtherHandProps, type PileProps } from "./Cards.js";

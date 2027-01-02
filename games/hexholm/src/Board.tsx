@@ -2,27 +2,27 @@ import {
   CardThing, Die, Disc, DropZone, Ghost, Hand, HexGlow, Highlight, Label, Nameplate, OtherHand, FACE_DOWN, Piece as Token, Pile, Slab, Spot, Table, useWide, CARD_HEIGHT, CARD_WIDTH,
   type CardFinish, type CloseUpProps, type HandCard, type LitArea, type Vec3,
 } from "@bored/table";
-import { Button, Tray, useColor, useSoundWhen, type BoardProps, type PlayerInfo } from "@bored/ui";
+import { Button, mention, Names, Tray, useColor, useSoundWhen, type BoardProps, type PlayerInfo } from "@bored/ui";
 import {
   faBan, faCheck, faComments, faDice, faForwardStep, faHandFist, faPlay, faRightLeft, faRoad, faShieldHalved, faStar, faTrash, faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useRef, useState } from "react";
-import { AnswersDialog, DiscardDialog, PickDialog, swapOf, TradeDialog, giving } from "./dialogs.js";
+import { DealDialog, DiscardDialog, PickDialog, swapOf, TalkDialog, giving, type DealStart } from "./dialogs.js";
 import {
   banditPlace, cornerPlace, edgePlace, inSeat, islandOf, makeLayout, numberPlace, PLATE_SIZE, PLATES, RADIUS, SEAT, TILE_HEIGHT, type Layout, type Plate,
 } from "./layout.js";
 import { AWARDS, awardFace, CARD_BACK, CARD_LOOK, cardFace, goodFace, GOODS_BACK, numberFace, PAPER, INK, PLATE_LOOK, plateFace } from "./look.js";
 import { GOODS, GRIDS, type Good } from "./map.js";
 import { Bandit, BANDIT, Docks, Island, LIGHT, Model, ON_BOARD, seaOf, solidOf } from "./models.js";
-import { COSTS, covers, emptyBag, neighboursOf, piecesLeft, spotsFor, type Action, type Bag, type Card, type Config, type Piece, type View } from "./rules.js";
-import { clampBag, dealText, goodsText, join, newsText } from "./words.js";
+import { COSTS, covers, emptyBag, isFor, movers, neighboursOf, piecesLeft, spotsFor, type Action, type Bag, type Card, type Config, type Piece, type View } from "./rules.js";
+import { clampBag, dealText, goodsText, hintText, join, newsText } from "./words.js";
 
 type Props = BoardProps<View, Action, Config>;
 /** One of the player's own cards, up close. */
 type Looking = { id: string } & ({ card: Card } | { good: Good });
 /** What the player is about to do. Nothing happens until they confirm it. */
 type Draft = { what: Piece; at: number } | { tile: number };
-type Open = { kind: "trade"; start: Bag } | { kind: "answers" | "discard" } | { kind: "pick"; card: "harvest" | "collector" } | null;
+type Open = { kind: "deal"; start: DealStart } | { kind: "talk" | "discard" } | { kind: "pick"; card: "harvest" | "collector" } | null;
 interface Local {
   /** The piece whose places are shown. */
   placing: Piece | null;
@@ -61,7 +61,18 @@ function canMake(props: Props, what: Plate): boolean {
 const canPlay = ({ view, me }: Props, card: Card) =>
   card !== "landmark" && view.actor === me && ["roll", "build"].includes(view.phase.name) && !view.played && !!view.seats[me!]!.cards!.some((c) => c.card === card && !c.fresh);
 
-export default function Board(props: Props) {
+/** Anyone can make offers once the villages are there. */
+const mayTalk = ({ view, me, canAct }: Props) => me !== null && canAct && !["start", "found", "over"].includes(view.phase.name);
+/** How many deals there are to look at. */
+const countDeals = ({ ideas, replies, order }: View, me: string): number =>
+  order.filter((id) => id !== me && ideas[id] && isFor(ideas[id], me) && !ideas[id].replies[me]).length +
+  Object.values(ideas[me]?.replies ?? {}).filter(({ kind }) => kind !== "no").length +
+  Object.values(replies).filter(({ kind }) => kind === "deal" || kind === "yes").length;
+
+export default function Board(everything: Props) {
+  const talks = mayTalk(everything);
+  // Everyone may talk, but a move is only for some.
+  const props = { ...everything, canAct: everything.canAct && (movers(everything.view).includes(everything.me!) || (everything.view.phase.name === "build" && everything.view.actor === everything.view.turn)) };
   const { view, me, act, player, canAct } = props;
   const [mode, setMode] = useState<Piece | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -77,9 +88,17 @@ export default function Board(props: Props) {
     setDraft(null);
   }, [step]);
   useEffect(() => setOpen(owed ? { kind: "discard" } : null), [view.moment, owed]);
-  // There is nothing to answer any more.
-  const answers = view.offer !== null || Object.keys(view.replies).length > 0;
-  useEffect(() => setOpen((now) => (now?.kind === "answers" && !answers ? null : now)), [answers]);
+  // Bots wait for somebody who is working on a deal, and everyone sees it.
+  const working = talks && (open?.kind === "deal" || open?.kind === "talk");
+  const worked = useRef(false);
+  useEffect(() => {
+    if (worked.current !== working) void act({ type: "prepare", busy: working });
+    const idea = me && view.ideas[me];
+    // Nobody wants it, so it would only be in the way.
+    if (worked.current && !working && idea && view.order.every((id) => id === me || !isFor(idea, id) || idea.replies[id]?.kind === "no")) void act({ type: "drop" });
+    worked.current = working;
+  }, [working]);
+  useSoundWhen("pick", me ? countDeals(view, me) : 0);
 
   useSoundWhen("chime", me ? (view.seats[me]?.points ?? 0) : 0);
   useSoundWhen("rumble", view.news.findLast((n) => n.kind === "bandit")?.id ?? 0);
@@ -101,16 +120,21 @@ export default function Board(props: Props) {
         light={LIGHT}
         finish={props.looks.cards as CardFinish}
         closeUp={looking && closeUpOf(props, looking, local)}
-        tray={<Controls {...props} {...local} />}
+        tray={<Controls {...props} {...local} talks={talks} />}
         {...(me === null && {
           seatOf: (zone: string, _: string, wide: boolean) => zonePlace(props, layoutOf(props, wide), zone),
         })}
       >
         <Everything {...props} {...local} />
       </Table>
-      <Notice key={news?.id} text={news && news.kind !== "build" && news.kind !== "buy" ? newsText(news, me, (id) => player(id).name) : null} />
-      {open?.kind === "trade" && me && <TradeDialog view={view} me={me} start={open.start} actor={player(view.actor)} act={act} onClose={close} />}
-      {open?.kind === "answers" && <AnswersDialog view={view} player={player} act={act} onClose={close} />}
+      <Notice key={news?.id} text={news && news.kind !== "build" && news.kind !== "buy" ? newsText(news, me, (id) => mention(player(id))) : null} />
+      {working && open.kind === "deal" && (
+        <DealDialog
+          view={view} me={me!} start={open.start} act={act} onClose={close} onOffered={() => setOpen({ kind: "talk" })}
+          others={view.order.filter((id) => id !== me).map(player)}
+        />
+      )}
+      {working && open.kind === "talk" && <TalkDialog view={view} me={me!} player={player} act={act} onClose={close} onEdit={(start) => setOpen({ kind: "deal", start })} />}
       {open?.kind === "discard" && owed && canAct && <DiscardDialog goods={view.seats[me!]!.goods!} count={owed} act={act} onClose={close} />}
       {open?.kind === "pick" && <PickDialog card={open.card} supply={view.supply} act={act} onClose={close} />}
     </div>
@@ -126,8 +150,8 @@ function Notice({ text }: { text: string | null }) {
   }, []);
   if (!shown || !text) return null;
   return (
-    <div className="bg-notice" role="status" style={{ position: "absolute", top: 8, left: "50%", translate: "-50% 0", width: "max-content", maxWidth: "76%", pointerEvents: "none" }}>
-      {text}
+    <div className="bg-notice" role="status" style={{ position: "absolute", top: 8, left: "calc(50% - var(--bg-side) / 2)", translate: "-50% 0", width: "max-content", maxWidth: "min(76%, 30rem)", pointerEvents: "none" }}>
+      <Names>{text}</Names>
     </div>
   );
 }
@@ -150,8 +174,8 @@ function closeUpOf(props: Props, looking: Looking, { look, setOpen }: Local): Cl
         <Button kind="primary" icon={faTrash} onClick={then({ kind: "discard" })}>
           Choose cards to give up
         </Button>
-      ) : canAct && view.phase.name === "build" && (view.actor === me || view.actor === view.turn) && (
-        <Button kind="primary" icon={faRightLeft} onClick={then({ kind: "trade", start: giving(good) })}>
+      ) : mayTalk(props) && (
+        <Button kind="primary" icon={faRightLeft} onClick={then({ kind: "deal", start: { swap: giving(good), to: null } })}>
           Trade it
         </Button>
       ),
@@ -188,13 +212,31 @@ function closeUpOf(props: Props, looking: Looking, { look, setOpen }: Local): Cl
 
 // ---- The strip under the table
 
-function Controls(props: Props & Local) {
-  const { view, me, act, player, canAct, result, draft, setDraft, placing, place, setOpen } = props;
+/** Opens the deals, if there are any to look at, and makes new ones. */
+function DealButtons({ view, me, setOpen, primary = false, small = false }: Props & Local & { primary?: boolean; small?: boolean }) {
+  const count = countDeals(view, me!);
+  const waiting = Object.keys(view.ideas[me!] ?? {}).length > 0;
+  return (
+    <>
+      {(count > 0 || waiting) && (
+        <Button {...(primary && count > 0 && { kind: "primary" as const })} icon={faComments} onClick={() => setOpen({ kind: "talk" })}>
+          {count === 0 ? "Your offer" : `${count} ${count === 1 ? "deal" : "deals"}`}
+        </Button>
+      )}
+      <Button iconOnly={small} icon={faRightLeft} onClick={() => setOpen({ kind: "deal", start: { swap: emptyBag(), to: null } })}>
+        Make a deal
+      </Button>
+    </>
+  );
+}
+
+function Controls(props: Props & Local & { talks: boolean }) {
+  const { view, me, act, player, canAct, result, draft, setDraft, placing, place, setOpen, talks } = props;
   const { phase, replies } = view;
   /** What is on offer, until everyone has turned it down. */
-  const refused = view.offer !== null && view.actor === me && view.order.every((id) => id === me || replies[id]?.kind === "no");
+  const refused = view.offer !== null && view.actor === me && view.order.every((id) => id === me || !isFor(view.offer!, id) || replies[id]?.kind === "no");
   const offer = refused ? null : view.offer;
-  const name = (id: string) => player(id).name;
+  const name = (id: string) => mention(player(id));
   const actor = name(view.actor);
   const total = ([a, b]: [number, number]) => a + b;
   if (result) return <Tray title={`${name(result.winners[0]!)} won with ${result.scores![result.winners[0]!]} points`} text={result.reason ?? ""} />;
@@ -217,7 +259,7 @@ function Controls(props: Props & Local) {
 
   // Still watching, or waiting for somebody.
   if (!canAct || (phase.name === "build" && view.actor !== me)) {
-    if (me && canAct && offer && !replies[me]) {
+    if (me && canAct && offer && isFor(offer, me) && !replies[me]) {
       const able = covers(view.seats[me]!.goods!, offer.want);
       return (
         <Tray title={`${actor} gives ${dealText(offer.give, offer.want)}`} text={able ? `You have ${goodsText(view.seats[me]!.goods!)}.` : "You do not have that, but you can propose something else."}>
@@ -227,7 +269,7 @@ function Controls(props: Props & Local) {
           <Button icon={faXmark} onClick={() => void act({ type: "answer", offer: offer.id, yes: false })}>
             No
           </Button>
-          <Button icon={faComments} onClick={() => setOpen({ kind: "trade", start: swapOf(clampBag(offer.want, view.seats[me]!.goods!), offer.give) })}>
+          <Button icon={faRightLeft} onClick={() => setOpen({ kind: "deal", start: { swap: swapOf(clampBag(offer.want, view.seats[me]!.goods!), offer.give), to: [view.actor] } })}>
             Other deal
           </Button>
         </Tray>
@@ -235,15 +277,11 @@ function Controls(props: Props & Local) {
     }
     const waiting = phase.name === "found" ? `${name(view.founding[0]!)} places the first pieces` : phase.name === "discard" ? "Some players have to give up cards" : `${actor}'s ${view.actor === view.turn ? "turn" : "extra turn"}`;
     const mine = me ? replies[me] : undefined;
-    const said = mine ? (mine.kind === "deal" ? `You offered ${dealText(mine.give, mine.want)}.` : `You said ${mine.kind}.`) : "";
+    const said = mine ? (mine.kind === "deal" ? `You proposed ${dealText(mine.give, mine.want)}.` : mine.kind === "refused" ? `${actor} turned your trade down.` : `You said ${mine.kind}.`) : "";
     const last = view.news.slice(-2).map((news) => newsText(news, me, name)).join(" ");
     return (
       <Tray title={waiting} text={said || last}>
-        {me && canAct && phase.name === "build" && (
-          <Button icon={faComments} onClick={() => setOpen({ kind: "trade", start: emptyBag() })}>
-            Propose a deal
-          </Button>
-        )}
+        {talks && <DealButtons {...props} primary />}
       </Tray>
     );
   }
@@ -311,24 +349,25 @@ function Controls(props: Props & Local) {
         <Button kind="primary" icon={faDice} onClick={() => void act({ type: "roll" })}>
           Throw the dice
         </Button>
+        {talks && <DealButtons {...props} small />}
       </Tray>
     );
   }
 
-  const deals = Object.values(replies).filter(({ kind }) => kind !== "no").length;
+  const deals = Object.values(replies).filter(({ kind }) => kind === "deal" || kind === "yes").length;
   const extra = view.actor !== view.turn;
   const title = offer ? `You offer ${dealText(offer.give, offer.want)}` : refused ? "Nobody wants that deal" : extra ? "Your extra turn" : "Your turn";
   const text = offer
-    ? view.order.filter((id) => id !== me).map((id) => `${name(id)}: ${!replies[id] ? "thinking" : replies[id].kind === "deal" ? "another deal" : replies[id].kind}`).join(" · ")
+    ? view.order.filter((id) => id !== me && isFor(offer, id)).map((id) => `${name(id)}: ${!replies[id] ? "thinking" : replies[id].kind === "deal" ? "another deal" : replies[id].kind}`).join(" · ")
     : deals > 0
-      ? "Somebody proposes a deal."
+      ? "Somebody proposes a trade."
       : extra
         ? "Build and trade with the supply. The next player throws the dice."
         : "Build, trade or play a card, in any order.";
   return (
     <Tray title={title} text={text}>
-      {deals > 0 && (
-        <Button kind="primary" icon={faComments} onClick={() => setOpen({ kind: "answers" })}>
+      {offer && deals > 0 && (
+        <Button kind="primary" icon={faComments} onClick={() => setOpen({ kind: "talk" })}>
           {`${deals} ${deals === 1 ? "deal" : "deals"}`}
         </Button>
       )}
@@ -343,9 +382,7 @@ function Controls(props: Props & Local) {
               {what === "card" ? "Buy a card" : `Build a ${what}`}
             </Button>
           ))}
-          <Button iconOnly icon={faRightLeft} onClick={() => setOpen({ kind: "trade", start: emptyBag() })}>
-            Trade
-          </Button>
+          {talks && <DealButtons {...props} small primary={deals > 0} />}
         </>
       )}
       {!offer && (
@@ -520,7 +557,7 @@ function Everything(props: Props & Local) {
         label="Trade"
         accepts={(item) => trading && item.kind === "card" && typeof item.data === "string"}
         onDrop={(item) => {
-          setOpen({ kind: "trade", start: giving(item.data as Good) });
+          setOpen({ kind: "deal", start: { swap: giving(item.data as Good), to: null } });
           return false;
         }}
       />
@@ -623,8 +660,16 @@ function Seat({ view, id, info, place, layout, me }: Props & { id: string; info:
   const { phase } = view;
   const thrown = phase.name === "start" ? phase.throws[id] : undefined;
   const acting = isActing(view, id);
-  const reply = view.replies[id];
-  const says = reply ? (reply.kind === "yes" ? "Yes!" : reply.kind === "no" ? "No" : `${dealText(reply.give, reply.want)}?`) : thrown ? `Threw ${thrown[0] + thrown[1]}` : null;
+  const idea = view.ideas[id];
+  const offering = id === view.actor && id !== me ? view.offer : null;
+  // What they say to a trade comes first, then to this player's own offer.
+  const reply = view.replies[id] ?? (me && !view.offer ? view.ideas[me]?.replies[id] : undefined);
+  const says = reply
+    ? { yes: "Yes!", no: "No", ask: "What for?", refused: "Turned down", deal: reply.kind === "deal" ? `${dealText(reply.give, reply.want)}?` : "" }[reply.kind]
+    : thrown ? `Threw ${thrown[0] + thrown[1]}`
+    : view.busy.includes(id) ? "Thinking of a deal…"
+    : idea ? hintText(idea.give, idea.want).replace(/^./, (first) => first.toUpperCase())
+    : null;
   const gap = (from: (i: number, count: number) => Vec3, count: number) => from(1, count)[0] - from(0, count)[0];
   const [goods, secrets] = [seat.count, seat.cardCount];
   return (
@@ -652,11 +697,11 @@ function Seat({ view, id, info, place, layout, me }: Props & { id: string; info:
         arriving={{ from: "deck" }}
       />
       {goods > 0 && <Label text={`${goods}`} width={0.42} height={0.24} color={INK} background={PAPER} position={at([0.32, 0.03, 0.47])} />}
-      {says && (thrown || view.actor !== id) && (
-        <Label text={says} width={Math.min(SEAT.width, 0.6 + says.length * 0.13)} height={0.34} radius={0.17} color={INK} background={reply?.kind === "yes" ? "#bfe8a8" : reply?.kind === "no" ? "#e9b3a8" : "#ffe28a"} position={at([0, 0.3, 0.42])} />
+      {says && !offering && (
+        <Label text={says} width={Math.min(SEAT.width, 0.6 + says.length * 0.12)} height={0.34} radius={0.17} color={INK} background={reply?.kind === "yes" ? "#bfe8a8" : reply?.kind === "no" ? "#e9b3a8" : "#ffe28a"} position={at([0, 0.3, 0.42])} />
       )}
-      {id === view.actor && view.offer && id !== me && (
-        <Label text={`${dealText(view.offer.give, view.offer.want)}?`} width={SEAT.width} height={0.36} radius={0.18} color={INK} background="#ffe28a" position={at([0, 0.3, 0.42])} />
+      {offering && (
+        <Label text={`${dealText(offering.give, offering.want)}?`} width={SEAT.width} height={0.36} radius={0.18} color={INK} background="#ffe28a" position={at([0, 0.3, 0.42])} />
       )}
     </>
   );

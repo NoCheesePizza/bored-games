@@ -2,7 +2,7 @@ import type { RoomSnapshot } from "@bored/client";
 import { faChair, faEye } from "@fortawesome/free-solid-svg-icons";
 import { useState } from "react";
 import { Button, Dialog } from "../blocks/basics.js";
-import { PlayerBadge } from "../blocks/players.js";
+import { mention, PlayerBadge } from "../blocks/players.js";
 import { playerInfo, useAttempt, useClient, useClientState } from "./context.js";
 
 /** For someone without a seat in the game being played: take over from a player who is gone, or watch. */
@@ -52,7 +52,7 @@ export function SeatChoice({ room }: { room: RoomSnapshot }) {
                   icon={faChair}
                   onClick={() => void attempt(() => client.takeSeat(player.id))}
                 >
-                  Take over from {player.name}
+                  {`Take over from ${mention(player)}`}
                 </Button>
               </li>
             ))}

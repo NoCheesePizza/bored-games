@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { Button } from "../blocks/basics.js";
 import { Flurry } from "../blocks/effects.js";
 import { Icon } from "../blocks/icon.js";
+import { Names } from "../blocks/players.js";
 import { playSound } from "../sound.js";
 import type { BoardProps, Ending, GameUI } from "./context.js";
 import { resultText } from "./Play.js";
@@ -69,9 +70,9 @@ export function EndingScreen({ ui, board, onTable, onScores, onLeave }: EndingSc
         <span className="bg-ending-icon">
           <Icon icon={ending.icon} />
         </span>
-        <h2 id={titleId}>{ending.title}</h2>
-        <p>{result.reason ?? "The game is over."}</p>
-        {ending.text && <p className="bg-muted">{ending.text}</p>}
+        <h2 id={titleId}><Names>{ending.title}</Names></h2>
+        <p><Names>{result.reason ?? "The game is over."}</Names></p>
+        {ending.text && <p className="bg-muted"><Names>{ending.text}</Names></p>}
         <div className="bg-row bg-ending-buttons">
           <Button icon={faEye} onClick={onTable}>
             See the table

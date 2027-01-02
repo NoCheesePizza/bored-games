@@ -124,7 +124,7 @@ the device. Choose one approach:
 
 - **Fixed shape:** wrap it in `FitBoard`, or use `Grid`.
 - **Text or lists:** let it reflow. The board area scrolls by itself.
-- **3D table:** set `edgeToEdge: true`, load the board with `lazy`, and use `useWide` to lay it out
+- **3D table:** put what to do now in a `Tray`, which moves beside the table on a phone on its side. Set `edgeToEdge: true`, load the board with `lazy`, and use `useWide` to lay it out
   differently for tall and wide screens.
 
 Asking players to rotate their phone is a last resort.

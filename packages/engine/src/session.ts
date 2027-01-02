@@ -143,7 +143,7 @@ export class GameSession<State extends object = any, Action = any, View = any, C
     const pausedAt = this.#pausedAt;
     return {
       ...structuredClone(snapshots.get(viewer) ?? snapshots.get(null)!),
-      timers: [...timers].map(([name, endsAt]) => ({
+      timers: [...timers].filter(([name]) => !this.#definition.quietTimers?.includes(name)).map(([name, endsAt]) => ({
         name,
         endsAt,
         pausedMsLeft: pausedAt === null ? null : Math.max(0, endsAt - pausedAt),
@@ -195,18 +195,16 @@ export class GameSession<State extends object = any, Action = any, View = any, C
     if (current.result) throw new RuleError("The game is over");
     if (this.paused) throw new RuleError("The game is paused");
     if (!current.players.includes(player)) throw new RuleError("You are not playing in this game");
-    if (stamp !== undefined && stamp !== this.#stamp(current, player)) {
-      throw new RuleError("Too late, the game has moved on");
-    }
-    if (!current.active.includes(player)) throw new RuleError("It is not your turn");
-
-    let action: Action;
+    const late = stamp !== undefined && stamp !== this.#stamp(current, player);
+    let action: Action | undefined;
     try {
       action = this.#definition.action.parse(input);
     } catch {
-      throw new RuleError("That is not a valid move");
+      if (!late) throw new RuleError("That is not a valid move");
     }
-    this.#change((state, ctx) => this.#definition.act(state, player, action, ctx));
+    if (late && !(action !== undefined && this.#definition.timeless?.(action))) throw new RuleError("Too late, the game has moved on");
+    if (!current.active.includes(player)) throw new RuleError("It is not your turn");
+    this.#change((state, ctx) => this.#definition.act(state, player, action!, ctx));
   }
 
   /**

@@ -1,24 +1,11 @@
 import { faCoins, faFlag, faGem, faMap } from "@fortawesome/free-solid-svg-icons";
-import { CARD_TEXTURE, defineGameUI, ScoreTable, type BoardProps } from "@bored/ui";
+import { CARD_TEXTURE, defineGameUI, mention, PlayerTag, ScoreTable, type BoardProps } from "@bored/ui";
 import { lazy } from "react";
 import { COLORS, CROSSINGS_TO_END, mostCrossings, type Action, type Config, type View } from "./rules.js";
 
-function Status({ view, canAct, active, player }: BoardProps<View, Action, Config>) {
-  const { phase } = view;
-  if (!canAct) return <>{player(active[0]!).name} is playing</>;
-  switch (phase.name) {
-    case "play":
-      return <>Your turn: play or discard</>;
-    case "start":
-      return <>Send an explorer</>;
-    case "arrow":
-      return <>Arrow: move one step</>;
-    case "city":
-      return <>City: move another</>;
-    case "draw":
-      return <>Draw a card</>;
-  }
-}
+/** What exactly to do is under the table. */
+const Status = ({ canAct, active, player }: BoardProps<View, Action, Config>) =>
+  canAct ? <>Your turn</> : <><PlayerTag player={player(active[0]!)} /> is playing</>;
 
 function Summary({ view, players }: BoardProps<View, Action, Config>) {
   const score = (id: string) => view.seats[id]!.score;
@@ -84,7 +71,7 @@ export const lostcitiesUI = defineGameUI<View, Action, Config>({
   },
   ending: ({ view, me, player }, won) => {
     const crossed = view.order
-      .map((id) => ({ name: id === me ? "You" : player(id).name, times: view.crossings.filter((who) => who === id).length }))
+      .map((id) => ({ name: id === me ? "You" : mention(player(id)), times: view.crossings.filter((who) => who === id).length }))
       .filter(({ times }) => times > 0);
     return {
       text: crossed.length > 0 ? `Bridge crossings: ${crossed.map(({ name, times }) => `${name} ${times}`).join(", ")}.` : undefined,

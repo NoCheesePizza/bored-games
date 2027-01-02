@@ -1,5 +1,5 @@
 import { Button, useCurtain, usePrefs } from "@bored/ui";
-import { faEye, faExpand } from "@fortawesome/free-solid-svg-icons";
+import { faExpand } from "@fortawesome/free-solid-svg-icons";
 import { CameraControls, CameraControlsImpl } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { CuboidCollider, Physics, RigidBody } from "@react-three/rapier";
@@ -24,9 +24,7 @@ const FOV = 38;
 export interface TableProps {
   /** The part of the table to show at first. `wide` is true when the free space is wider than tall. */
   home: (wide: boolean) => Area;
-  /** Buttons that move the camera, such as one for each opponent. */
-  places?: (wide: boolean) => { label: string; area: Area }[];
-  /** How much of the table there is, if some things lie outside `home` and `places`. Players cannot zoom out further. */
+  /** How much of the table there is, if some things lie outside `home`. Players cannot zoom out further. */
   field?: (wide: boolean) => Area;
   /** How far the camera leans back at first, in radians. 0 looks straight down. */
   tilt?: number | ((wide: boolean) => number);
@@ -61,9 +59,8 @@ const WideContext = createContext(false);
 export const useWide = () => useContext(WideContext);
 
 const styles = {
-  root: { display: "flex", flexDirection: "column", width: "100%", height: "100%" },
-  table: { position: "relative", flex: 1, minHeight: 0, overflow: "hidden", touchAction: "none", userSelect: "none", WebkitUserSelect: "none" },
-  places: { position: "absolute", top: 6, right: 6, display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: 6, maxWidth: "70%" },
+  table: { position: "relative", flex: 1, minWidth: 0, minHeight: 0, overflow: "hidden", touchAction: "none", userSelect: "none", WebkitUserSelect: "none" },
+  reset: { position: "absolute", top: 6, right: 6 },
   reason: { position: "absolute", top: "18%", left: "50%", translate: "-50% 0", pointerEvents: "none" },
   corners: { position: "absolute", inset: 0, pointerEvents: "none", background: "radial-gradient(ellipse at 50% 45%, transparent 45%, #000 125%)" },
   overlay: { position: "absolute", left: 0, right: 0, bottom: 10, display: "flex", justifyContent: "center", pointerEvents: "none" },
@@ -73,7 +70,7 @@ const styles = {
  * A table seen from above. Drag it to look around, pinch or scroll to zoom, and use two fingers or
  * the right mouse button to turn it.
  */
-export function Table({ home, places, field, tilt = 0.32, color = "#16302a", surface, sea, light, children, overlay, tray, closeUp: asked, cardWidth = CARD_WIDTH, finish = "smooth", seatOf }: TableProps) {
+export function Table({ home, field, tilt = 0.32, color = "#16302a", surface, sea, light, children, overlay, tray, closeUp: asked, cardWidth = CARD_WIDTH, finish = "smooth", seatOf }: TableProps) {
   const store = useMemo(() => new TableStore(), []);
   const inspected = useSyncExternalStore(store.subscribe, () => store.getState().inspected);
   const closeUp: CloseUpProps | null = asked || (inspected && { ...inspected, label: "A card", onClose: () => store.set({ inspected: null }) });
@@ -82,7 +79,7 @@ export function Table({ home, places, field, tilt = 0.32, color = "#16302a", sur
   const mood = { ...DAYLIGHT, ...light };
   return (
     <TableContext value={store}>
-      <div style={styles.root}>
+      <div className="bg-table">
         <div style={styles.table}>
         <Canvas
           // Shadows cannot be switched on a canvas that is already drawn.
@@ -94,7 +91,7 @@ export function Table({ home, places, field, tilt = 0.32, color = "#16302a", sur
           // Tapping bare table puts back whatever was picked.
           onPointerMissed={() => store.letGo()}
         >
-          <Scene home={home} field={field ?? ((wide) => around([home(wide), ...(places?.(wide).map((p) => p.area) ?? [])], EDGE))} tilt={typeof tilt === "number" ? () => tilt : tilt} color={color} surface={surface} sea={sea} light={mood}>
+          <Scene home={home} field={field ?? ((wide) => around([home(wide)], EDGE))} tilt={typeof tilt === "number" ? () => tilt : tilt} color={color} surface={surface} sea={sea} light={mood}>
             <LightContext value={mood}>
             <FinishContext value={finish}>
             <CardWidthContext value={cardWidth}>
@@ -108,7 +105,7 @@ export function Table({ home, places, field, tilt = 0.32, color = "#16302a", sur
           </Scene>
         </Canvas>
         {mood.corners > 0 && <div style={{ ...styles.corners, opacity: mood.corners }} />}
-        <Controls store={store} places={places} />
+        <Controls store={store} />
         <Watching seatOf={seatOf && ((zone, player) => seatOf(zone, player, store.wide))} />
         <NotePopup />
         {overlay && (
@@ -231,19 +228,11 @@ function Scene({ home, field, tilt, color, surface, sea, light, children }: Pick
   );
 }
 
-function Controls({ store, places }: { store: TableStore; places: TableProps["places"] }) {
+function Controls({ store }: { store: TableStore }) {
   const { reason } = useTableState();
-  const root = useRef<HTMLDivElement>(null);
-  const wide = () => isWide({ width: store.element.clientWidth, height: store.element.clientHeight });
-  const labels = places?.(false).map((p) => p.label) ?? [];
   return (
     <>
-      <div ref={root} style={styles.places}>
-        {labels.map((label, i) => (
-          <Button key={i} small icon={faEye} onClick={() => store.focus(places!(wide())[i]!.area)}>
-            {label}
-          </Button>
-        ))}
+      <div style={styles.reset}>
         <Button small icon={faExpand} iconOnly onClick={() => store.focus(null)}>
           Reset view
         </Button>

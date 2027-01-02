@@ -1,6 +1,6 @@
 import { defineGame, RuleError, type GameContext, type PlayerId, type Random } from "@bored/engine";
 import { z } from "zod";
-import { BOXES, chances, CROWD, GOODS, GRIDS, makeIsland, type Good, type Port, type Size, type Tile } from "./map.js";
+import { BOXES, chances, CROWD, GOALS, GOODS, GRIDS, makeIsland, type Good, type Port, type Size, type Tile } from "./map.js";
 
 export type Bag = Record<Good, number>;
 export type Building = { owner: PlayerId; town: boolean };
@@ -24,6 +24,8 @@ export const BIGGEST_GUARD = 3;
 const AWARD_POINTS = 2;
 /** After this, whoever has not answered an offer is taken to mean no. They can still change their mind. */
 const ANSWER_MS = 30_000;
+/** Bots wait for somebody who is working on a deal, but not longer than this. */
+const TALK_MS = 60_000;
 
 export const countGoods = (goods: Bag): number => GOODS.reduce((sum, good) => sum + goods[good], 0);
 export const covers = (goods: Bag, cost: Bag): boolean => GOODS.every((good) => goods[good] >= cost[good]);
@@ -39,8 +41,33 @@ export interface Deal {
   give: Bag;
   want: Bag;
 }
-/** What another player says to whoever has the turn: yes or no to the offer, or a deal of their own. */
-export type Reply = { id: number; kind: "yes" } | { id: number; kind: "no" } | ({ id: number; kind: "deal" } & Deal);
+/**
+ * What another player says to whoever has the turn: yes or no to their trade, or a trade of their own, until that is
+ * refused. People only ask what they would get for something to an idea.
+ */
+export type Reply = { id: number; kind: "yes" | "no" | "ask" | "refused" } | ({ id: number; kind: "deal" } & Deal);
+
+/** What players call an offer: only talk, to hear what the others say. Anyone can have one, at any time. */
+export interface Idea extends Deal {
+  id: number;
+  /** Who it is for, or null for everyone. */
+  to: PlayerId[] | null;
+  /** The moment it was made. */
+  at: number;
+  replies: Record<PlayerId, Reply>;
+}
+/** Everything around trading that lasts longer than a turn. */
+interface Talk {
+  ideas: Record<PlayerId, Idea>;
+  /** What everyone last asked for, until they spend their goods or it is long ago. */
+  asked: Record<PlayerId, Deal & { at: number }>;
+  /** How good the trades of others were to each player: `favours[to][from]`. */
+  favours: Record<PlayerId, Record<PlayerId, number>>;
+  /** Who is working on a deal now. */
+  busy: PlayerId[];
+  /** Who proposed a trade in this turn already. */
+  proposed: PlayerId[];
+}
 
 export type Phase =
   /** Everyone throws the dice to see who starts. `rolling` are those who can still become first, and `throws` is what they threw. */
@@ -118,10 +145,13 @@ interface State extends Board {
   seats: Record<PlayerId, Seat>;
   longestRoad: PlayerId | null;
   biggestGuard: PlayerId | null;
-  offer: (Deal & { id: number }) | null;
+  /** A real trade, which others can say yes to. Without `to`, it is for everyone. */
+  offer: (Deal & { id: number; to?: PlayerId[] | null }) | null;
   replies: Record<PlayerId, Reply>;
   /** What was offered in this turn already. */
   offered: Deal[];
+  /** Missing in older saves. */
+  talk?: Talk;
   nextId: number;
   news: News[];
   /** How many of each good everyone probably has, by what all could see. */
@@ -283,20 +313,108 @@ function dropEmptyDeals(state: State, ctx: Ctx): void {
   }
   for (const [player, reply] of Object.entries(state.replies)) {
     const goods = state.seats[player]!.goods;
-    const gone = reply.kind === "deal" ? !covers(goods, reply.give) : !state.offer || (reply.kind === "yes" && !covers(goods, state.offer.want));
+    const gone = reply.kind === "refused" ? false : reply.kind === "deal" ? !covers(goods, reply.give) : !state.offer || (reply.kind === "yes" && !covers(goods, state.offer.want));
     if (gone) delete state.replies[player];
   }
   if (state.offer && waitingFor(state).length === 0) ctx.clearTimer("answer");
+  dropOldTalk(state);
 }
 
 /** Who has not said anything about the offer yet. */
 const waitingFor = (state: Pick<State, "offer" | "order" | "actor" | "replies">): PlayerId[] =>
-  state.offer ? state.order.filter((id) => id !== state.actor && !state.replies[id]) : [];
+  state.offer ? state.order.filter((id) => id !== state.actor && isFor(state.offer!, id) && !state.replies[id]) : [];
+export const isFor = ({ to }: { to?: PlayerId[] | null }, player: PlayerId): boolean => !to || to.includes(player);
+
+// ---- Talking about trades
+
+const noTalk = (): Talk => ({ ideas: {}, asked: {}, favours: {}, busy: [], proposed: [] });
+const talkOf = (state: State): Talk => (state.talk ??= noTalk());
+
+/** Bots wait while this player works on a deal. */
+function setBusy(state: State, player: PlayerId, busy: boolean, ctx: Ctx): void {
+  const talk = talkOf(state);
+  talk.busy = talk.busy.filter((id) => id !== player);
+  if (busy) talk.busy.push(player);
+  if (talk.busy.length > 0) ctx.setTimer("talk", TALK_MS);
+  else ctx.clearTimer("talk");
+}
+const remember = (state: State, player: PlayerId, { give, want }: Deal) => {
+  talkOf(state).asked[player] = { give, want, at: state.moment };
+};
+/** Somebody spent their goods, so what they asked for means little now. */
+const forget = (state: State, player: PlayerId) => {
+  delete talkOf(state).asked[player];
+};
+/** Ideas last one round, and only while there is something behind them. */
+function dropOldTalk(state: State): void {
+  const { ideas, asked } = talkOf(state);
+  const isOld = (at: number) => state.moment - at >= state.order.length;
+  for (const [player, idea] of Object.entries(ideas)) {
+    if (isOld(idea.at) || !covers(state.seats[player]!.goods, idea.give)) {
+      delete ideas[player];
+      continue;
+    }
+    for (const [other, reply] of Object.entries(idea.replies)) {
+      const goods = state.seats[other]!.goods;
+      if ((reply.kind === "deal" && !covers(goods, reply.give)) || (reply.kind === "yes" && !covers(goods, idea.want))) delete idea.replies[other];
+    }
+  }
+  for (const [player, { at }] of Object.entries(asked)) if (isOld(at)) delete asked[player];
+}
+/** Both remember how well the other treated them. */
+function thank(state: State, player: PlayerId, other: PlayerId, { give, want }: Deal): void {
+  const { favours } = talkOf(state);
+  const better = countGoods(want) - countGoods(give);
+  for (const [to, from, got] of [[player, other, better], [other, player, -better]] as const) {
+    const all = (favours[to] ??= {});
+    all[from] = Math.max(-3, Math.min(5, (all[from] ?? 0) + 1 + got));
+  }
+}
+
+/** Everything that is only talk. Returns false if this is something else. */
+function talked(state: State, player: PlayerId, action: Action, ctx: Ctx): boolean {
+  const talk = talkOf(state);
+  switch (action.type) {
+    case "prepare":
+      setBusy(state, player, action.busy, ctx);
+      return true;
+    case "idea": {
+      const { give, want, to } = action;
+      checkDeal(state, player, action);
+      talk.ideas[player] = { id: state.nextId++, give, want, to: to && state.order.filter((id) => id !== player && to.includes(id)), at: state.moment, replies: {} };
+      remember(state, player, action);
+      break;
+    }
+    case "drop":
+      delete talk.ideas[player];
+      break;
+    case "reply": {
+      const idea = talk.ideas[action.to];
+      if (idea?.id !== action.idea) throw new RuleError("That offer is gone");
+      if (player === action.to || !isFor(idea, player)) throw new RuleError("That offer is not for you");
+      const { say } = action;
+      if (say === "yes" && !covers(state.seats[player]!.goods, idea.want)) throw new RuleError("You do not have that many");
+      if (typeof say === "string") idea.replies[player] = { id: state.nextId++, kind: say };
+      else {
+        checkDeal(state, player, say);
+        idea.replies[player] = { id: state.nextId++, kind: "deal", give: say.give, want: say.want };
+      }
+      break;
+    }
+    default:
+      return false;
+  }
+  if (talk.busy.length > 0) ctx.setTimer("talk", TALK_MS);
+  return true;
+}
 
 function startMoving(state: State, player: PlayerId, phase: "roll" | "build", ctx: Ctx): void {
+  setBusy(state, state.actor, false, ctx);
   Object.assign(state, { actor: player, phase: { name: phase }, played: false, offered: [], hurried: false } satisfies Partial<State>);
   ++state.moment;
   closeOffer(state, ctx);
+  talkOf(state).proposed = [];
+  dropOldTalk(state);
   checkWin(state);
 }
 
@@ -537,7 +655,8 @@ const inTrading = (state: State) => {
   if (state.actor !== state.turn) throw new RuleError("In this half of the turn you can only trade with the supply");
 };
 
-function activePlayers({ phase, founding, actor, turn, order }: State): PlayerId[] {
+/** Who the game waits for. */
+export function movers({ phase, founding, actor }: Pick<State, "phase" | "founding" | "actor">): PlayerId[] {
   switch (phase.name) {
     case "start":
       return phase.rolling.filter((id) => !phase.throws[id]);
@@ -545,20 +664,21 @@ function activePlayers({ phase, founding, actor, turn, order }: State): PlayerId
       return founding.slice(0, 1);
     case "discard":
       return Object.keys(phase.owes);
-    case "build":
-      // The others may answer offers and propose deals.
-      return actor === turn ? [actor, ...order.filter((id) => id !== actor)] : [actor];
     case "over":
       return [];
     default:
       return [actor];
   }
 }
+/** Once everyone has villages, they can talk about trades at any time. */
+const activePlayers = (state: State): PlayerId[] => (["start", "found", "over"].includes(state.phase.name) ? movers(state) : [...new Set([...movers(state), ...state.order])]);
 
 const good = z.enum(GOODS);
 const amount = z.number().int().min(0).max(30);
 const goods = z.object({ timber: amount, clay: amount, wool: amount, grain: amount, stone: amount });
 const place = z.number().int().min(0);
+const people = z.array(z.string()).min(1).nullable();
+const deal = z.object({ give: goods, want: goods });
 
 export const hexholm = defineGame({
   id: "hexholm",
@@ -566,7 +686,7 @@ export const hexholm = defineGame({
   minPlayers: 3,
   maxPlayers: 6,
   defaultConfig: { goal: 10 },
-  config: z.object({ goal: z.union([z.literal(8), z.literal(10), z.literal(12)]) as z.ZodType<number> }),
+  config: z.object({ goal: z.number().int().min(GOALS[0]).max(GOALS[1]) }),
   action: z.union([
     z.object({ type: z.literal("roll") }),
     z.object({ type: z.literal("build"), what: z.enum(["road", "village", "town"]), at: place }),
@@ -579,11 +699,20 @@ export const hexholm = defineGame({
     z.object({ type: z.literal("discard"), goods }),
     /** Trades with the supply, at the best rate this player has. */
     z.object({ type: z.literal("market"), give: good, take: good }),
-    z.object({ type: z.literal("offer"), give: goods, want: goods }),
+    /** Shows that this player is working on a deal, and makes bots wait. */
+    z.object({ type: z.literal("prepare"), busy: z.boolean() }),
+    /** Only talk: the others say what they think, and nothing can be closed. Anyone can do this at any time. */
+    z.object({ type: z.literal("idea"), give: goods, want: goods, to: people }),
+    z.object({ type: z.literal("drop") }),
+    z.object({ type: z.literal("reply"), to: z.string(), idea: z.number(), say: z.union([z.enum(["yes", "no", "ask"]), deal]) }),
+    /** A trade that others can say yes to, from whoever has the turn. */
+    z.object({ type: z.literal("offer"), give: goods, want: goods, to: people }),
     z.object({ type: z.literal("withdraw") }),
     z.object({ type: z.literal("answer"), offer: z.number(), yes: z.boolean() }),
-    /** A deal for whoever has the turn. `give` is what the player who proposes it gives. */
+    /** A trade for whoever has the turn. `give` is what the player who proposes it gives. */
     z.object({ type: z.literal("propose"), give: goods, want: goods }),
+    /** Turns down what somebody proposed. */
+    z.object({ type: z.literal("refuse"), with: z.string() }),
     /** Closes the deal with somebody who said yes or proposed one. */
     z.object({ type: z.literal("trade"), with: z.string(), reply: z.number() }),
     z.object({ type: z.literal("end") }),
@@ -613,8 +742,9 @@ export const hexholm = defineGame({
   activePlayers,
   visibleActive: (state) => {
     if (state.phase.name === "build") return [state.actor, ...waitingFor(state)];
-    return activePlayers(state);
+    return movers(state);
   },
+  timeless: ({ type }) => ["prepare", "idea", "drop", "reply", "answer", "propose"].includes(type),
 
   step: ({ moment, founding, rolls, openings }) => [moment, founding.length, rolls, openings].join(),
 
@@ -627,6 +757,7 @@ export const hexholm = defineGame({
       if (action.type !== "build") throw new RuleError("Place your first villages and roads before anything else");
       return found(state, player, action.what, action.at, ctx);
     }
+    if (talked(state, player, action, ctx)) return;
     if (action.type === "answer" || action.type === "propose") {
       inTrading(state);
       if (player === state.actor) throw new RuleError("Make an offer instead");
@@ -634,7 +765,11 @@ export const hexholm = defineGame({
         const { give, want } = action;
         checkDeal(state, player, action);
         state.replies[player] = { id: state.nextId++, kind: "deal", give, want };
+        setBusy(state, player, false, ctx);
+        talkOf(state).proposed.push(player);
+        remember(state, player, action);
       } else {
+        if (state.offer && !isFor(state.offer, player)) throw new RuleError("That trade is not for you");
         if (state.offer?.id !== action.offer) throw new RuleError("That offer is gone");
         if (action.yes && !covers(state.seats[player]!.goods, state.offer.want)) throw new RuleError("You do not have that many");
         state.replies[player] = { id: state.nextId++, kind: action.yes ? "yes" : "no" };
@@ -643,8 +778,8 @@ export const hexholm = defineGame({
       return;
     }
     if (action.type === "discard") {
-      if (state.phase.name !== "discard") throw new RuleError("Nobody has to discard now");
-      const owed = state.phase.owes[player]!;
+      const owed = state.phase.name === "discard" ? state.phase.owes[player] : undefined;
+      if (!owed) throw new RuleError("You do not have to discard now");
       if (countGoods(action.goods) !== owed) throw new RuleError(`Choose exactly ${owed} cards`);
       if (!covers(state.seats[player]!.goods, action.goods)) throw new RuleError("You do not have that many");
       return discard(state, player, action.goods, ctx);
@@ -666,6 +801,7 @@ export const hexholm = defineGame({
         } else {
           inBuilding(state);
           build(state, player, action.what, action.at, false);
+          forget(state, player);
         }
         break;
       }
@@ -674,6 +810,7 @@ export const hexholm = defineGame({
         if (state.deck.length === 0) throw new RuleError("There are no cards left");
         if (!covers(mine.goods, COSTS.card)) throw new RuleError("You do not have the goods for that");
         pay(state, player, COSTS.card);
+        forget(state, player);
         mine.cards.push({ card: state.deck.pop()!, bought: state.moment });
         tell(state, { kind: "buy", player });
         break;
@@ -707,11 +844,13 @@ export const hexholm = defineGame({
       }
       case "offer": {
         inTrading(state);
-        const { give, want } = action;
+        const { give, want, to } = action;
         checkDeal(state, player, action);
         closeOffer(state, ctx);
-        state.offer = { id: state.nextId++, give, want };
+        state.offer = { id: state.nextId++, give, want, to: to && state.order.filter((id) => id !== player && to.includes(id)) };
         state.offered.push({ give, want });
+        setBusy(state, player, false, ctx);
+        remember(state, player, action);
         ctx.setTimer("answer", ANSWER_MS);
         break;
       }
@@ -719,10 +858,15 @@ export const hexholm = defineGame({
         inTrading(state);
         closeOffer(state, ctx);
         break;
+      case "refuse":
+        inTrading(state);
+        if (state.replies[action.with]?.kind !== "deal") throw new RuleError("They do not propose anything");
+        state.replies[action.with] = { id: state.nextId++, kind: "refused" };
+        break;
       case "trade": {
         inTrading(state);
         const reply = state.replies[action.with];
-        if (!reply || reply.id !== action.reply || reply.kind === "no") throw new RuleError("They have changed their mind");
+        if (!reply || reply.id !== action.reply || (reply.kind !== "yes" && reply.kind !== "deal")) throw new RuleError("They have changed their mind");
         const deal: Deal = reply.kind === "deal" ? { give: reply.want, want: reply.give } : state.offer!;
         checkDeal(state, player, deal);
         if (!covers(state.seats[action.with]!.goods, deal.want)) throw new RuleError("They no longer have that");
@@ -732,6 +876,11 @@ export const hexholm = defineGame({
         receive(state, player, deal.want);
         receive(state, action.with, deal.give);
         tell(state, { kind: "trade", player, with: action.with, give: deal.give, want: deal.want });
+        thank(state, player, action.with, deal);
+        for (const id of [player, action.with]) {
+          forget(state, id);
+          delete talkOf(state).ideas[id];
+        }
         closeOffer(state, ctx);
         break;
       }
@@ -750,13 +899,19 @@ export const hexholm = defineGame({
     dropEmptyDeals(state, ctx);
   },
 
-  onTimer: (state, name) => {
+  quietTimers: ["talk"],
+  onTimer: (state, name, ctx) => {
+    if (name === "talk") talkOf(state).busy = [];
     if (name !== "answer") return;
+    // Somebody is still thinking of another deal.
+    if (talkOf(state).busy.some((id) => waitingFor(state).includes(id))) return ctx.setTimer("answer", ANSWER_MS);
     for (const player of waitingFor(state)) state.replies[player] = { id: state.nextId++, kind: "no" };
   },
 
   onSkip: (state, player, ctx) => {
     const { phase } = state;
+    // Everyone can talk at any time, but the game only waits for some.
+    if (phase.name !== "build" && !movers(state).includes(player)) return;
     switch (phase.name) {
       case "start":
         throwForStart(state, player, ctx);
@@ -794,6 +949,10 @@ export const hexholm = defineGame({
     delete state.guesses[player];
     delete state.replies[player];
     state.order = state.order.filter((id) => id !== player);
+    const talk = talkOf(state);
+    setBusy(state, player, false, ctx);
+    for (const each of [talk.ideas, talk.asked, talk.favours, ...Object.values(talk.favours), ...Object.values(talk.ideas).map(({ replies }) => replies)]) delete each[player];
+    for (const each of [state.offer, ...Object.values(talk.ideas)]) if (each?.to) each.to = each.to.filter((id) => id !== player);
     if (state.longestRoad === player) state.longestRoad = null;
     if (state.biggestGuard === player) state.biggestGuard = null;
     if (phase.name === "over") return;
@@ -824,7 +983,7 @@ export const hexholm = defineGame({
   },
 
   view: (state, viewer) => {
-    const { seats, deck, news, guesses, founding, hurried: _, nextId: __, ...open } = state;
+    const { seats, deck, news, guesses, founding, hurried: _, nextId: __, talk = noTalk(), ...open } = state;
     const sees = (id: PlayerId) => viewer === null || viewer === id || state.phase.name === "over";
     return {
       ...open,
@@ -834,6 +993,7 @@ export const hexholm = defineGame({
       waiting: waitingFor(state),
       /** What a good memory would tell about everyone's goods. */
       guesses,
+      ...talk,
       news: news.map((item) => (item.kind === "bandit" && viewer !== null && viewer !== item.player && viewer !== item.victim ? { ...item, good: null } : item)),
       seats: Object.fromEntries(
         state.order.map((id) => {
@@ -875,7 +1035,12 @@ export type Action =
   | { type: "bandit"; tile: number; victim: PlayerId | null }
   | { type: "discard"; goods: Bag }
   | { type: "market"; give: Good; take: Good }
-  | ({ type: "offer" | "propose" } & Deal)
+  | { type: "prepare"; busy: boolean }
+  | ({ type: "idea" | "offer"; to: PlayerId[] | null } & Deal)
+  | { type: "drop" }
+  | { type: "reply"; to: PlayerId; idea: number; say: "yes" | "no" | "ask" | Deal }
+  | ({ type: "propose" } & Deal)
+  | { type: "refuse"; with: PlayerId }
   | { type: "answer"; offer: number; yes: boolean }
   | { type: "trade"; with: PlayerId; reply: number };
 export type Config = { goal: number };

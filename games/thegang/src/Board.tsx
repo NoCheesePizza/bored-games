@@ -3,7 +3,7 @@ import {
   CardThing, Chip, CHIP, Disc, drawWait, DropZone, Hand, Highlight, Label, Nameplate, Lamp, Mark, OtherHand, Piece, Pile, playingFace, Sheet, Slab, Table, useWide,
   CARD_HEIGHT, CARD_WIDTH, type CardFinish, type CloseUpProps, type Item, type LitArea, type TableLight, type Vec3,
 } from "@bored/table";
-import { Button, Dialog, playSound, Tray, useColor, useSoundWhen, type BoardProps, type PlayerInfo } from "@bored/ui";
+import { Button, Dialog, mention, Names, playSound, Tray, useColor, useSoundWhen, type BoardProps, type PlayerInfo } from "@bored/ui";
 import { faArrowRight, faCheck, faEye, faHand, faListOl, faShuffle, faTrash, faUserSecret, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useState } from "react";
 import { USABLE } from "./cards.js";
@@ -143,7 +143,7 @@ function pocketCloseUp({ view, me, act, player, canAct, ...rest }: Props, card: 
       </Button>
     ) : showing && view.order.filter((id) => id !== me).map((id) => (
       <Button key={id} icon={faEye} onClick={use({ type: "show", card, to: id })}>
-        {`Show ${player(id).name}`}
+        {`Show ${mention(player(id))}`}
       </Button>
     )),
   };
@@ -187,12 +187,12 @@ const VALUES = Array.from({ length: ACE - LOWEST_VALUE + 1 }, (_, i) => i + LOWE
 /** The Retina Scan and the Fingerprint Scan: everyone but the top player has to pick the same answer. */
 function Guess({ view, me, act, player, onClose }: Props & { onClose: () => void }) {
   const scan: Scan = view.openScans[0] ?? "value";
-  const top = player(view.chips[LAST_ROUND - 1]!.at(-1)!).name;
+  const top = mention(player(view.chips[LAST_ROUND - 1]!.at(-1)!));
   const votes = view.votes[scan];
   const options = scan === "value" ? VALUES.map((value) => ({ value, label: valueLetter(value) })) : HAND_RANKS.map((label, value) => ({ value, label }));
   return (
     <Dialog title={scan === "value" ? "Retina Scan" : "Fingerprint Scan"} onClose={onClose}>
-      <p style={PLAIN}>{scan === "value" ? `Which value is in ${top}'s pocket cards?` : `What hand does ${top} have?`} You all have to pick the same answer.</p>
+      <p style={PLAIN}><Names>{scan === "value" ? `Which value is in ${top}'s pocket cards?` : `What hand does ${top} have?`}</Names> You all have to pick the same answer.</p>
       <div className="bg-row">
         {options.map(({ value, label }) => (
           <Button key={value} kind={me && votes[me] === value ? "primary" : "normal"} onClick={() => void act({ type: "guess", scan, answer: value })}>
@@ -201,7 +201,7 @@ function Guess({ view, me, act, player, onClose }: Props & { onClose: () => void
         ))}
       </div>
       <p className="bg-muted" style={PLAIN} role="status">
-        {Object.entries(votes).map(([id, value]) => `${player(id).name}: ${options.find((o) => o.value === value)?.label}`).join(" · ") || "Nobody has answered yet."}
+        <Names>{Object.entries(votes).map(([id, value]) => `${mention(player(id))} ${options.find((o) => o.value === value)?.label}`).join(" · ") || "Nobody has answered yet."}</Names>
       </p>
     </Dialog>
   );
@@ -243,7 +243,7 @@ function Ranks({ mine, onClose }: { mine: number | null; onClose: () => void }) 
 /** What is happening and what the player can do, in the strip under the table. */
 function Controls(props: Props & Ask) {
   const { view, me, canAct, act, player, result, dark, askDark, setOpen } = props;
-  const name = (id: string) => (id === me ? "you" : player(id).name);
+  const name = (id: string) => (id === me ? "you" : mention(player(id)));
   const { phase, round, ready, order, choosing, specialist } = view;
   const chips = view.chips[round - 1]!;
   const color = CHIP_COLORS[round - 1]!;
@@ -328,7 +328,7 @@ function Controls(props: Props & Ask) {
       const last = winningCards(view);
       const text = last ? `${last.player === me ? "You have" : `${name(last.player)} has`}: ${handName(view.seats[last.player]!.hand!).toLowerCase()}.` : "From the fewest red stars to the most. Every hand must be at least as good as the one before.";
       return (
-        <Tray title={canAct ? "Show your hand" : `${player(next).name} shows next`} text={text}>
+        <Tray title={canAct ? "Show your hand" : `${mention(player(next))} shows next`} text={text}>
           {canAct && (
             <Button kind="primary" icon={faEye} onClick={() => void act({ type: "reveal" })}>
               Show my cards
@@ -354,7 +354,7 @@ function Controls(props: Props & Ask) {
       const { success } = view.outcome!;
       const last = view.gold >= GOLD_TO_WIN || view.alarms >= view.alarmLimit;
       return (
-        <Tray title={success ? "You got the gold!" : "The alarm went off!"} text={outcomeText(view, (id) => player(id).name)}>
+        <Tray title={success ? "You got the gold!" : "The alarm went off!"} text={outcomeText(view, (id) => mention(player(id)))}>
           {canAct && readiness(last ? "Finish" : "Next heist")}
           {ranks}
         </Tray>

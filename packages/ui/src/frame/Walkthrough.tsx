@@ -5,7 +5,7 @@ import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Button } from "../blocks/basics.js";
 import { Icon } from "../blocks/icon.js";
 import { LessonContext, type LessonHelp } from "../lesson.js";
-import { playerColor, type PlayerInfo } from "../blocks/players.js";
+import { mention, Names, playerColor, PlayerTag, type PlayerInfo } from "../blocks/players.js";
 import { playSound } from "../sound.js";
 import { looksOf, playerInfo, themeStyle, useAttempt, useClient, useClientState, type BoardProps, type GameUI } from "./context.js";
 import { usePrefs } from "../prefs.js";
@@ -55,7 +55,7 @@ export function Walkthrough({ room, ui }: { room: RoomSnapshot; ui: GameUI }) {
         <MuteButton />
         {next && next.id !== learner && (
           <Button icon={faEye} onClick={() => setChoice(next.id)}>
-            Watch {next.name}
+            {`Watch ${mention(playerInfo(room, playerId)(next.id))}`}
           </Button>
         )}
         {learner !== playerId && (
@@ -161,7 +161,7 @@ function ChapterBoard({ room, ui, lessons, me }: { room: RoomSnapshot; ui: GameU
     host: learner,
     act: (action) =>
       attempt(async () => {
-        if (following) throw new RuleError(`You are watching ${learner.name}`);
+        if (following) throw new RuleError(`You are watching ${mention(learner)}`);
         practice.act(action);
         redraw();
       }),
@@ -169,7 +169,10 @@ function ChapterBoard({ room, ui, lessons, me }: { room: RoomSnapshot; ui: GameU
     totals: null,
     looks: looksOf(ui, usePrefs()),
   };
-  const names = listNames(waitingFor.filter((id) => id !== playerId).map((id) => inRoom(id).name));
+  const names = listNames(waitingFor.filter((id) => id !== playerId).map((id) => mention(inRoom(id))));
+  /** Lessons call the made-up players by their names. */
+  const mentioning = (text: string) =>
+    (lessons.others ?? []).reduce((all, { id, name }) => all.replace(new RegExp(`\\b${name}\\b`, "g"), mention(player(id))), text);
   const help = useMemo((): LessonHelp => {
     const { focus = [], cards, hint = NOT_NOW } = lesson ?? {};
     return { focus, refuse: (card) => (!cards || cards.includes(card) ? null : hint) };
@@ -195,7 +198,7 @@ function ChapterBoard({ room, ui, lessons, me }: { room: RoomSnapshot; ui: GameU
               )
             ) : following ? (
               <span className="bg-lesson-try">
-                <Icon icon={faEye} /> Watching {learner.name}
+                <Icon icon={faEye} /> Watching <PlayerTag player={learner} />
               </span>
             ) : practice.reading ? (
               <Button
@@ -219,8 +222,8 @@ function ChapterBoard({ room, ui, lessons, me }: { room: RoomSnapshot; ui: GameU
             <small>
               Part {chapter + 1} of {count}: {practice.chapter.title}
             </small>
-            <strong>{finished ? (following ? `${learner.name} has finished this part` : "Well done!") : lesson.title}</strong>
-            <span>{finished ? (names ? `Waiting for ${names} to finish this part.` : "On to the next part...") : lesson.text}</span>
+            <strong><Names>{finished ? (following ? `${mention(learner)} has finished this part` : "Well done!") : mentioning(lesson.title)}</Names></strong>
+            <span><Names>{finished ? (names ? `Waiting for ${names} to finish this part.` : "On to the next part...") : mentioning(lesson.text)}</Names></span>
           </div>
         </section>
       </div>

@@ -11,8 +11,10 @@ import {
   type ReactNode,
 } from "react";
 
+import { plainNames } from "@bored/engine";
 import { playSound } from "../sound.js";
 import { Icon } from "./icon.js";
+import { withNames } from "./players.js";
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   kind?: "normal" | "primary" | "danger";
@@ -36,7 +38,7 @@ export function Button({ kind = "normal", icon, iconOnly, small, wide, className
     <button
       type="button"
       className={classes.filter(Boolean).join(" ")}
-      {...(iconOnly && typeof children === "string" && { "aria-label": children, title: children })}
+      {...(iconOnly && typeof children === "string" && { "aria-label": plainNames(children), title: plainNames(children) })}
       onClick={(event) => {
         playSound("click");
         onClick?.(event);
@@ -44,7 +46,7 @@ export function Button({ kind = "normal", icon, iconOnly, small, wide, className
       {...props}
     >
       {icon && <Icon icon={icon} />}
-      {!iconOnly && children}
+      {!iconOnly && withNames(children)}
     </button>
   );
 }
@@ -111,7 +113,7 @@ export function Dialog({ title, size = "normal", onClose, children }: DialogProp
     >
       <div className="bg-dialog-body">
         <div className="bg-row bg-spread">
-          <h2 id={titleId}>{title}</h2>
+          <h2 id={titleId}>{withNames(title)}</h2>
           <Button icon={faXmark} iconOnly onClick={onClose}>
             Close
           </Button>
@@ -142,7 +144,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div className="bg-toasts" role="status">
         {toasts.map(({ id, message }) => (
           <div key={id} className="bg-toast">
-            {message}
+            {withNames(message)}
           </div>
         ))}
       </div>

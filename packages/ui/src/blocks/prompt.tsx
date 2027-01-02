@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { withNames } from "./players.js";
 
 /**
  * A strip under the table that says what is going on, with buttons. It keeps the same height whatever it
@@ -9,8 +10,8 @@ export function Tray({ title, text, children }: { title: string; text?: string; 
     <div className="bg-tray">
       <div className="bg-tray-panel">
         <div className="bg-tray-text" role="status">
-          <strong>{title}</strong>
-          {text && <span>{text}</span>}
+          <strong>{withNames(title)}</strong>
+          {text && <span>{withNames(text)}</span>}
         </div>
         <div className="bg-row">{children}</div>
       </div>
@@ -22,7 +23,7 @@ export function Tray({ title, text, children }: { title: string; text?: string; 
 export function Prompt({ text, children }: { text: string; children?: ReactNode }) {
   return (
     <div className="bg-prompt" role="status">
-      {text}
+      {withNames(text)}
       {children && <div className="bg-row">{children}</div>}
     </div>
   );

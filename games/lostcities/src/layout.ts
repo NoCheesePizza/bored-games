@@ -86,10 +86,10 @@ export function makeLayout(wide: boolean, players: number, watching = false) {
     areaCentre,
     /** Everyone's points: beside the map, or in front of everything. */
     points: {
-      size: (wide ? [3.2, 0.76] : [(EDGE * 2) / perRow - 0.15, 0.56]) as [number, number],
+      size: (wide ? [3.4, 0.8] : [(EDGE * 2) / perRow - 0.15, 0.56]) as [number, number],
       at: (index: number): Vec3 =>
         wide
-          ? [-6.25, 0.01, (index - (players - 1) / 2) * 1.08]
+          ? [-6.3, 0.01, (index - (players - 1) / 2) * 1.08]
           : [((index % perRow) - (perRow - 1) / 2) * ((EDGE * 2) / perRow), 0.01, 8.02 + Math.floor(index / perRow) * 0.72],
     },
     /** The whole side of a player: its middle and its size. */

@@ -128,7 +128,11 @@ function open(profile: string) {
       await waitFor(() => expect(found.disabled).toBe(false));
       await user.click(found);
     },
-    see: (text: string | RegExp) => view.findByText(text, { exact: false }, { timeout: 4000 }),
+    // A sentence can have names in it, which are elements of their own.
+    see: (text: string) => {
+      const has = (element: Element | null) => !!element?.textContent?.replace(/\s+/g, " ").toLowerCase().includes(text.toLowerCase());
+      return view.findByText((_, element) => has(element) && ![...element!.children].some(has), {}, { timeout: 4000 });
+    },
     type: async (label: string, text: string) => {
       const input = view.getByLabelText(label);
       await user.clear(input);
@@ -211,7 +215,7 @@ it("lists rooms, and lets anyone close one", async () => {
   const { ann } = await openRoom();
   const cat = open("cat");
   await cat.see("Race, not started");
-  await cat.see("Ann, Bob (2 of 2 here)");
+  await cat.see("Ann Bob (2 of 2 here)");
   expect(await problems(cat.container)).toEqual([]);
   await cat.type("Search by code, game or player", "nothing");
   await cat.see("No room matches");
@@ -264,7 +268,7 @@ it("carries on after the server restarts, once the host loads the save", async (
   expect(ann.view.queryByText("Saved games")).toBeNull();
   await ann.press("Create room");
   await ann.press("Saved games");
-  await ann.see("Ann, Bob");
+  await ann.see("Ann Bob");
   expect(await problems(ann.container)).toEqual([]);
   await ann.press("Load");
   await bob.see("Steps: 1");

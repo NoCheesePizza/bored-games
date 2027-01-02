@@ -1,6 +1,7 @@
-import { CARD_TEXTURE, defineGameUI, Icon, type BoardProps } from "@bored/ui";
+import { CARD_TEXTURE, defineGameUI, Icon, mention, PlayerTag, type BoardProps } from "@bored/ui";
 import { faCity, faHouse, faScroll, faRoad, faShieldHalved, faShip, faStar } from "@fortawesome/free-solid-svg-icons";
 import { lazy } from "react";
+import { GOALS } from "./map.js";
 import type { Action, Config, View } from "./rules.js";
 
 const STATUS: Record<View["phase"]["name"], string> = {
@@ -15,7 +16,7 @@ export const hexholmUI = defineGameUI<View, Action, Config>({
   Board: lazy(() => import("./Board.js")),
   Status: ({ view, player }: BoardProps<View, Action, Config>) => (
     <>
-      {view.phase.name === "over" ? "" : `${player(view.phase.name === "found" ? view.founding[0]! : view.actor).name}: `}
+      {view.phase.name !== "over" && <><PlayerTag player={player(view.phase.name === "found" ? view.founding[0]! : view.actor)} /> </>}
       {STATUS[view.phase.name]}
     </>
   ),
@@ -23,8 +24,8 @@ export const hexholmUI = defineGameUI<View, Action, Config>({
     {
       key: "goal",
       label: "Points to win",
-      help: "Normally 10. With 8, a game is about a quarter shorter.",
-      options: [8, 10, 12].map((value) => ({ value, label: `${value}` })),
+      help: "Normally 10. Fewer make a game shorter: with 8, by about a quarter.",
+      range: () => GOALS,
     },
   ],
   looks: [CARD_TEXTURE],
@@ -46,7 +47,7 @@ export const hexholmUI = defineGameUI<View, Action, Config>({
     const winner = result?.winners[0];
     return {
       icon: won ? faCity : faShip,
-      title: won ? "The island is yours!" : `${winner ? player(winner).name : "Somebody else"} rules the island`,
+      title: won ? "The island is yours!" : `${winner ? mention(player(winner)) : "Somebody else"} rules the island`,
       text: `It took ${view.rolls} throws of the dice.`,
       ...(won && { flurry: { motion: "burst" as const, icons: [faHouse, faStar, faCity], colors: ["#f2c55c", "#a8dc95", "#ffb3a6"], count: 60 } }),
     };
@@ -55,7 +56,7 @@ export const hexholmUI = defineGameUI<View, Action, Config>({
   howToPlay: (
     <>
       <p>
-        Settle an island, and be the first to have 10 points on your own turn. A village is worth 1 point and a town 2.
+        Settle an island, and be the first to have 10 points (or what the host chose) on your own turn. A village is worth 1 point and a town 2.
       </p>
       <p>
         <strong>The start.</strong> Everyone throws the dice, and the highest total goes first. Then, one after the other, everyone places a village with a road, and then in reverse order a second one, which brings one
@@ -72,8 +73,8 @@ export const hexholmUI = defineGameUI<View, Action, Config>({
         <li><Icon icon={faScroll} /> <strong>Card:</strong> wool, grain and stone. You can play it from your next turn on.</li>
       </ul>
       <p>
-        <strong>Trading.</strong> Whoever has the turn can trade with everyone, and the others can answer with another deal. Any deal is fine, even
-        a gift, or a favour to be returned later. The
+        <strong>Trading.</strong> Anyone can make an offer at any time, to hear what the others say to it. Offers are only talk. A trade is
+        real, and always with whoever has the turn. Any trade is fine, even a gift, or a favour to be returned later. The
         supply always gives one card for four of a kind. With a village at a harbour, it takes three, or two of the good shown there.
       </p>
       <p>

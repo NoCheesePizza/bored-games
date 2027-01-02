@@ -96,6 +96,8 @@ export interface RoomListing {
   host: string;
   /** Everyone's names apart from bots, with the host's first. */
   members: string[];
+  /** The player color of each of them. */
+  colors: number[];
   /** How many of them are connected. */
   connected: number;
 }

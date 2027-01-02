@@ -6,3 +6,4 @@ export * from "./hex.js";
 export * from "./practice.js";
 export * from "./playing.js";
 export * from "./bots.js";
+export * from "./names.js";

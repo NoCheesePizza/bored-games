@@ -49,6 +49,8 @@ const spots = (what: Build["what"], at: readonly number[]) => at.map((place) => 
 
 export const walkthrough = defineWalkthrough({
   rules: hexholm,
+  // Opening the window for deals is no move.
+  anytime: (action) => (action as Action).type === "prepare",
   others: [{ id: ALEX, name: "Alex" }, { id: SAM, name: "Sam" }],
   chapters: (me): Chapter<State, Action, View>[] => [
     {
@@ -130,18 +132,28 @@ export const walkthrough = defineWalkthrough({
       lessons: [
         {
           title: "Ask the others",
-          text: "A town costs 3 stone and 2 grain, so you need one more of each. Press the arrows to trade. Set timber to give 1 and stone to get 1, and press Ask everyone.",
+          text: "A town costs 3 stone and 2 grain, so you need one more of each. Press the arrows, set stone to get 1, and press Offer. An offer is only talk, and you can make one at any time.",
+          allow: (action) => action.type === "idea" && countGoods(action.give) === 0 && action.want.stone === 1 && countGoods(action.want) === 1,
+          example: () => [{ type: "idea", to: null, give: some({}), want: some({ stone: 1 }) }],
+          hint: "Make an offer that only asks for 1 stone",
+        },
+        {
+          title: "Make it a trade",
+          first: [
+            { player: SAM, action: { type: "reply", to: me, idea: 100, say: "no" } },
+            { player: ALEX, action: { type: "reply", to: me, idea: 100, say: { give: some({ stone: 1 }), want: some({ timber: 1 }) } } },
+          ],
+          text: "Alex would give 1 stone for 1 timber. To make that real, press Trade this. Trades are always with whoever has the turn, and now that is you.",
           allow: (action) => action.type === "offer" && action.give.timber === 1 && countGoods(action.give) === 1 && action.want.stone === 1 && countGoods(action.want) === 1,
-          example: () => [{ type: "offer", give: some({ timber: 1 }), want: some({ stone: 1 }) }],
-          hint: "Ask for 1 stone, and give 1 timber for it",
+          example: () => [{ type: "offer", to: [ALEX], give: some({ timber: 1 }), want: some({ stone: 1 }) }],
+          hint: "Trade 1 timber for the stone of Alex",
         },
         {
           title: "Close the deal",
           first: [
-            { player: SAM, action: { type: "answer", offer: 100, yes: false } },
-            { player: ALEX, action: { type: "answer", offer: 100, yes: true } },
+            { player: ALEX, action: { type: "answer", offer: 103, yes: true } },
           ],
-          text: "Alex says yes! If several people do, you choose one of them. They can also answer with another deal. Look at the answers, and trade with Alex.",
+          text: "Alex says yes! If several people do, you choose one of them. They can also answer with another trade. Open the deals, and trade with Alex.",
           allow: (action) => action.type === "trade" && action.with === ALEX,
           example: (view) => [{ type: "trade", with: ALEX, reply: view.replies[ALEX]!.id }],
         },

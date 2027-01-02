@@ -1,9 +1,9 @@
 import {
   CardThing, cluster, Disc, DropZone, Hand, Label, Lamp, OtherHand, Piece, Pile, Sheet, Slab, Table, Thing, useWide,
-  CARD_HEIGHT, CARD_THICKNESS, CARD_WIDTH, Highlight, Nameplate, type CardFinish, type CloseUpProps, type LitArea, type Face, type Item, type TableLight, type Vec3,
+  around, CARD_HEIGHT, CARD_THICKNESS, CARD_WIDTH, Highlight, Nameplate, type CardFinish, type CloseUpProps, type LitArea, type Face, type Item, type TableLight, type Vec3,
 } from "@bored/table";
 import { faBan, faHatCowboy, faPersonHiking, faPlay, faStar, faTrash } from "@fortawesome/free-solid-svg-icons";
-import { Button, Prompt, useColor, useSoundWhen, type BoardProps, type PlayerInfo } from "@bored/ui";
+import { Button, mention, Tray, useColor, useSoundWhen, type BoardProps, type PlayerInfo } from "@bored/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { makeLayout, type Layout } from "./layout.js";
 import { BRASS, cardFace, coinFace, INK, PAINT, PARCHMENT, slotFace, stoneFace, tileFace } from "./look.js";
@@ -43,14 +43,15 @@ export default function Board(props: Props) {
   return (
     <Table
       home={(wide) => makeLayout(wide, players.length, watching).home}
+      field={(wide) => {
+        const layout = makeLayout(wide, players.length, watching);
+        return around([layout.home, ...others.map((_, i) => layout.area(i, others.length))], 0.7);
+      }}
       tilt={(wide) => (wide ? 0.55 : 0.4)}
       light={NIGHT}
       finish={props.looks.cards as CardFinish}
       color="#2b1b10"
       surface={planksFace}
-      places={(wide) =>
-        others.map((p, i) => ({ label: p.name, area: makeLayout(wide, players.length, watching).area(i, others.length) }))
-      }
       {...(watching && { seatOf: (zone: string, player: string, wide: boolean) => {
         const layout = makeLayout(wide, players.length);
         const [kind, color, stone] = zone.split("-") as [string, Color, string?];
@@ -61,7 +62,7 @@ export default function Board(props: Props) {
         const count = seat.columns[color].length;
         return columnPlace(layout.areaCentre(others.findIndex((p) => p.id === player), others.length), color, count, count + 1);
       } })}
-      overlay={canAct && <Instructions {...props} />}
+      tray={<Instructions {...props} />}
       closeUp={looking && closeUpOf({ ...props, card: looking, onClose: () => setLooking(null) })}
     >
       <Everything {...props} others={others} look={setLooking} />
@@ -97,45 +98,54 @@ function closeUpOf({ view, me, canAct, act, card, onClose }: Props & { card: Car
   };
 }
 
-/** What to do now, for every step after playing a card. */
-function Instructions({ view, me, act }: Props) {
+/** What somebody did last, in a sentence. */
+function lastMove({ view, me, player }: Props): string {
+  if (!view.last) return "";
+  const { card, played, drew } = view.last;
+  const who = view.last.player === me ? "You" : mention(player(view.last.player));
+  const then = !drew ? "" : drew === "deck" ? " and drew from the deck" : ` and took the top ${drew} discard`;
+  return `${who} ${played ? "played" : "discarded"} ${card.color} ${card.value}${then}.`;
+}
+
+/** What to do now, or what the others are doing. */
+function Instructions(props: Props) {
+  const { view, me, act, canAct, result } = props;
   const { phase } = view;
+  if (result) return <Tray title="The expeditions are over" text={`${result.reason}.`} />;
+  if (!canAct) return <Tray title={lastMove(props) || "The expeditions begin"} />;
   switch (phase.name) {
     case "play":
-      return null;
+      return <Tray title="Play or discard a card" text={`Drag it to its path or a discard pile, or tap it. ${lastMove(props)}`.trim()} />;
     case "start": {
       const waiting = view.explorers.filter((e) => e.owner === me && !e.color);
       const researcher = waiting.find((e) => e.researcher)!;
       const adventurers = waiting.filter((e) => !e.researcher);
       const send = (e: Explorer) => void act({ type: "move", explorer: e.id });
       return (
-        <Prompt text={`Who goes down the ${phase.color} path?`}>
+        <Tray title={`Who goes down the ${phase.color} path?`} text="The researcher counts double, for better or worse.">
           <Button icon={faHatCowboy} onClick={() => send(researcher)}>
-            Researcher (counts double)
+            Researcher
           </Button>
           <Button icon={faPersonHiking} onClick={() => send(adventurers[0]!)}>
-            Adventurer ({adventurers.length} left)
+            {`Adventurer (${adventurers.length} left)`}
           </Button>
-        </Prompt>
+        </Tray>
       );
     }
     case "arrow":
     case "city":
       return (
-        <Prompt
-          text={
-            phase.name === "arrow"
-              ? "You found an arrow! Tap one of your explorers to move it a step."
-              : "You are already in this city. Tap another explorer to move it a step."
-          }
+        <Tray
+          title={phase.name === "arrow" ? "You found an arrow!" : "You are already in this city"}
+          text={`Tap ${phase.name === "arrow" ? "one of your explorers" : "another explorer"} to move it a step.`}
         >
           <Button icon={faBan} onClick={() => void act({ type: "stay" })}>
             Move nobody
           </Button>
-        </Prompt>
+        </Tray>
       );
     case "draw":
-      return <Prompt text={`Now draw a card: tap the deck${COLORS.some((c) => view.discards[c].top) ? " or a discard pile" : ""}`} />;
+      return <Tray title="Now draw a card" text={`Tap the deck${COLORS.some((c) => view.discards[c].top) ? " or a discard pile" : ""}.`} />;
   }
 }
 
@@ -182,7 +192,15 @@ function Everything(props: Props & { others: PlayerInfo[]; look: (card: Card) =>
 
       <Explorers {...props} layout={layout} />
       {props.players.map((p, i) => (
-        <Nameplate key={p.id} player={p} active={p.id === turn && !props.result} stats={[{ icon: faStar, value: view.seats[p.id]!.score.total }]} size={layout.points.size} position={layout.points.at(i)} />
+        <Nameplate
+          key={p.id}
+          player={p}
+          active={p.id === turn && !props.result}
+          stats={[{ icon: faStar, value: view.seats[p.id]!.score.total }]}
+          {...(others.includes(p) && { area: layout.area(others.indexOf(p), others.length) })}
+          size={layout.points.size}
+          position={layout.points.at(i)}
+        />
       ))}
 
       {me && (

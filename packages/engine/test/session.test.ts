@@ -185,6 +185,24 @@ describe("simultaneous secret choices", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it("does not show timers that nobody has to hurry for", () => {
+    const shown = new GameSession(secret, { players: ["a", "b"], config: { rounds: 2 } }).snapshot("a").timers;
+    expect(shown).toHaveLength(1);
+    const quiet = new GameSession({ ...secret, quietTimers: [shown[0]!.name] }, { players: ["a", "b"], config: { rounds: 2 } });
+    expect(quiet.snapshot("a").timers).toEqual([]);
+    vi.advanceTimersByTime(1000);
+    expect(quiet.snapshot("a").view.round).toBe(2);
+  });
+
+  it("takes what is never late, also after the previous round", () => {
+    const game = new GameSession({ ...secret, timeless: (action) => action === "paper" }, { players: ["a", "b"], config: { rounds: 2 } });
+    const { stamp } = game.snapshot("a");
+    vi.advanceTimersByTime(1000);
+    expect(() => game.act("a", "rock", stamp)).toThrow("Too late");
+    game.act("a", "paper", stamp);
+    expect(game.snapshot("a").view.mine).toBe("paper");
+  });
+
   it("rejects a choice meant for the previous round", () => {
     const game = start();
     const { stamp } = game.snapshot("a");

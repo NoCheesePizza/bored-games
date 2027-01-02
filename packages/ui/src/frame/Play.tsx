@@ -3,6 +3,7 @@ import type { GameResult, RoomSnapshot } from "@bored/client";
 import { Component, useState, type ReactNode } from "react";
 import { Button, Dialog } from "../blocks/basics.js";
 import { setPref, usePrefs } from "../prefs.js";
+import { mention, Names, PlayerTag } from "../blocks/players.js";
 import { useSoundWhen } from "../sound.js";
 import {
   playerInfo,
@@ -70,11 +71,13 @@ export function Play({ room, ui, onClose }: { room: RoomSnapshot; ui: GameUI; on
     players,
   };
 
-  useSoundWhen("turn", board.canAct, { atStart: true });
+  /** In some games everyone can do something at any time, such as talk about a trade. */
+  const isWaitedFor = board.canAct && (board.active.length === 0 || board.active.includes(board.me!));
+  useSoundWhen("turn", isWaitedFor, { atStart: true });
 
   return (
     <div className={`bg-play ${ui.edgeToEdge ? "bg-play-edge" : ""}`} style={themeStyle(ui)}>
-      <header className={`bg-bar ${board.canAct ? "bg-bar-turn" : ""}`}>
+      <header className={`bg-bar ${isWaitedFor ? "bg-bar-turn" : ""}`}>
         <div className="bg-bar-status" role="status">
           {ui.Status && !game.result ? <ui.Status {...board} /> : <DefaultStatus {...board} />}
         </div>
@@ -85,7 +88,7 @@ export function Play({ room, ui, onClose }: { room: RoomSnapshot; ui: GameUI; on
           ))}
         <MuteButton />
         <Button icon={faBars} onClick={() => setDialog("menu")}>
-          Menu
+          <span className="bg-bar-word">Menu</span>
         </Button>
       </header>
 
@@ -93,7 +96,7 @@ export function Play({ room, ui, onClose }: { room: RoomSnapshot; ui: GameUI; on
         <SeatChoice room={room} />
         {game.paused && (
           <div className="bg-notice">
-            {missing.length > 0 ? `Paused. Waiting for ${listNames(missing.map((p) => p.name))}.` : "Paused."}
+            <span><Names>{missing.length > 0 ? `Paused. Waiting for ${listNames(missing.map(mention))}.` : "Paused."}</Names></span>
             <Button icon={faPlay} onClick={() => void attempt(() => client.setPaused(false))}>
               {missing.length > 0 ? "Carry on without waiting" : "Carry on"}
             </Button>
@@ -101,7 +104,7 @@ export function Play({ room, ui, onClose }: { room: RoomSnapshot; ui: GameUI; on
         )}
         {isHost && room.gameInfo.canSkip && absent.map((p) => (
           <div key={p.id} className="bg-notice">
-            {p.name} is disconnected, and it is their turn.
+            <span><PlayerTag player={p} /> is disconnected, and it is their turn.</span>
             <SkipButton player={p} />
           </div>
         ))}
@@ -221,15 +224,15 @@ export function MuteButton() {
 export function resultText({ winners }: GameResult, player: BoardProps["player"], me: string | null): string {
   if (winners.length === 0) return "Nobody won";
   if (me && winners.includes(me)) return winners.length > 1 ? "You won together!" : "You won!";
-  return `${listNames(winners.map((id) => player(id).name))} won`;
+  return `${listNames(winners.map((id) => mention(player(id))))} won`;
 }
 
 function DefaultStatus({ result, player, canAct, active, me }: BoardProps) {
-  if (result) return resultText(result, player, me);
+  if (result) return <Names>{resultText(result, player, me)}</Names>;
   if (canAct) return "Your turn";
   if (active.length === 0) return "Waiting";
   if (active.length > 3) return `Waiting for ${active.length} players`;
-  return `Waiting for ${listNames(active.map((id) => player(id).name))}`;
+  return <Names>{`Waiting for ${listNames(active.map((id) => mention(player(id))))}`}</Names>;
 }
 
 /** A bug in one game's board should not take away the menu. */

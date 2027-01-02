@@ -1,5 +1,5 @@
 import type { Totals } from "@bored/client";
-import type { PlayerInfo } from "./players.js";
+import { PlayerTag, type PlayerInfo } from "./players.js";
 
 export interface ScoreTableProps {
   players: PlayerInfo[];
@@ -16,8 +16,8 @@ export function ScoreTable({ players, rows, total }: ScoreTableProps) {
         <tr>
           <th />
           {players.map((p) => (
-            <th key={p.id} scope="col" style={{ color: p.color }}>
-              {p.name}
+            <th key={p.id} scope="col">
+              <PlayerTag player={p} />
             </th>
           ))}
         </tr>
@@ -61,8 +61,8 @@ export function TotalsTable({ totals, player }: { totals: Totals; player: (id: s
           .sort((a, b) => b.points - a.points || b.won - a.won)
           .map(({ id, name, last, won, points }) => (
             <tr key={id}>
-              <th scope="row" style={{ color: player(id).color }}>
-                {name}
+              <th scope="row">
+                <PlayerTag player={{ name, color: player(id).color }} />
               </th>
               <td>{last === null ? "-" : `+${last}`}</td>
               <td>{won}</td>

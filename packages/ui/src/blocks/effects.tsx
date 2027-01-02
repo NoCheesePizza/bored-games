@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type LiHTMLAttributes,
 import type { IconDefinition } from "@fortawesome/free-solid-svg-icons";
 import { playSound } from "../sound.js";
 import { Icon } from "./icon.js";
+import { withNames } from "./players.js";
 
 /** Whether to keep everything still: the player asked for it, or nobody is looking. */
 const still = () => typeof matchMedia === "undefined" || matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -53,8 +54,8 @@ export function Heading({ badge, title, children }: HeadingProps) {
     <header className="bg-heading">
       {badge}
       <span className="bg-lines">
-        <h1>{title}</h1>
-        {children && <span className="bg-muted">{children}</span>}
+        <h1>{withNames(title)}</h1>
+        {children && <span className="bg-muted">{withNames(children)}</span>}
       </span>
     </header>
   );

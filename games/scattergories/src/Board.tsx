@@ -1,4 +1,4 @@
-import { AnswerList, Button, Heading, Icon, PlayerBadge, PlayerList, Points, ProgressDots, ProgressRing, Segmented, SplitFlap, Stamps, TurnOver, useAnswerSheet, useSoundWhen, type BoardProps } from "@bored/ui";
+import { AnswerList, Button, Heading, Icon, mention, PlayerBadge, PlayerList, PlayerTag, Points, ProgressDots, ProgressRing, Segmented, SplitFlap, Stamps, TurnOver, useAnswerSheet, useSoundWhen, type BoardProps } from "@bored/ui";
 import { faArrowRight, faCheck, faCrown, faPen } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useState } from "react";
 import { instructions, problem, sameness } from "./answers.js";
@@ -66,7 +66,7 @@ function PlayerStatus({ view, id, player, players }: Props & { id: string }) {
 
 /** The same through the whole game, so the letter only flips into place once. */
 function Top({ view: { phase, sheet, question, team }, me, player }: Props) {
-  const mates = team.filter((id) => id !== me).map((id) => player(id).name);
+  const mates = team.filter((id) => id !== me).map((id) => mention(player(id)));
   const [title, more] =
     phase === "vote"
       ? [sheet.questions[question]!, `Question ${question + 1} of ${sheet.questions.length}. ${instructions(sheet)}.`]
@@ -134,7 +134,7 @@ function Writing({ view, me, player, canAct, act }: Props) {
         const teammate = teammateOn(index);
         return teammate && !collecting && (
           <>
-            <Icon icon={faPen} /> {player(teammate).name} is answering
+            <Icon icon={faPen} /> <PlayerTag player={player(teammate)} /> is answering
           </>
         );
       }}

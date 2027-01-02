@@ -2,6 +2,7 @@ import type { RoomSnapshot, SaveSummary } from "@bored/client";
 import { faDownload, faPlay, faTrash, faUpload } from "@fortawesome/free-solid-svg-icons";
 import { useRef } from "react";
 import { Button, Dialog } from "../blocks/basics.js";
+import { PlayerTags } from "../blocks/players.js";
 import { useAttempt, useClient, useClientState } from "./context.js";
 
 /** Where the host picks a saved game for the room to carry on with. */
@@ -25,7 +26,7 @@ export function SavedGames({ room, onClose }: { room: RoomSnapshot; onClose: () 
           <li key={save.uid}>
             <span className="bg-lines">
               <strong>{save.gameName}</strong>
-              <span>{save.players.join(", ")}</span>
+              <span><PlayerTags names={save.players} colors={save.colors} /></span>
               <small className="bg-muted">
                 {new Date(save.savedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}
               </small>

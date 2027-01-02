@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button, Dialog, Panel, useToast } from "../blocks/basics.js";
 import { Icon } from "../blocks/icon.js";
 import { useSoundWhen } from "../sound.js";
-import { PlayerBadge } from "../blocks/players.js";
+import { mention, Names, PlayerBadge, PlayerTag } from "../blocks/players.js";
 import { playerInfo, survivesLeaving, themeStyle, useAttempt, useClient, useClientState, type GameUI } from "./context.js";
 import { GameCard, GamePicker, playerCount } from "./GamePicker.js";
 import { PersonalSettingsDialog } from "./PersonalSettings.js";
@@ -40,7 +40,7 @@ export function Lobby({ room, games }: { room: RoomSnapshot; games: GameUI[] }) 
   useSoundWhen("join", room.members.filter((m) => m.connected).length);
   const teams = new Set(room.members.filter((m) => m.connected && !m.spectating).map((m) => m.team)).size;
   const missing = room.members.filter((m) => !m.connected && !m.spectating).map((m) => m.name);
-  const learning = room.members.filter((m) => m.connected && !m.bot && !room.walkthrough?.skipped.includes(m.id)).map((m) => m.name);
+  const learning = room.members.filter((m) => m.connected && !m.bot && !room.walkthrough?.skipped.includes(m.id)).map((m) => mention(playerInfo(room, playerId)(m.id)));
   const start = () => {
     const names = listNames(missing);
     const sure = `${names} ${missing.length === 1 ? "is" : "are"} disconnected and would miss this game. Start without them?`;
@@ -59,7 +59,7 @@ export function Lobby({ room, games }: { room: RoomSnapshot; games: GameUI[] }) 
   return (
     <main className="bg-page" style={themeStyle(ui)}>
       <div className="bg-row bg-spread">
-        <h1>{room.hostId === playerId ? "Your room" : `${host.name}'s room`}</h1>
+        <h1>{room.hostId === playerId ? "Your room" : <><PlayerTag player={playerInfo(room, playerId)(host.id)} />'s room</>}</h1>
         <span className="bg-row">
           <Button icon={faGear} iconOnly onClick={() => setDialog("settings")}>
             Your settings
@@ -67,10 +67,10 @@ export function Lobby({ room, games }: { room: RoomSnapshot; games: GameUI[] }) 
           <LeaveButton room={room} />
         </span>
       </div>
-      {result && <p className="bg-notice">{resultText(result, playerInfo(room, playerId), playerId)}</p>}
+      {result && <p className="bg-notice"><Names>{resultText(result, playerInfo(room, playerId), playerId)}</Names></p>}
       {room.notice && (
         <div className="bg-notice bg-row bg-spread">
-          {room.notice}
+          <span><Names>{room.notice}</Names></span>
           {room.canContinue && (
             <Button icon={faPlay} onClick={() => void attempt(() => client.continueGame())}>
               Continue last game
@@ -80,7 +80,7 @@ export function Lobby({ room, games }: { room: RoomSnapshot; games: GameUI[] }) 
       )}
       {ui?.walkthrough && room.walkthrough && (
         <div className="bg-notice bg-row bg-spread">
-          {learning.length > 0 ? `${listNames(learning)} ${learning.length === 1 ? "is" : "are"} in the walkthrough.` : "The walkthrough is still open."}
+          <span><Names>{learning.length > 0 ? `${listNames(learning)} ${learning.length === 1 ? "is" : "are"} in the walkthrough.` : "The walkthrough is still open."}</Names></span>
           <Button icon={faGraduationCap} onClick={() => void attempt(() => client.skipWalkthrough(false))}>
             Join in
           </Button>
@@ -146,7 +146,7 @@ export function Lobby({ room, games }: { room: RoomSnapshot; games: GameUI[] }) 
               Start game
             </Button>
           ) : (
-            <p className="bg-centred">Waiting for {host.name} to start.</p>
+            <p className="bg-centred">Waiting for <PlayerTag player={playerInfo(room, playerId)(host.id)} /> to start.</p>
           )}
           {problem && <p className="bg-muted bg-centred">{problem}</p>}
         </div>

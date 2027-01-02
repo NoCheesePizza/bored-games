@@ -109,11 +109,13 @@ export interface GhostProps {
   color: string;
   /** How solid it looks, from 0 to 1. */
   strength?: number;
+  /** How much it shines in its color, from 0 to 1. */
+  glow?: number;
   children: ReactNode;
 }
 
 /** A see-through copy of a piece that floats where it will be later. Put the same model in it. */
-export function Ghost({ position: [x, y, z], color, strength = 0.72, children }: GhostProps) {
+export function Ghost({ position: [x, y, z], color, strength = 0.72, glow = 0.3, children }: GhostProps) {
   const group = useRef<Group>(null);
   const materials = useRef<MeshStandardMaterial[]>([]);
   useEffect(() => {
@@ -126,11 +128,11 @@ export function Ghost({ position: [x, y, z], color, strength = 0.72, children }:
       if (!(mesh.material instanceof MeshStandardMaterial)) return;
       mesh.material.transparent = true;
       mesh.material.emissive.set(color);
-      mesh.material.emissiveIntensity = 0.3;
+      mesh.material.emissiveIntensity = glow;
       mesh.material.needsUpdate = true;
       materials.current.push(mesh.material);
     });
-  }, [color]);
+  }, [color, glow]);
   useFrame(({ clock }) => {
     const wave = Math.sin(clock.elapsedTime * 2.2);
     group.current!.position.y = y + 0.13 + wave * 0.035;

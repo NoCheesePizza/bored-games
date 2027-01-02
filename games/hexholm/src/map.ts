@@ -177,3 +177,6 @@ export function makeIsland(size: Size, random: Random): { tiles: Tile[]; ports: 
   }));
   return { tiles: land.map((kind, i) => ({ land: kind, number: placed[i]! })), ports };
 }
+
+/** How many points a game can go to. More would take ages, and there are not enough pieces for everyone. */
+export const GOALS: [number, number] = [5, 15];

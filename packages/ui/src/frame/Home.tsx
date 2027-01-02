@@ -3,6 +3,7 @@ import { faGear, faPlus, faRightToBracket, faTrash } from "@fortawesome/free-sol
 import { useEffect, useRef, useState } from "react";
 import { Button, Field, useToast } from "../blocks/basics.js";
 import { Icon } from "../blocks/icon.js";
+import { playerColor, PlayerTag, PlayerTags } from "../blocks/players.js";
 import { getPrefs, setPref } from "../prefs.js";
 import { useAttempt, useClient, useClientState, type GameUI } from "./context.js";
 import { NameField, PersonalSettingsDialog } from "./PersonalSettings.js";
@@ -137,14 +138,14 @@ function RoomRow({ room, icon, ready, onJoin }: RoomRowProps) {
         <Icon icon={icon ?? faRightToBracket} />
         <span className="bg-lines">
           <span className="bg-row bg-spread">
-            <strong>{room.host}'s room</strong>
+            <strong><PlayerTag player={{ name: room.host, color: playerColor(room.colors?.[0] ?? 0) }} />'s room</strong>
             <span className="bg-room-code">{room.code}</span>
           </span>
           <span>
             {room.gameName}, {STATUS[room.status].toLowerCase()}
           </span>
           <small>
-            {room.members.join(", ")} ({here})
+            <PlayerTags names={room.members} colors={room.colors} /> ({here})
           </small>
         </span>
       </Button>

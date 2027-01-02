@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { GameSession, replaceInSave, RuleError, secureRandom, type GameDefinition, type BotLevel, type BotSeat, type PlayerId, type PracticeStep, type SessionSave } from "@bored/engine";
+import { GameSession, markName, replaceInSave, RuleError, secureRandom, type GameDefinition, type BotLevel, type BotSeat, type PlayerId, type PracticeStep, type SessionSave } from "@bored/engine";
 import type { GameInfo, Remembered, RoomListing, RoomMember, RoomSave, RoomSnapshot, RoomStatus, SaveUpdate, Totals } from "@bored/protocol";
 import { RequestError } from "./errors.js";
 
@@ -39,6 +39,8 @@ interface BotJob {
   timer: ReturnType<typeof setTimeout> | undefined;
   /** Something changed since it started. */
   outdated: boolean;
+  /** It knows what to do, and waits for people to catch up. */
+  ready: boolean;
   tries: number;
 }
 
@@ -254,6 +256,7 @@ export class Room {
       status: this.status,
       host: members[0]?.name ?? "",
       members: members.map((m) => m.name),
+      colors: members.map((m) => this.#colorOf(m)),
       connected: members.filter((m) => m.connected).length,
     };
   }
@@ -263,6 +266,14 @@ export class Room {
     if (this.#walkthrough) return watcher !== player && this.#members.get(watcher)!.spectating;
     const players = this.#session?.players ?? [];
     return players.includes(player) && !players.includes(watcher);
+  }
+
+  #colorOf({ team, color }: Member): number {
+    return this.#hasTeams ? team : color;
+  }
+
+  #mention(member: Member): string {
+    return markName(member.name, this.#colorOf(member));
   }
 
   snapshot(viewer: PlayerId): RoomSnapshot {
@@ -342,9 +353,9 @@ export class Room {
     const me = this.#members.get(id)!;
     const seat = this.#members.get(target);
     if (!seat || id === target) throw new RequestError("bad_request", "That player is not in this room");
-    if (seat.connected && !seat.bot) throw new RequestError("not_allowed", `${seat.name} is back, so their seat is taken`);
+    if (seat.connected && !seat.bot) throw new RequestError("not_allowed", `${this.#mention(seat)} is back, so their seat is taken`);
     if (!seat.bot && !this.#openSeats.has(target)) {
-      throw new RequestError("not_allowed", `${seat.name} may still come back. Try again in a minute.`);
+      throw new RequestError("not_allowed", `${this.#mention(seat)} may still come back. Try again in a minute.`);
     }
     const session = this.#session;
     if (this.status === "playing") {
@@ -768,8 +779,7 @@ export class Room {
 
   /** Thinks in small pieces, waits for people to catch up, and then moves. */
   #startBot(session: GameSession, id: PlayerId, tries: number): void {
-    const job: BotJob = { timer: undefined, outdated: false, tries };
-    const pause = this.botPauseMs * (1 + BOT_STAGGER * this.#botJobs.size);
+    const job: BotJob = { timer: undefined, outdated: false, ready: false, tries };
     this.#botJobs.set(id, job);
     const begun = Date.now();
     let started = begun;
@@ -782,6 +792,7 @@ export class Room {
       },
       config: session.config,
       random: secureRandom,
+      people: session.players.filter((player) => !this.#members.get(player)?.bot),
       get hurry() {
         return Date.now() - started > THINK_MS;
       },
@@ -824,7 +835,11 @@ export class Room {
       while (!step.done && Date.now() < until) step = thinking.next();
       if (!step.done) return next(think, 0);
       const action = step.value;
-      next(() => move(action), Math.max(0, begun + pause - Date.now()));
+      // Those with nothing to do do not keep the others waiting.
+      if (action === null) return move(null);
+      const before = [...this.#botJobs.values()].filter((other) => other !== job && other.ready).length;
+      job.ready = true;
+      next(() => move(action), Math.max(0, begun + this.botPauseMs * (1 + BOT_STAGGER * before) - Date.now()));
     };
     next(think, 0);
   }
@@ -879,7 +894,7 @@ export class Room {
   #removeFromGame(member: Member): void {
     this.#guard("onLeave", () => {
       if (this.#session?.leave(member.id) === false) {
-        this.#stopSession(`The game ended because ${member.name} left`, member);
+        this.#stopSession(`The game ended because ${this.#mention(member)} left`, member);
       }
     });
     this.#unpauseIfReady();
