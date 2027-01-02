@@ -31,6 +31,8 @@ export interface TableProps {
   color?: string;
   /** Printed on the table, such as wood. It may depend on the layout, and is stretched over `area`. */
   surface?: Face | ((wide: boolean, area: Area) => Face);
+  /** How high the table top is, if a landscape of the game's own lies on it. Everything else still stands at 0. */
+  level?: number;
   /** Water instead of a table top. It changes slowly when its look does. */
   sea?: SeaLook;
   /** The mood, for example a dark night with lamps. Only what differs from daylight. Fades when it changes. */
@@ -69,7 +71,7 @@ const styles = {
  * A table seen from above. Drag it to look around, pinch or scroll to zoom, and use two fingers or
  * the right mouse button to turn it.
  */
-export function Table({ home, field, tilt = 0.32, color = "#16302a", surface, sea, light, children, overlay, tray, closeUp: asked, cardWidth = CARD_WIDTH, finish = "smooth", seatOf }: TableProps) {
+export function Table({ home, field, tilt = 0.32, color = "#16302a", surface, level = 0, sea, light, children, overlay, tray, closeUp: asked, cardWidth = CARD_WIDTH, finish = "smooth", seatOf }: TableProps) {
   const store = useMemo(() => new TableStore(), []);
   const inspected = useSyncExternalStore(store.subscribe, () => store.getState().inspected);
   const closeUp: CloseUpProps | null = asked || (inspected && { ...inspected, label: "A card", onClose: () => store.set({ inspected: null }) });
@@ -91,7 +93,7 @@ export function Table({ home, field, tilt = 0.32, color = "#16302a", surface, se
           // Tapping bare table puts back whatever was picked.
           onPointerMissed={() => store.letGo()}
         >
-          <Scene home={home} field={field ?? ((wide) => around([home(wide)], EDGE))} tilt={typeof tilt === "number" ? () => tilt : tilt} color={color} surface={surface} sea={sea} light={mood}>
+          <Scene home={home} field={field ?? ((wide) => around([home(wide)], EDGE))} tilt={typeof tilt === "number" ? () => tilt : tilt} color={color} surface={surface} level={level} sea={sea} light={mood}>
             <LightContext value={mood}>
             <FinishContext value={finish}>
             <CardWidthContext value={cardWidth}>
@@ -155,7 +157,7 @@ const [TRAY_LEAST, TRAY_SLACK] = [44, 56];
 const EDGE = 0.7;
 const isWide = ({ width, height }: { width: number; height: number }) => width > height * 1.1;
 
-function Scene({ home, field, tilt, color, surface, sea, light, children }: Pick<TableProps, "home" | "children"> & { field: (wide: boolean) => Area; tilt: (wide: boolean) => number; color: string; surface: TableProps["surface"]; sea: SeaLook | undefined; light: TableLight }) {
+function Scene({ home, field, tilt, color, surface, level, sea, light, children }: Pick<TableProps, "home" | "children"> & { field: (wide: boolean) => Area; tilt: (wide: boolean) => number; color: string; surface: TableProps["surface"]; level: number; sea: SeaLook | undefined; light: TableLight }) {
   const table = useTable();
   const size = useThree((s) => s.size);
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
@@ -237,15 +239,15 @@ function Scene({ home, field, tilt, color, surface, sea, light, children }: Pick
     !!sea?.open?.(x, z, wide) && x > ground.left + RIM && x < ground.right - RIM && z > ground.far + RIM && z < ground.near - RIM;
 
   const printed = typeof surface === "function" ? surface(wide, ground) : surface;
-  const top = sea ? (sea.level ?? 0) - 0.02 : -0.005;
+  const top = sea ? (sea.level ?? 0) - 0.02 : level - 0.005;
   return (
     <WideContext value={wide}>
       <CameraControls ref={controls} />
       <Sky light={light} />
       <Physics gravity={[0, -22, 0]}>
         {/* Pieces thrown over the edge fall off, and then come back. */}
-        <RigidBody key={Object.values(ground).join()} name={GROUND} type="fixed" colliders={false}>
-          <CuboidCollider args={[across / 2, 1, deep / 2]} position={[middle[0], -1, middle[1]]} />
+        <RigidBody key={[...Object.values(ground), level].join()} name={GROUND} type="fixed" colliders={false}>
+          <CuboidCollider args={[across / 2, 1, deep / 2]} position={[middle[0], (sea ? 0 : level) - 1, middle[1]]} />
         </RigidBody>
         <Slab size={[across, deep]} thickness={0.5} radius={0.6} color={color} position={[middle[0], top - 0.5, middle[1]]} {...(printed && { face: printed })} />
         {sea && <Sea area={ground} look={sea} />}

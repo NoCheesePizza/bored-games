@@ -4,10 +4,11 @@ import {
 } from "@bored/table";
 import { Button, mention, Tray, UndoButton, useColor, useSoundWhen, type BoardProps, type PlayerInfo } from "@bored/ui";
 import { faCheck, faPlay, faRightLeft, faRotateLeft, faStar } from "@fortawesome/free-solid-svg-icons";
-import { useEffect, useState } from "react";
-import { makeLayout, type Layout, type Realm } from "./layout.js";
-import { animalBack, animalFace, ELEMENTS, LAND, landBack, landDetail, landFace, nameOf, numberSlot, paperOf, slotFace, smallAnimalFace, startFace, tableFace, type Paper } from "./look.js";
-import { FIGURE, Figure, Lantern, LanternString, Lights, Rock, Water } from "./models.js";
+import { useEffect, useMemo, useState } from "react";
+import { makeLayout, type Layout, type Realm, ROW_SCALE, ROW_STEP } from "./layout.js";
+import { animalBack, animalFace, ELEMENTS, LAND, landBack, landDetail, landFace, nameOf, numberSlot, paperOf, slotFace, smallAnimalFace, startFace, type Paper } from "./look.js";
+import { FIGURE, Figure, Lantern, LanternString, Lights, } from "./models.js";
+import { Forest, Landscape, makeTerrain, River, Rock, VALLEY } from "./terrain.js";
 import { ANIMALS, KINDS, neighboursOf, numberOf, rewardOf, ROUNDS, type Action, type Animal, type Config, type Land, type View } from "./rules.js";
 
 type Props = BoardProps<View, Action, Config>;
@@ -57,8 +58,9 @@ export default function Board(props: Props) {
       tilt={(wide) => (wide ? 0.42 : 0.3)}
       light={NIGHT}
       finish={looks.cards as CardFinish}
-      color="#0c201e"
-      surface={tableFace}
+      field={(wide) => layoutOf(wide).field}
+      color="#0d2a48"
+      level={VALLEY}
       tray={<Instructions {...props} chosen={chosen} />}
       closeUp={looking && closeUpOf(props, papers, looking, () => setLooking(null))}
       {...(watching && {
@@ -153,7 +155,11 @@ function Instructions({ view, me, canAct, act, result, player, chosen }: Props &
 
 function Everything(props: Props & { papers: Papers; choose: (land: Land) => void; chosen: string[]; look: (looked: Looked) => void }) {
   const { view, me, canAct, act, player, papers, choose, chosen, look } = props;
-  const layout = makeLayout(useWide(), view.order.length, me === null);
+  const wide = useWide();
+  // All of this only changes with the screen and the number of players, and the landscape takes a moment to make.
+  const place = [wide, view.order.length, me === null].join();
+  const layout = useMemo(() => makeLayout(wide, view.order.length, me === null), [place]);
+  const terrain = useMemo(() => makeTerrain(layout), [layout]);
   const seats = around(view.order, me);
   const { phase } = view;
   const power = canAct && phase.name === "power" ? phase.animal : null;
@@ -188,8 +194,10 @@ function Everything(props: Props & { papers: Papers; choose: (land: Land) => voi
   );
   return (
     <>
-      <Water {...layout.river} />
-      <Lights spots={layout.lights} />
+      <Landscape terrain={terrain} field={layout.field} id={place} />
+      <River layout={layout} terrain={terrain} id={place} />
+      <Forest trees={layout.trees} hills={layout.hills} terrain={terrain} id={place} />
+      <Lights spots={layout.lights} terrain={terrain} id={place} />
       <Race {...props} layout={layout} />
       <LanternString from={layout.lantern(0)} length={layout.lantern(view.lanterns.length - 1)[2] - layout.lantern(0)[2]} size={layout.lanternSize} />
       {view.lanterns.map((id, place) => (
@@ -209,13 +217,13 @@ function Everything(props: Props & { papers: Papers; choose: (land: Land) => voi
         note="Everyone takes one of these in turn. The lowest animal goes first, and the lanterns settle ties from top to bottom."
       />
       <Label
-        text={`Deck: ${view.deck}`} width={1.36} height={0.3} position={layout.deckLabel}
+        text={`Deck: ${view.deck}`} width={1.36} height={0.3} position={layout.deckLabel} background="#1d4438"
         note="Its back shows the order of the lanterns. The Horse swaps with the top card, and the Dog with the bottom one."
       />
       {view.near.map((land, i) => landCard(land, layout.near(i), taking))}
       {view.far.map((land, i) => landCard(land, layout.far(i), false))}
       {/* Lower than it is, or it would hide what is behind it. */}
-      <Pile count={Math.ceil(view.deck / 3)} position={layout.deck} topId="deck" back={back} />
+      <Pile count={Math.ceil(view.deck / 6)} position={layout.deck} topId="deck" back={back} />
 
       {seats.map((id, i) => (
         <Side key={id} {...props} player={player(id)} realm={layout.realms[i]!} paper={papers[id]!} look={look} choose={choose} />
@@ -241,7 +249,7 @@ function Everything(props: Props & { papers: Papers; choose: (land: Land) => voi
           />
           <Hand
             back={animalBack(papers[me]!)}
-            cards={[...view.seats[me]!.hand!].sort((a, b) => numberOf(a) - numberOf(b)).map((animal) => ({ id: cardId(me, animal), face: animalFace(animal, papers[me]!), data: animal, from: front.plate.position }))}
+            cards={[...view.seats[me]!.hand!].sort((a, b) => numberOf(a) - numberOf(b)).map((animal) => ({ id: cardId(me, animal), face: animalFace(animal, papers[me]!), data: animal, from: front.deck }))}
             onTap={(card) => look({ animal: card.data as Animal, owner: me })}
           />
         </>
@@ -267,14 +275,14 @@ function Race({ view, player, layout }: Props & { layout: Layout }) {
   return (
     <>
       {view.order.map((id, i) => (
-        <Rock key={id} seed={i} position={layout.stone(i)} />
+        <Rock key={id} seed={i} position={layout.stones[i]!} />
       ))}
       {order.map((id, i) => (
         <Piece
           key={`${view.round} ${id}`}
           id={`racer-${id}`}
           position={layout.step(i, view.done.includes(id))}
-          from={[-layout.river.size[0] / 2 - 0.5, 0.22, 1.16]}
+          from={[layout.stones[0]![0] - 1.6, 0.22, 1.16]}
           seconds={0.8}
           solid={FIGURE}
           sound="steps"
@@ -296,7 +304,6 @@ function Side({ view, me, player, realm, paper, look, choose, result }: SideProp
   const shown = seat.pick && view.phase.name !== "over";
   return (
     <>
-      <Slab size={realm.size} thickness={0.018} radius={0.14} color={mine ? "#1f3f3c" : "#142c2c"} position={[realm.middle[0], 0, realm.middle[2]]} />
       <Nameplate
         player={player}
         active={!result && view.actor === id}
@@ -326,7 +333,7 @@ function Side({ view, me, player, realm, paper, look, choose, result }: SideProp
           onTap={() => look({ animal: seat.pick!, owner: id })}
         />
       ) : seat.hasPicked && (
-        <CardThing key="hidden" id={`hidden-${id}`} face={back} back={back} position={at(realm.play, 0.03 + CARD_THICKNESS)} rotation={FACE_DOWN} scale={realm.playScale} from={realm.plate.position} />
+        <CardThing key="hidden" id={`hidden-${id}`} face={back} back={back} position={at(realm.play, 0.03 + CARD_THICKNESS)} rotation={FACE_DOWN} scale={realm.playScale} from={mine ? realm.deck : realm.held} />
       )}
       {ANIMALS.map((animal) => {
         const place = realm.used(numberOf(animal));
@@ -336,6 +343,10 @@ function Side({ view, me, player, realm, paper, look, choose, result }: SideProp
           <Slab key={animal} size={[CARD_WIDTH * realm.usedScale, CARD_HEIGHT * realm.usedScale]} radius={0.04} thickness={0.004} color="#0b1a1c" position={at(place, 0.02)} face={numberSlot(numberOf(animal))} />
         );
       })}
+      <Pile count={seat.deck} position={realm.deck} scale={ROW_SCALE} topId={`deck-${id}`} back={back} />
+      {me !== null && !mine && (
+        <OtherHand player={id} count={seat.cards} position={realm.held} scale={ROW_SCALE} spacing={ROW_STEP} back={back} arriving={{ from: realm.deck }} />
+      )}
       {me === null && seat.hand && (
         <OtherHand
           player={id}
@@ -343,6 +354,7 @@ function Side({ view, me, player, realm, paper, look, choose, result }: SideProp
           cards={seat.hand.map((animal) => ({ id: cardId(id, animal), face: animalFace(animal, paper), data: animal }))}
           onTap={(card) => look({ animal: card.data as Animal, owner: id })}
           back={back}
+          arriving={{ from: realm.deck }}
           {...realm.hand}
         />
       )}

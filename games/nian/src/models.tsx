@@ -1,10 +1,11 @@
-import { Lamp, printIcon, printText, Slab, useFace, type Face, type Vec3 } from "@bored/table";
+import { Lamp, Piece, printIcon, printText, Slab, useFace, type Face, type Vec3 } from "@bored/table";
 import { usePrefs } from "@bored/ui";
 import type { IconDefinition } from "@fortawesome/free-solid-svg-icons";
 import { useFrame } from "@react-three/fiber";
 import { memo, useMemo, useRef, type ReactNode } from "react";
-import { AdditiveBlending, CatmullRomCurve3, Color, CylinderGeometry, ExtrudeGeometry, Shape, TubeGeometry, Vector3, type Group, type MeshStandardMaterial } from "three";
-import type { LanternSpot } from "./layout.js";
+import { AdditiveBlending, CatmullRomCurve3, Color, TubeGeometry, Vector3, type Group, type MeshStandardMaterial } from "three";
+import type { Spot } from "./layout.js";
+import { standingOn, type Terrain } from "./terrain.js";
 import { GOLD, RED } from "./look.js";
 import { numberOf, type Animal } from "./rules.js";
 
@@ -242,70 +243,6 @@ export const LanternString = ({ from: [x, y, top], length, size }: { from: Vec3;
   </>
 );
 
-const SHEETS = ["#123a66", "#1a4f86", "#2466a3", "#3580bd", "#55a0d3", "#86c2e6"];
-/** A sheet of paper with round waves cut out of its far edge. */
-function wave(width: number, depth: number): Shape {
-  const count = Math.round(width / 0.62);
-  const r = width / count / 2;
-  const shape = new Shape();
-  shape.moveTo(width / 2, 0);
-  shape.lineTo(width / 2, depth);
-  for (let i = 0; i < count; ++i) shape.absarc(width / 2 - r - i * r * 2, depth, r, 0, Math.PI, false);
-  shape.lineTo(-width / 2, 0);
-  shape.closePath();
-  return shape;
-}
-
-/** A river of paper waves, one sheet over the other, which slide past each other as in a paper theatre. */
-export function Water({ position: [x, , z], size: [width, depth] }: { position: Vec3; size: [number, number] }) {
-  const sheets = useRef<Group>(null);
-  const step = depth / SHEETS.length;
-  const sheet = useMemo(() => new ExtrudeGeometry(wave(width, step * 1.1), { depth: 0.014, bevelEnabled: false, curveSegments: 10 }), [width, step]);
-  useFrame(({ clock }) => {
-    sheets.current?.children.forEach((sheet, i) => (sheet.position.x = Math.sin(clock.elapsedTime * 0.45 + i * 1.9) * 0.1));
-  });
-  return (
-    <group position={[x, 0, z - depth / 2]}>
-      <Slab size={[width + 0.24, depth + 0.1]} radius={0.1} thickness={0.012} color="#0c2747" position={[0, 0, depth / 2]} />
-      <group ref={sheets}>
-        {SHEETS.map((color, i) => (
-          <group key={color}>
-            {/* The pale edge is a sheet of white paper that looks out from below. */}
-            <mesh geometry={sheet} position={[0, 0.012 + i * 0.016, (i + 1) * step - 0.022]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-              <meshStandardMaterial color="#dcecf5" roughness={0.95} />
-            </mesh>
-            <mesh geometry={sheet} position={[0, 0.02 + i * 0.016, (i + 1) * step]} rotation={[-Math.PI / 2, 0, 0]} castShadow receiveShadow>
-              <meshStandardMaterial color={color} roughness={0.95} />
-            </mesh>
-          </group>
-        ))}
-      </group>
-    </group>
-  );
-}
-
-/** A rock of crumpled grey paper with a flat top. Every one is a bit different. */
-export function Rock({ position, seed }: { position: Vec3; seed: number }) {
-  const shape = useMemo(() => {
-    const geometry = new CylinderGeometry(0.5, 0.64, 0.22, 9, 2);
-    const at = geometry.attributes.position!;
-    for (let i = 0; i < at.count; ++i) {
-      const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)];
-      // The same corner belongs to more than one surface, so it has to move the same way each time.
-      const angle = Math.round((Math.atan2(z, x) / Math.PI) * 4.5);
-      const push = x * x + z * z < 0.01 ? 1 : 1 + Math.sin(Math.abs(angle === -4.5 ? 4.5 : angle) * 7.3 + Math.round(y * 9) * 2.1 + seed * 3.7) * 0.11;
-      at.setXYZ(i, x * push, y, z * push * 0.85);
-    }
-    geometry.computeVertexNormals();
-    return geometry;
-  }, [seed]);
-  return (
-    <mesh geometry={shape} position={[position[0], 0.11, position[2]]} castShadow receiveShadow>
-      <Paint color="#868f9c" />
-    </mesh>
-  );
-}
-
 const glow: Face = {
   key: "nian glow",
   pixels: 128,
@@ -323,8 +260,8 @@ const WARM = ["#ff5a36", "#ffa13d", "#ff7a3a", "#ffc766"];
 /** How many of the lanterns are real lights. The others only glow, as every light makes the whole table slower to draw. */
 const REAL_LIGHTS = 6;
 
-/** A plain paper lantern on the table, with a candle in it. */
-function TableLantern({ position: [x, y, z], size, color, real }: LanternSpot & { color: string; real: boolean }) {
+/** A plain paper lantern with a candle in it. Whoever picks it up takes its light along. */
+function TableLantern({ size, color, real }: { size: number; color: string; real: boolean }) {
   const map = useFace(glow);
   const paper = useRef<MeshStandardMaterial>(null);
   const seed = useMemo(() => Math.random() * 9, []);
@@ -333,11 +270,10 @@ function TableLantern({ position: [x, y, z], size, color, real }: LanternSpot & 
     if (paper.current) paper.current.emissiveIntensity = 1.05 + Math.sin(t * 5.3) * 0.07 + Math.sin(t * 2.1) * 0.1;
   });
   return (
-    <group position={[x, y, z]}>
-      <mesh position={[0, 0.024, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={size * 9}>
-        <planeGeometry />
-        <meshBasicMaterial map={map} color={color} transparent opacity={0.5} depthWrite={false} blending={AdditiveBlending} />
-      </mesh>
+    <>
+      <sprite position={[0, size, 0]} scale={size * 7} raycast={() => null}>
+        <spriteMaterial map={map} color={color} transparent opacity={0.38} depthWrite={false} depthTest={false} blending={AdditiveBlending} />
+      </sprite>
       <group scale={size}>
         <mesh position={[0, 0.95, 0]} scale={[1, 0.85, 1]} rotation={[0, seed, 0]}>
           <sphereGeometry args={[1, 10, 7]} />
@@ -351,19 +287,21 @@ function TableLantern({ position: [x, y, z], size, color, real }: LanternSpot & 
         ))}
       </group>
       {real && <Lamp position={[0, size * 2 + 0.95, 0]} color="#ffae62" intensity={size * 40} distance={6.5} flicker={0.2} />}
-    </group>
+    </>
   );
 }
 
-/** All the light there is: one large lantern above the table, and many small ones on it. */
-export function Lights({ spots }: { spots: LanternSpot[] }) {
+/** All the light there is: one large lantern above the table, and many small ones on it that can be picked up. */
+export const Lights = memo(({ spots, terrain }: { spots: Spot[]; terrain: Terrain; id: string }) => {
   const { simpleGraphics } = usePrefs();
   return (
     <>
       <Lamp position={[-1.2, 5.4, 1.5]} color="#ffcf9a" intensity={29} distance={19} flicker={0.08} swing={0.3} shadow />
-      {spots.map((spot, i) => (
-        <TableLantern key={i} {...spot} color={WARM[(i + (i >> 1)) % WARM.length]!} real={i < (simpleGraphics ? 0 : REAL_LIGHTS)} />
+      {spots.map(({ position: [x, , z], size }, i) => (
+        <Piece key={i} id={`lamp-${i}`} kind="toy" position={[x, standingOn(terrain, x, z), z]} solid={{ radius: size, height: size * 1.85 }}>
+          <TableLantern size={size} color={WARM[(i + (i >> 1)) % WARM.length]!} real={i < (simpleGraphics ? 0 : REAL_LIGHTS)} />
+        </Piece>
       ))}
     </>
   );
-}
+});

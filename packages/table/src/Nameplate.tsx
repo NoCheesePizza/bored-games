@@ -14,7 +14,7 @@ export interface NameplateProps {
   stats?: { icon: IconDefinition; value: string | number }[];
   /** It is their turn. */
   active?: boolean;
-  /** Their part of the table. Tapping the name looks at it. */
+  /** Their part of the table. Tapping their name in the `PlayerDrawer` looks at it. */
   area?: Area;
   size?: [width: number, height: number];
   position: Vec3;
@@ -107,17 +107,7 @@ export function Nameplate({ player, stats = [], active = false, area, size: [wid
   let left = -inside / 2 + nameWidth;
   const [x, y, z] = position;
   return (
-    <group
-      position={[x, Math.max(0, y - 0.03), z]}
-      {...(area && {
-        onClick: (event) => {
-          // Dragging the table around is no tap.
-          if (event.delta > 8) return;
-          event.stopPropagation();
-          table.focus(area);
-        },
-      })}
-    >
+    <group position={[x, Math.max(0, y - 0.03), z]}>
       <group position={[0, 0, (height * Math.cos(LEAN)) / 2]}>
         <Rack width={width} slope={height} color={active ? BRASS : WOOD} />
         <group position={[0, FOOT, 0]} rotation={[LEAN, 0, 0]}>

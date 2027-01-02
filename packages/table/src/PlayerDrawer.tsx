@@ -1,5 +1,5 @@
 import { Button, Icon, useGestures } from "@bored/ui";
-import { faChevronLeft, faExpand, faPlugCircleXmark, faRobot, faUser } from "@fortawesome/free-solid-svg-icons";
+import { faChevronLeft, faExpand, faMagnifyingGlass, faPlugCircleXmark, faRobot, faUser } from "@fortawesome/free-solid-svg-icons";
 import { useState, type CSSProperties } from "react";
 import { useTable, useTableState } from "./store.js";
 
@@ -22,7 +22,7 @@ export function PlayerDrawer() {
                     type="button"
                     className="bg-drawer-player"
                     data-turn={active.includes(id) || undefined}
-                    title={`${name}${active.includes(id) ? ", whose turn it is" : ""}`}
+                    title={`Look at ${name}${active.includes(id) ? ", whose turn it is" : ""}`}
                     style={{ "--player": color } as CSSProperties}
                     onClick={() => table.focus(plates[id]?.area ?? null)}
                   >
@@ -36,6 +36,7 @@ export function PlayerDrawer() {
                         <Icon icon={icon} /> {value}
                       </span>
                     ))}
+                    <span className="bg-drawer-look"><Icon icon={faMagnifyingGlass} /></span>
                   </button>
                 </li>
               ))}

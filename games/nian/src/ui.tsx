@@ -69,6 +69,14 @@ export const nianUI = defineGameUI<View, Action, Config>({
         this round&apos;s row and score it right away. You have each animal once, and draw back up to five every round. Everyone can
         see which animals have been used.
       </p>
+      <p>
+        <strong>A land scores once</strong>, at the moment you take it, and never again. What anyone takes later does not
+        change it, but the next land you take may count it.
+      </p>
+      <p>
+        <strong>Your neighbours</strong> are the players to your left and right. With three players that is everyone, and
+        with two it is just the other player.
+      </p>
       <ul>
         {KINDS.map((kind) => (
           <li key={kind}>

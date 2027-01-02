@@ -57,7 +57,7 @@ export const walkthrough = defineWalkthrough({
         },
         {
           title: "Take a land",
-          text: "You are first, so the Tiger brought you 3 points. Now choose one of this round's lands. The bamboo forest is worth 5, so tap it and take it.",
+          text: "You are first, so the Tiger brought you 3 points. Now choose one of this round's lands. Each scores once, as you take it. The bamboo forest brings 5, so tap it and take it.",
           focus: ["bamboo-2"],
           moves: [{ type: "take", land: "bamboo-2" }],
           hint: "That works too, but take the bamboo forest this time",
@@ -134,6 +134,11 @@ export const walkthrough = defineWalkthrough({
           focus: ["river-1"],
           moves: [{ type: "take", land: "river-1" }],
         },
+        {
+          title: "Grasslands and neighbours",
+          text: "Robin took a grassland: 1 for each that Robin and both neighbours had then. It never scores again. Neighbours sit to your left and right, so with three players that is everyone.",
+          focus: ["grass-1"],
+        },
       ],
     },
     {
@@ -174,7 +179,7 @@ export const walkthrough = defineWalkthrough({
         },
         {
           title: "You are ready",
-          text: "The others take the last lands, and everyone's points are revealed. You can tap any card on the table to read it, and any name to look at that player's side. Good luck!",
+          text: "The others take the last lands, and everyone's points are revealed. Tap any card to read it, or the arrow in the corner and then a name to see that player's side.",
           first: [take(ROBIN, "terrace-0"), take(WREN, "grass-0")],
         },
       ],

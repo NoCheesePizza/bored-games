@@ -291,7 +291,7 @@ export function OtherHand(props: OtherHandProps) {
       {...(onTap && { onTap: () => onTap(card) })}
       wait={waitOf(card.id)}
       seconds={TAKE_SECONDS}
-      position={[x + i * spacing, y + CARD_THICKNESS * scale * i * 1.2, z]}
+      position={[x + i * spacing, y + Math.max(0.014, CARD_THICKNESS * scale * 1.2) * i, z]}
       scale={scale}
       {...(back && { back })}
     />

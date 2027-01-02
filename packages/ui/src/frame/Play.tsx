@@ -1,6 +1,6 @@
 import { faArrowLeft, faBars, faBookOpen, faEye, faGear, faPause, faPlay, faRankingStar, faStop, faVolumeHigh, faVolumeXmark } from "@fortawesome/free-solid-svg-icons";
 import type { GameResult, RoomSnapshot } from "@bored/client";
-import { Component, useState, type ReactNode } from "react";
+import { Component, useEffect, useState, type ReactNode } from "react";
 import { Button, Dialog } from "../blocks/basics.js";
 import { setPref, usePrefs } from "../prefs.js";
 import { mention, Names, PlayerTag } from "../blocks/players.js";
@@ -30,6 +30,8 @@ export function Play({ room, ui, onClose }: { room: RoomSnapshot; ui: GameUI; on
   const client = useClient();
   const { playerId } = useClientState();
   const attempt = useAttempt();
+  /** Whether this player has done something since their turn began. */
+  const [moved, setMoved] = useState(false);
   const [dialog, setDialog] = useState<"menu" | "rules" | "summary" | "settings" | null>(null);
   /** Whether this player has yet to see how the game ended. Someone who comes back later does not need to. */
   const [ending, setEnding] = useState(false);
@@ -58,7 +60,11 @@ export function Play({ room, ui, onClose }: { room: RoomSnapshot; ui: GameUI; on
     active: game.active,
     hosts: isHost || !game.players.includes(room.hostId),
     host: player(room.hostId),
-    act: (action) => attempt(() => client.act(action)),
+    act: async (action) => {
+      const worked = await attempt(() => client.act(action));
+      if (worked) setMoved(true);
+      return worked;
+    },
     result: game.result,
     totals: room.totals,
     looks: looksOf(ui, usePrefs()),
@@ -74,11 +80,13 @@ export function Play({ room, ui, onClose }: { room: RoomSnapshot; ui: GameUI; on
 
   /** In some games everyone can do something at any time, such as talk about a trade. */
   const isWaitedFor = board.canAct && (board.active.length === 0 || board.active.includes(board.me!));
+  // Their turn starts anew.
+  useEffect(() => setMoved(false), [isWaitedFor]);
   useSoundWhen("turn", isWaitedFor, { atStart: true });
 
   return (
     // Somebody playing alone knows that it is their turn.
-    <div className={`bg-play ${ui.edgeToEdge ? "bg-play-edge" : ""} ${isWaitedFor && players.length > 1 ? "bg-my-turn" : ""}`} style={themeStyle(ui)}>
+    <div className={`bg-play ${ui.edgeToEdge ? "bg-play-edge" : ""} ${isWaitedFor && players.length > 1 ? `bg-my-turn ${moved ? "" : "bg-my-turn-new"}` : ""}`} style={themeStyle(ui)}>
       <header className="bg-bar">
         <div className="bg-bar-status" role="status">
           {ui.Status && !game.result ? <ui.Status {...board} /> : <DefaultStatus {...board} />}

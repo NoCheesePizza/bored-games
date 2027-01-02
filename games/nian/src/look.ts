@@ -1,4 +1,4 @@
-import { printIcon, printParagraph, printEdge, printText, type Area, type Face } from "@bored/table";
+import { printIcon, printParagraph, printEdge, printText, type Face } from "@bored/table";
 import { faCoins, faDroplet, faFire, faLeaf, faMound, type IconDefinition } from "@fortawesome/free-solid-svg-icons";
 import { Color, SRGBColorSpace } from "three";
 import { paintAnimal, paintLand } from "./papercut.js";
@@ -55,19 +55,19 @@ export interface LandLook {
   /** More than one. */
   plural: string;
   text: string;
-  /** At the bottom of the card, in at most two lines. Words with \\u00a0 between them stay on one line. */
-  short: string;
+  /** At the bottom of the card, one or two lines. */
+  short: string[];
   sky: [string, string];
   /** For the slot under the cards. */
   paint: string;
 }
 export const LAND: Record<Kind, LandLook> = {
-  terrace: { name: "Rice terrace", plural: "terraces", text: "2 for each rice terrace you have, counting this one.", short: "2 per terrace", sky: ["#f2c868", "#e08f3c"], paint: "#d99a35" },
-  grass: { name: "Grassland", plural: "grasslands", text: "1 for each grassland that you and your neighbours have, counting this one.", short: "1\u00a0per\u00a0grassland, also\u00a0neighbours'", sky: ["#cfe08a", "#8fb84e"], paint: "#8fb84e" },
-  bamboo: { name: "Bamboo forest", plural: "bamboo", text: "As much as it says. The Dragon likes these.", short: "", sky: ["#a9dcc0", "#3f9a78"], paint: "#3f9a78" },
-  town: { name: "Water town", plural: "towns", text: "2 for each different kind of land you have, counting this one.", short: "2\u00a0per\u00a0kind of\u00a0land", sky: ["#f3b7a2", "#d4705a"], paint: "#d4705a" },
-  peak: { name: "Stone peaks", plural: "peaks", text: "10 for your 2nd one, and 20 more for your 4th. The others bring nothing.", short: "10\u00a0for\u00a02nd, 20\u00a0for\u00a04th", sky: ["#d9c8ec", "#8d76b8"], paint: "#8d76b8" },
-  river: { name: "River", plural: "rivers", text: "Your animal's number, at most 6, for each river you have, counting this one.", short: "Animal's\u00a0number per\u00a0river", sky: ["#a8d4f0", "#3f7fc0"], paint: "#3f7fc0" },
+  terrace: { name: "Rice terrace", plural: "terraces", text: "2 for each rice terrace you have, counting this one.", short: ["2 per terrace"], sky: ["#fbe3b0", "#f2b872"], paint: "#d99a35" },
+  grass: { name: "Grassland", plural: "grasslands", text: "1 for each grassland that you and the players to your left and right have now, counting this one.", short: ["1 per grassland,", "also neighbours'"], sky: ["#c9ebf2", "#e3f2c4"], paint: "#8fb84e" },
+  bamboo: { name: "Bamboo forest", plural: "bamboo", text: "As much as it says. The Dragon likes these.", short: [], sky: ["#e6f6dd", "#bfe5cb"], paint: "#3f9a78" },
+  town: { name: "Water town", plural: "towns", text: "2 for each different kind of land you have, counting this one.", short: ["2 per kind", "of land"], sky: ["#fbd3bd", "#f2a58c"], paint: "#d4705a" },
+  peak: { name: "Stone peaks", plural: "peaks", text: "10 for your 2nd one, and 20 more for your 4th. The others bring nothing.", short: ["10 for 2nd,", "20 for 4th"], sky: ["#f0e0f4", "#d3c3e8"], paint: "#8d76b8" },
+  river: { name: "River", plural: "rivers", text: "Your animal's number, at most 6, for each river you have, counting this one.", short: ["Animal's number", "per river"], sky: ["#d3edf8", "#a9d8ee"], paint: "#3f7fc0" },
 };
 
 const SANS = "ui-rounded, 'Segoe UI', system-ui, sans-serif";
@@ -136,7 +136,7 @@ export const landFace = ({ kind, worth }: Pick<Land, "kind" | "worth">): Face =>
   pixels: 384,
   draw: (c, w, h) => {
     const look = LAND[kind];
-    const picture = h * 0.62;
+    const picture = h * 0.59;
     c.save();
     c.beginPath();
     c.rect(0, 0, w, picture);
@@ -147,9 +147,9 @@ export const landFace = ({ kind, worth }: Pick<Land, "kind" | "worth">): Face =>
     c.fillRect(0, picture, w, h - picture);
     c.fillStyle = DEEP_RED;
     c.fillRect(0, picture, w, h * 0.012);
-    printText(c, look.name, { x: w / 2, y: h * 0.685, size: h * 0.07, maxWidth: w * 0.88, color: DEEP_RED });
-    if (kind === "bamboo") printText(c, `${worth}`, { x: w / 2, y: h * 0.84, size: h * 0.2, maxWidth: w * 0.88, color: INK, font: SANS });
-    else printParagraph(c, look.short, { x: w / 2, y: h * 0.735, width: w * 0.88, height: h * 0.225, size: h * 0.092, color: INK, font: SANS, weight: 700 });
+    printText(c, look.name, { x: w / 2, y: h * 0.66, size: h * 0.068, maxWidth: w * 0.86, color: DEEP_RED });
+    const lines = kind === "bamboo" ? [`${worth}`] : look.short;
+    lines.forEach((line, i) => printText(c, line, { x: w / 2, y: h * (0.825 + (i - (lines.length - 1) / 2) * 0.108), size: h * (kind === "bamboo" ? 0.19 : 0.082), maxWidth: w * 0.84, color: INK, font: SANS }));
     c.strokeStyle = PAPER;
     c.lineWidth = w * 0.05;
     printEdge(c, w, h);
@@ -162,14 +162,14 @@ export const landDetail = ({ kind, worth }: Pick<Land, "kind" | "worth">): Face 
   pixels: 512,
   draw: (c, w, h) => {
     const look = LAND[kind];
-    const picture = h * 0.56;
+    const picture = h * 0.55;
     paintLand(c, kind, w, picture, look.sky);
     c.fillStyle = PAPER;
     c.fillRect(0, picture, w, h - picture);
     c.fillStyle = DEEP_RED;
     c.fillRect(0, picture, w, h * 0.012);
-    printText(c, look.name, { x: w / 2, y: h * 0.635, size: h * 0.075, maxWidth: w * 0.86, color: DEEP_RED });
-    printParagraph(c, kind === "bamboo" ? `${worth} points. The Dragon likes bamboo.` : look.text, { x: w / 2, y: h * 0.7, width: w * 0.84, height: h * 0.25, size: h * 0.066, color: INK, font: SANS, weight: 600 });
+    printText(c, look.name, { x: w / 2, y: h * 0.62, size: h * 0.072, maxWidth: w * 0.86, color: DEEP_RED });
+    printParagraph(c, kind === "bamboo" ? `${worth} points. The Dragon likes bamboo.` : look.text, { x: w / 2, y: h * 0.695, width: w * 0.82, height: h * 0.25, size: h * 0.06, color: INK, font: SANS, weight: 600 });
     c.strokeStyle = PAPER;
     c.lineWidth = w * 0.05;
     printEdge(c, w, h);
@@ -259,45 +259,5 @@ export const startFace = (color: string, icon: IconDefinition): Face => ({
     printEdge(c, w, h, w * 0.05);
     c.globalAlpha = 0.8;
     printIcon(c, icon, { x: w / 2, y: h / 2, size: w * 0.42, color });
-  },
-});
-
-/** Hills at night, in layers of paper like the river. They are dark and calm, so that the cards stand out. */
-export const tableFace = (wide: boolean, { left, right, far, near }: Area): Face => ({
-  key: `nian hills ${[wide, left, right, far, near].join()}`,
-  pixels: 1536,
-  draw: (c, w, h) => {
-    const unit = w / (right - left);
-    const sky = ["#2b6672", "#2f7274", "#307568", "#2e6d5b", "#2a624e", "#265643"];
-    c.fillStyle = sky[0]!;
-    c.fillRect(0, 0, w, h);
-    const step = 1.15 * unit;
-    for (let i = 0; i * step < h + step; ++i) {
-      const top = (x: number) => i * step + (Math.sin(x / (1.9 * unit) + i * 2.4) * 0.4 + Math.sin(x / (0.83 * unit) + i * 4.1) * 0.13) * unit;
-      const hill = () => {
-        c.beginPath();
-        c.moveTo(-unit, h + unit);
-        for (let x = -unit; x <= w + unit; x += unit / 12) c.lineTo(x, top(x));
-        c.lineTo(w + unit, h + unit);
-        c.closePath();
-      };
-      hill();
-      c.save();
-      c.shadowColor = "rgba(0,10,12,.85)";
-      c.shadowBlur = unit * 0.42;
-      c.shadowOffsetY = -unit * 0.08;
-      c.fillStyle = sky[Math.min(sky.length - 1, Math.floor((i * step * sky.length) / h))]!;
-      c.fill();
-      c.restore();
-      // The cut edge of the paper.
-      c.strokeStyle = "rgba(214,240,214,.55)";
-      c.lineWidth = unit * 0.03;
-      c.stroke();
-    }
-    c.strokeStyle = GOLD;
-    c.lineWidth = unit * 0.045;
-    c.beginPath();
-    c.roundRect(unit * 0.12, unit * 0.12, w - unit * 0.24, h - unit * 0.24, unit * 0.3);
-    c.stroke();
   },
 });

@@ -223,9 +223,17 @@ export function paintAnimal(c: C, animal: Animal, size: number, ink: string, hol
   c.restore();
 }
 
-const [BACK, MIDDLE, FRONT, LIGHT] = ["#e9796a", "#d0453a", "#a81f1c", "#f8ecd2"];
+/** The colours of each landscape, from far away to close by. */
+const SCENERY: Record<Kind, { far: string; middle: string; near: string; light: string }> = {
+  terrace: { far: "#c9b85a", middle: "#dcb441", near: "#8f9a3a", light: "#fbf0c8" },
+  grass: { far: "#a9cf7c", middle: "#7fb557", near: "#4f8f42", light: "#fdf6df" },
+  bamboo: { far: "#a5d6b4", middle: "#67b184", near: "#2f8260", light: "#eefae9" },
+  town: { far: "#e39a7d", middle: "#4a5a73", near: "#35435c", light: "#fdf1dc" },
+  peak: { far: "#b9aed6", middle: "#8b82b6", near: "#625c92", light: "#fbf6ff" },
+  river: { far: "#8fc0a4", middle: "#5a9a84", near: "#c64a38", light: "#fffaf0" },
+};
 
-/** A landscape in layers of red paper in front of a coloured sky. */
+/** A landscape cut out of coloured paper. Every layer lies on the one behind it, and throws a shadow on it. */
 export function paintLand(c: C, kind: Kind, w: number, h: number, [top, bottom]: readonly [string, string]): void {
   const sky = c.createLinearGradient(0, 0, 0, h);
   sky.addColorStop(0, top);
@@ -236,69 +244,87 @@ export function paintLand(c: C, kind: Kind, w: number, h: number, [top, bottom]:
   c.clip();
   c.fillStyle = sky;
   c.fillRect(0, 0, w, h);
+  // Shadows are measured in pixels, whatever the scale is.
+  c.shadowColor = "rgba(25,25,45,.5)";
+  c.shadowBlur = w * 0.028;
+  c.shadowOffsetY = w * 0.012;
   // From here on, the picture is 1 wide and as tall as it needs to be.
   c.scale(w, w);
   const tall = h / w;
+  const { far, middle, near, light } = SCENERY[kind];
   const { oval, shape, line } = scissors(c);
-  oval(LIGHT, 0.74, 0.25, 0.14);
-  const cloud = (x: number, y: number, s: number) => {
-    for (const [dx, r] of [[-0.09, 0.03], [-0.035, 0.05], [0.035, 0.04], [0.09, 0.025]] as const) oval(LIGHT, x + dx * s, y - r * s * 0.5, r * s);
-    shape(LIGHT, [x - 0.12 * s, y], [x + 0.12 * s, y], [x + 0.1 * s, y + 0.02 * s], [x - 0.1 * s, y + 0.02 * s]);
+  /** Printed on the paper, and not another layer of it. */
+  const flat = (draw: () => void) => {
+    c.save();
+    c.shadowColor = "transparent";
+    draw();
+    c.restore();
   };
-  /** A layer from edge to edge, with a wavy top. */
-  const hill = (color: string, y: number, rise: number, shift: number, waves = 1) => {
+  /** Many round shapes as one piece of paper. */
+  const ovals = (color: string, all: readonly (readonly [x: number, y: number, rx: number, ry: number])[]) => {
     c.beginPath();
-    c.moveTo(0, tall);
-    for (let x = 0; x <= 1.001; x += 0.04) c.lineTo(x, y - Math.sin((x * waves + shift) * Math.PI * 2) * rise);
-    c.lineTo(1, tall);
-    c.closePath();
+    for (const [x, y, rx, ry] of all) {
+      c.moveTo(x + rx, y);
+      c.ellipse(x, y, rx, ry, 0, 0, 7);
+    }
     c.fillStyle = color;
     c.fill();
   };
+  oval("#fff8e2", 0.76, 0.2, 0.11);
+  const cloud = (x: number, y: number, s: number) =>
+    ovals(light, [[x - 0.085 * s, y, 0.045 * s, 0.026 * s], [x - 0.03 * s, y - 0.022 * s, 0.055 * s, 0.045 * s], [x + 0.035 * s, y - 0.012 * s, 0.05 * s, 0.036 * s], [x + 0.09 * s, y, 0.04 * s, 0.022 * s]]);
+  const topOf = (x: number, y: number, rise: number, shift: number) => y - Math.sin((x + shift) * Math.PI * 2) * rise;
+  /** A layer from edge to edge with a wavy top, and a pale line where it was cut. */
+  const hill = (color: string, y: number, rise: number, shift: number) => {
+    c.beginPath();
+    c.moveTo(-0.1, tall + 0.1);
+    for (let x = -0.1; x <= 1.11; x += 0.03) c.lineTo(x, topOf(x, y, rise, shift));
+    c.lineTo(1.1, tall + 0.1);
+    c.closePath();
+    c.fillStyle = color;
+    c.fill();
+    flat(() => {
+      c.strokeStyle = "rgba(255,255,255,.55)";
+      c.lineWidth = 0.009;
+      c.stroke();
+    });
+  };
   switch (kind) {
     case "terrace":
-      cloud(0.27, 0.2, 1.1);
-      hill(BACK, 0.48, 0.07, 0.6);
-      for (let i = 0; i < 6; ++i) {
-        const y = 0.52 + i * 0.095;
-        hill(i % 2 ? MIDDLE : FRONT, y, 0.05 - i * 0.004, 0.1 + i * 0.05);
-        c.beginPath();
-        for (let x = 0; x <= 1.001; x += 0.04) c.lineTo(x, y + 0.022 - Math.sin((x + 0.1 + i * 0.05) * Math.PI * 2) * (0.05 - i * 0.004));
-        c.strokeStyle = LIGHT;
-        c.lineWidth = 0.014;
-        c.stroke();
-      }
+      cloud(0.28, 0.17, 1);
+      hill("#b7a860", 0.36, 0.07, 0.6);
+      [far, middle, "#b5ab3f", "#d9a93a", near, "#6f8434"].forEach((color, i) => hill(color, 0.42 + i * ((tall - 0.42) / 6), 0.045 - i * 0.003, 0.08 + i * 0.07));
       break;
-    case "grass": {
-      cloud(0.28, 0.24, 1.2);
-      hill(BACK, 0.52, 0.04, 0.2);
-      hill(MIDDLE, 0.66, 0.035, 0.7);
+    case "grass":
+      cloud(0.28, 0.19, 1.1);
+      hill(far, 0.4, 0.045, 0.2);
+      hill(middle, 0.54, 0.035, 0.7);
       // Tents of the herders.
-      for (const [x, y, s] of [[0.28, 0.62, 1], [0.7, 0.7, 0.75]] as const) {
-        shape(LIGHT, [x - 0.13 * s, y + 0.12 * s], [x - 0.13 * s, y], [x + 0.13 * s, y], [x + 0.13 * s, y + 0.12 * s]);
-        shape(FRONT, [x - 0.15 * s, y], [x, y - 0.12 * s], [x + 0.15 * s, y]);
-        shape(FRONT, [x - 0.03 * s, y + 0.12 * s], [x - 0.03 * s, y + 0.03 * s], [x + 0.03 * s, y + 0.03 * s], [x + 0.03 * s, y + 0.12 * s]);
+      for (const [x, y, s] of [[0.3, 0.5, 1], [0.7, 0.57, 0.75]] as const) {
+        shape(light, [x - 0.13 * s, y + 0.12 * s], [x - 0.13 * s, y], [x + 0.13 * s, y], [x + 0.13 * s, y + 0.12 * s]);
+        shape("#c4553a", [x - 0.155 * s, y], [x, y - 0.12 * s], [x + 0.155 * s, y]);
+        flat(() => shape("#8f3b2b", [x - 0.03 * s, y + 0.12 * s], [x - 0.03 * s, y + 0.03 * s], [x + 0.03 * s, y + 0.03 * s], [x + 0.03 * s, y + 0.12 * s]));
       }
-      hill(FRONT, 0.88, 0.03, 0.4);
-      for (let x = 0.04; x < 1; x += 0.085) for (const lean of [-0.03, 0, 0.03]) line(FRONT, 0.014, [x, 0.92], [x + lean, 0.79 + Math.abs(lean)]);
+      hill(near, tall - 0.1, 0.025, 0.4);
+      for (let x = 0.05; x < 1; x += 0.15) shape(near, [x - 0.045, tall], [x - 0.04, tall - 0.17], [x - 0.012, tall - 0.08], [x, tall - 0.2], [x + 0.014, tall - 0.08], [x + 0.045, tall - 0.16], [x + 0.04, tall]);
       break;
-    }
     case "bamboo":
-      hill(BACK, 0.85, 0.03, 0.3);
-      for (const [x, color, width] of [[0.1, BACK, 0.05], [0.5, BACK, 0.05], [0.9, BACK, 0.05], [0.24, MIDDLE, 0.07], [0.68, MIDDLE, 0.07], [0.4, FRONT, 0.09], [0.84, FRONT, 0.09]] as const) {
-        for (let y = -0.05; y < tall; y += 0.21) {
-          shape(color, [x - width / 2, y + 0.012], [x + width / 2, y + 0.012], [x + width / 2, y + 0.2], [x - width / 2, y + 0.2]);
-          if (color === FRONT) line(LIGHT, 0.01, [x - width * 0.2, y + 0.04], [x - width * 0.2, y + 0.16]);
-        }
+      hill("#c3e3c4", tall - 0.3, 0.03, 0.3);
+      for (const [x, color, width] of [[0.08, far, 0.055], [0.48, far, 0.055], [0.93, far, 0.055], [0.24, middle, 0.075], [0.66, middle, 0.075], [0.37, near, 0.1], [0.83, near, 0.1]] as const) {
+        shape(color, [x - width / 2, -0.1], [x + width / 2, -0.1], [x + width / 2, tall + 0.1], [x - width / 2, tall + 0.1]);
+        flat(() => {
+          for (let y = 0.06 + ((x * 7) % 1) * 0.12; y < tall; y += 0.2) line("rgba(255,255,255,.55)", 0.012, [x - width / 2, y], [x + width / 2, y]);
+        });
       }
-      for (const [x, y, s] of [[0.42, 0.2, 1], [0.84, 0.42, -1], [0.4, 0.62, -1], [0.85, 0.1, -1], [0.24, 0.4, -1], [0.68, 0.72, -1]] as const) {
-        for (const turn of [-0.4, 0.15, 0.7]) oval(FRONT, x + Math.cos(turn) * 0.12 * s, y + Math.sin(turn) * 0.12, 0.11, 0.024, turn * s);
+      for (const [x, y, s] of [[0.4, 0.16, 1], [0.82, 0.3, -1], [0.36, 0.52, -1], [0.84, 0.62, -1], [0.1, 0.34, 1]] as const) {
+        for (const turn of [-0.45, 0.1, 0.65]) oval("#236b4f", x + Math.cos(turn) * 0.11 * s, y + Math.sin(turn) * 0.11, 0.1, 0.026, turn * s);
       }
+      hill("#3f9470", tall - 0.07, 0.02, 0.8);
       break;
     case "town": {
-      cloud(0.28, 0.2, 1);
+      cloud(0.26, 0.16, 1);
       const house = (x: number, y: number, s: number, wall: string, roof: string) => {
-        shape(wall, [x - 0.13 * s, y], [x - 0.13 * s, y - 0.2 * s], [x + 0.13 * s, y - 0.2 * s], [x + 0.13 * s, y]);
+        shape(wall, [x - 0.13 * s, y + 0.1], [x - 0.13 * s, y - 0.2 * s], [x + 0.13 * s, y - 0.2 * s], [x + 0.13 * s, y + 0.1]);
         // Roofs with their corners up.
         c.beginPath();
         c.moveTo(x - 0.21 * s, y - 0.25 * s);
@@ -310,50 +336,79 @@ export function paintLand(c: C, kind: Kind, w: number, h: number, [top, bottom]:
         c.quadraticCurveTo(x - 0.15 * s, y - 0.17 * s, x - 0.21 * s, y - 0.25 * s);
         c.fillStyle = roof;
         c.fill();
-        for (const dx of [-0.065, 0.065]) oval(roof, x + dx * s, y - 0.09 * s, 0.03 * s, 0.045 * s);
+        flat(() => {
+          for (const dx of [-0.065, 0.065]) oval("#f0a83c", x + dx * s, y - 0.09 * s, 0.026 * s, 0.038 * s);
+        });
       };
-      house(0.5, 0.66, 1.15, BACK, MIDDLE);
-      house(0.18, 0.76, 1.15, LIGHT, FRONT);
-      house(0.84, 0.76, 1.15, LIGHT, FRONT);
-      shape("#3a6ea5", [0, 0.76], [1, 0.76], [1, tall], [0, tall]);
-      // A bridge, and the moon below it.
-      oval(FRONT, 0.5, 0.84, 0.27, 0.17);
-      oval("#3a6ea5", 0.5, 0.9, 0.17, 0.14);
-      shape("#3a6ea5", [0.1, 0.88], [0.9, 0.88], [0.9, tall], [0.1, tall]);
-      for (const [x, y] of [[0.2, 0.9], [0.66, 0.95], [0.42, 0.99]] as const) line(LIGHT, 0.014, [x, y], [x + 0.14, y]);
+      const water = tall - 0.24;
+      house(0.5, water - 0.06, 1.1, far, middle);
+      house(0.17, water, 1.15, light, near);
+      house(0.85, water, 1.15, light, near);
+      hill("#5aa0c4", water + 0.01, 0.004, 0.3);
+      // A bridge with one arch.
+      c.beginPath();
+      c.moveTo(0.18, water + 0.13);
+      c.quadraticCurveTo(0.5, water - 0.17, 0.82, water + 0.13);
+      c.lineTo(0.66, water + 0.13);
+      c.arc(0.5, water + 0.13, 0.13, 0, Math.PI, true);
+      c.closePath();
+      c.fillStyle = "#c9b79f";
+      c.fill();
+      hill("#4389b3", tall - 0.1, 0.008, 0.6);
+      hill("#3474a0", tall - 0.045, 0.008, 0.1);
       break;
     }
-    case "peak":
+    case "peak": {
       // Steep hills with round tops, in the mist.
-      for (const [x, y, r, color] of [[0.16, 0.42, 0.11, BACK], [0.52, 0.3, 0.12, BACK], [0.88, 0.48, 0.12, BACK], [0.33, 0.48, 0.13, MIDDLE], [0.72, 0.56, 0.13, MIDDLE], [0.1, 0.72, 0.15, FRONT], [0.53, 0.76, 0.14, FRONT], [0.94, 0.78, 0.14, FRONT]] as const) {
-        oval(color, x, y, r, r * 1.35);
-        shape(color, [x - r, y], [x + r, y], [x + r * 1.35, tall], [x - r * 1.35, tall]);
-        line(LIGHT, 0.011, [x - r * 0.35, y - r * 0.5], [x - r * 0.55, y + r], [x - r * 0.6, y + r * 2]);
-      }
-      cloud(0.2, 0.62, 1.3);
-      cloud(0.78, 0.72, 1.4);
-      cloud(0.45, 0.94, 1.3);
+      const peak = (x: number, y: number, r: number, color: string) => {
+        c.beginPath();
+        c.moveTo(x - r * 1.35, tall + 0.1);
+        c.lineTo(x - r, y);
+        c.ellipse(x, y, r, r * 1.35, 0, Math.PI, 0);
+        c.lineTo(x + r * 1.35, tall + 0.1);
+        c.closePath();
+        c.fillStyle = color;
+        c.fill();
+        flat(() => line("rgba(255,255,255,.4)", 0.012, [x - r * 0.35, y - r * 0.5], [x - r * 0.55, y + r], [x - r * 0.6, y + r * 2]));
+      };
+      for (const [x, y] of [[0.16, 0.36], [0.5, 0.25], [0.88, 0.42]] as const) peak(x, y, 0.115, far);
+      cloud(0.66, 0.5, 1.2);
+      for (const [x, y] of [[0.32, 0.42], [0.72, 0.52]] as const) peak(x, y, 0.13, middle);
+      cloud(0.18, 0.62, 1.3);
+      for (const [x, y] of [[0.08, 0.7], [0.52, 0.66], [0.95, 0.74]] as const) peak(x, y, 0.14, near);
+      cloud(0.76, tall - 0.07, 1.5);
+      cloud(0.3, tall - 0.03, 1.5);
       break;
-    case "river":
-      cloud(0.26, 0.2, 1.1);
-      hill(BACK, 0.42, 0.06, 0.1);
-      hill(MIDDLE, 0.52, 0.04, 0.6);
-      shape("#2f6db0", [0, 0.55], [1, 0.55], [1, tall], [0, tall]);
-      for (let row = 0; row < 5; ++row) {
-        for (let x = row % 2 ? 0 : -0.1; x < 1.1; x += 0.2) {
-          for (const r of [0.1, 0.06]) {
-            c.beginPath();
-            c.arc(x, 0.68 + row * 0.1, r, Math.PI, 0);
-            c.strokeStyle = LIGHT;
-            c.lineWidth = 0.012;
-            c.stroke();
-          }
-        }
-      }
-      shape(FRONT, [0.3, 0.68], [0.72, 0.68], [0.63, 0.78], [0.38, 0.78]);
-      shape(FRONT, [0.5, 0.36], [0.5, 0.65], [0.7, 0.65]);
-      shape(LIGHT, [0.48, 0.4], [0.48, 0.65], [0.34, 0.65]);
+    }
+    case "river": {
+      cloud(0.25, 0.17, 1);
+      hill(far, 0.35, 0.05, 0.1);
+      hill(middle, 0.42, 0.035, 0.6);
+      const waves = (color: string, y: number, shift: number) => {
+        c.beginPath();
+        c.moveTo(1.3, y);
+        c.lineTo(1.3, tall + 0.1);
+        c.lineTo(-0.3, tall + 0.1);
+        c.lineTo(-0.3, y);
+        for (let x = -0.3 + shift; x < 1.2; x += 0.16) c.arc(x + 0.08, y, 0.08, Math.PI, 0);
+        c.closePath();
+        c.fillStyle = color;
+        c.fill();
+        flat(() => {
+          c.strokeStyle = "rgba(255,255,255,.7)";
+          c.lineWidth = 0.009;
+          c.stroke();
+        });
+      };
+      waves("#2c6ba6", 0.56, 0);
+      shape(near, [0.5, 0.2], [0.5, 0.53], [0.73, 0.53]);
+      shape(light, [0.47, 0.26], [0.47, 0.53], [0.32, 0.53]);
+      shape("#7a4630", [0.28, 0.56], [0.75, 0.56], [0.65, 0.69], [0.37, 0.69]);
+      waves("#3b82bd", 0.69, 0.08);
+      waves("#5b9fd2", 0.79, 0);
+      waves("#83bce3", 0.89, 0.08);
       break;
+    }
   }
   c.restore();
 }
