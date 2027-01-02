@@ -1,6 +1,6 @@
 import { decode, encode, GameSession, seededRandom, type GameSnapshot } from "@bored/engine";
 import { describe, expect, it } from "vitest";
-import { COLORS, limits, lostcities, type Card, type Color, type PlacedTile, type View } from "../src/rules.js";
+import { BRIDGE_STONE, COLORS, limits, lostcities, type Card, type Color, type PlacedTile, type View } from "../src/rules.js";
 
 const card = (color: Color, value: number, copy = "a"): Card => ({ id: `${color}-${value}${copy}`, color, value });
 const tile = (color: Color, stone: number, t: PlacedTile["tile"]): PlacedTile => ({
@@ -397,5 +397,59 @@ describe("someone is gone", () => {
     g.skip(active);
     expect(see(g).active).toEqual([leaver === "a" ? "c" : next]);
     expect(g.leave(active)).toBe(false); // needs two players
+  });
+});
+
+describe("undoing", () => {
+  const view = (g: GameSession) => see(g).view;
+
+  it.each([
+    ["an artifact", { kind: "artifact" }],
+    ["points", { kind: "points", value: 15 }],
+  ] as const)("puts back %s, the explorer and the card", (_, found) => {
+    const g = game((s) => {
+      s.seats.a!.hand = [card("red", 3)];
+      s.tiles = [tile("red", 1, found)];
+    });
+    const before = view(g);
+    g.act("a", { type: "play", card: "red-3a" });
+    g.act("a", { type: "move", explorer: "a-0" });
+    expect(view(g).phase.name).toBe("draw");
+    expect(view(g)).not.toEqual(before);
+    g.act("a", { type: "undo" });
+    expect(view(g)).toEqual(before);
+  });
+
+  it("takes back steps from an arrow and a bridge crossing", () => {
+    const g = game((s) => {
+      s.seats.a!.hand = [card("red", 3)];
+      s.tiles = [tile("red", 3, ARROW)];
+      put(s, "a", 1, "red", 2);
+      put(s, "a", 2, "blue", BRIDGE_STONE - 1);
+    });
+    const before = view(g);
+    g.act("a", { type: "play", card: "red-3a" });
+    g.act("a", { type: "move", explorer: "a-2" });
+    expect(view(g).crossings).toEqual(["a"]);
+    g.act("a", { type: "undo" });
+    expect(view(g)).toEqual(before);
+  });
+
+  it("works before choosing an explorer and after a discard, but not after drawing", () => {
+    const g = game((s) => (s.seats.a!.hand = [card("red", 3)]));
+    const before = view(g);
+    expect(before.canUndo).toBe(false);
+    g.act("a", { type: "play", card: "red-3a" });
+    g.act("a", { type: "undo" });
+    expect(view(g)).toEqual(before);
+    g.act("a", { type: "discard", card: "red-3a" });
+    expect(() => g.act("b", { type: "undo" })).toThrow("not your turn");
+    g.act("a", { type: "undo" });
+    expect(view(g)).toEqual(before);
+    g.act("a", { type: "discard", card: "red-3a" });
+    g.act("a", { type: "draw", from: "deck" });
+    expect(view(g).canUndo).toBe(false);
+    expect(() => g.act("a", { type: "undo" })).toThrow();
+    expect(() => g.act("b", { type: "undo" })).toThrow("nothing to undo");
   });
 });

@@ -7,6 +7,7 @@ Check here before building something for a game. How to add to it is in [AGENTS.
 | Name | Use it for |
 |---|---|
 | `Button` | Any action. `kind`: `primary` or `danger`. Give it an `icon`, and `iconOnly` where space is tight. |
+| `UndoButton` | Taking back a move. Show it while the view says so (`canUndo` in `@bored/engine`). |
 | `Icon` | Any free Font Awesome icon, imported from `@fortawesome/free-solid-svg-icons`. |
 | `Field` | A label around an input, select or textarea. |
 | `Panel` | A box with its title on a strip along the top, for one kind of thing each. |

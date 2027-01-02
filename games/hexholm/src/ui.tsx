@@ -64,7 +64,8 @@ export const hexholmUI = defineGameUI<View, Action, Config>({
       </p>
       <p>
         <strong>Your turn.</strong> Throw the dice. Every tile with that number makes one card for each village at its corners, and
-        two for each town, no matter whose turn it is. Then build, trade and play one card, as you like.
+        two for each town, no matter whose turn it is. Then build, trade and play one card, as you like. You can undo what you build until
+        you trade, buy or play a card, or end your turn.
       </p>
       <ul>
         <li><Icon icon={faRoad} /> <strong>Road:</strong> timber and clay. It goes on from your own roads and buildings.</li>

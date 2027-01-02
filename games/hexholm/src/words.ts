@@ -41,6 +41,8 @@ export function newsText(news: News, me: string | null, nameOf: (id: string) => 
       return `${who} built ${A[news.what]}.`;
     case "buy":
       return `${who} bought a card.`;
+    case "undo":
+      return `${who} took that back.`;
     case "card": {
       const extra = news.goods ? ` and got ${goodsText(news.goods)}` : "";
       return `${who} played ${CARD_LOOK[news.card].name}${extra}.`;

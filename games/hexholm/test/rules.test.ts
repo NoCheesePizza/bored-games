@@ -2,7 +2,7 @@ import { GameSession, hexNeighbours, seededRandom } from "@bored/engine";
 import { describe, expect, it } from "vitest";
 import { BOXES, chances, GOODS, GRIDS, makeIsland, type Good } from "../src/map.js";
 import {
-  countGoods, emptyBag, foundingSpots, hexholm, isFree, piecesLeft, rateOf, roadLength, roadSpots, spotsFor, villageSpots,
+  countGoods, emptyBag, foundingSpots, hexholm, isFree, piecesLeft, rateOf, roadLength, roadSpots, spotsFor, townSpots, villageSpots,
   type Action, type Bag, type Card, type View, movers,
 } from "../src/rules.js";
 
@@ -48,7 +48,7 @@ function table({ count = 3, seed = 1, goal = 10, opening = false } = {}) {
     while (state.phase.name === "found") {
       const player = state.founding[0]!;
       const what = state.phase.village === null ? "village" : "road";
-      act(player, { type: "build", what, at: spotsFor(state, player, what)[0]! });
+      act(player, { type: "build", what, at: spotsFor(state, player, what)[0]!, done: true });
     }
   };
   const give = (player: string, goods: Partial<Bag>) => {
@@ -199,7 +199,7 @@ describe("the first villages", () => {
       const player = state.founding[0]!;
       if (state.phase.village === null) turns.push(player);
       const what = state.phase.village === null ? "village" : "road";
-      act(player, { type: "build", what, at: spotsFor(state, player, what)[0]! });
+      act(player, { type: "build", what, at: spotsFor(state, player, what)[0]!, done: true });
     }
     expect(turns).toEqual([...names, ...names.toReversed()]);
     expect(state.phase).toEqual({ name: "roll" });
@@ -216,7 +216,7 @@ describe("the first villages", () => {
     act(a, { type: "build", what: "village", at: 0 });
     expect(() => act(a, { type: "build", what: "village", at: 20 })).toThrow("road");
     expect(() => act(a, { type: "build", what: "road", at: GRIDS.small.corners[20]!.edges[0]! })).toThrow("new village");
-    act(a, { type: "build", what: "road", at: GRIDS.small.corners[0]!.edges[0]! });
+    act(a, { type: "build", what: "road", at: GRIDS.small.corners[0]!.edges[0]!, done: true });
     for (const at of [0, ...GRIDS.small.corners[0]!.next]) expect(() => act(b, { type: "build", what: "village", at })).toThrow("two roads");
     expect(foundingSpots(state)).not.toContain(0);
   });
@@ -821,4 +821,93 @@ it("runs in a real session and never shows hands to the others", () => {
   expect([seats.a!.goods, seats.b!.goods, seats.b!.cards]).toEqual([emptyBag(), null, null]);
   expect(JSON.stringify(session.snapshot("a").view)).not.toContain('"deck":[');
   expect(() => session.act(first, { type: "market", give: "gold", take: "wool" })).toThrow();
+});
+
+describe("undoing", () => {
+  /** What everyone can see and hold, without the news about it. */
+  const look = (state: object) => {
+    const { news: _, nextId: __, undos: ___, talk: ____, ...rest } = structuredClone(state) as Record<string, unknown>;
+    return rest;
+  };
+
+  it("lets somebody change their first village and road until they are done", () => {
+    const { state, names, act, view } = table();
+    const a = names[0]!;
+    const fresh = look(state);
+    expect(view(a).canUndo).toBe(false);
+    expect(() => act(a, { type: "end" })).toThrow("Place a village and a road first");
+    act(a, { type: "build", what: "village", at: 0 });
+    const road = spotsFor(state, a, "road")[0]!;
+    act(a, { type: "build", what: "road", at: road });
+    expect(state.founding[0]).toBe(a);
+    expect(spotsFor(state, a, "road")).toEqual([]);
+    act(a, { type: "undo" });
+    expect(state.phase).toEqual({ name: "found", village: 0 });
+    act(a, { type: "undo" });
+    expect(look(state)).toEqual(fresh);
+    act(a, { type: "build", what: "village", at: 0 });
+    act(a, { type: "build", what: "road", at: road });
+    act(a, { type: "end" });
+    expect(state.founding[0]).toBe(names[1]);
+    expect(view(names[1]!).canUndo).toBe(false);
+  });
+
+  it("gives the goods for everything built since, one piece at a time", () => {
+    const { state, a, act, give, roll, view } = started();
+    roll(1, 1);
+    give(a, { timber: 2, clay: 2, grain: 2, stone: 3 });
+    const before = look(state);
+    act(a, { type: "build", what: "road", at: roadSpots(state, a)[0]! });
+    const between = look(state);
+    act(a, { type: "build", what: "town", at: townSpots(state, a)[0]! });
+    act(a, { type: "undo" });
+    expect(look(state)).toEqual(between);
+    act(a, { type: "undo" });
+    expect(look(state)).toEqual(before);
+    expect(view(a).canUndo).toBe(false);
+    expect(JSON.stringify(view(a))).not.toContain("undos");
+    expect(() => act(a, { type: "undo" })).toThrow("nothing to undo");
+  });
+
+  it("stops at a bought card, a trade with the supply, and the end of the turn", () => {
+    const { state, a, b, act, give, roll, view } = started();
+    roll(1, 1);
+    const lay = () => {
+      give(a, { timber: 1, clay: 1, wool: 5, grain: 1, stone: 1 });
+      act(a, { type: "build", what: "road", at: roadSpots(state, a)[0]! });
+      expect(view(a).canUndo).toBe(true);
+    };
+    lay();
+    act(a, { type: "buy" });
+    expect(view(a).canUndo).toBe(false);
+    lay();
+    act(a, { type: "market", give: "wool", take: "grain" });
+    expect(view(a).canUndo).toBe(false);
+    lay();
+    act(a, { type: "end" });
+    expect(view(b).canUndo).toBe(false);
+  });
+
+  it("takes back free roads, but not the card", () => {
+    const { state, a, act, hold, view } = started();
+    hold(a, "crew");
+    act(a, { type: "play", card: "crew" });
+    expect(view(a).canUndo).toBe(false);
+    for (let i = 0; i < 2; ++i) act(a, { type: "build", what: "road", at: roadSpots(state, a)[0]! });
+    expect(state.phase).toEqual({ name: "roll" });
+    act(a, { type: "undo" });
+    expect(state.phase).toEqual({ name: "roads", left: 1, back: "roll" });
+    act(a, { type: "undo" });
+    expect(state.phase).toEqual({ name: "roads", left: 2, back: "roll" });
+    expect(view(a).canUndo).toBe(false);
+  });
+
+  it("keeps a first road that somebody left without pressing Done", () => {
+    const { state, names, act, skip } = table();
+    act(names[0]!, { type: "build", what: "village", at: 0 });
+    act(names[0]!, { type: "build", what: "road", at: spotsFor(state, names[0]!, "road")[0]! });
+    skip(names[0]!);
+    expect(Object.keys(state.roads)).toHaveLength(1);
+    expect(state.founding[0]).toBe(names[1]);
+  });
 });

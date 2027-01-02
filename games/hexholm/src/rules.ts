@@ -1,4 +1,4 @@
-import { defineGame, RuleError, type GameContext, type PlayerId, type Random } from "@bored/engine";
+import { canUndo, defineGame, dropUndos, keepUndo, RuleError, undo, type GameContext, type PlayerId, type Random, type Undoable } from "@bored/engine";
 import { z } from "zod";
 import { BOXES, chances, CROWD, GOALS, GOODS, GRIDS, makeIsland, type Good, type Port, type Size, type Tile } from "./map.js";
 
@@ -70,8 +70,8 @@ interface Talk {
 export type Phase =
   /** Everyone throws the dice to see who starts. `rolling` are those who can still become first, and `throws` is what they threw. */
   | { name: "start"; rolling: PlayerId[]; throws: Record<PlayerId, [number, number]> }
-  /** Placing the first two villages, each with a road. `village` is where the one without its road is. */
-  | { name: "found"; village: number | null }
+  /** Placing the first two villages, each with a road. Both are where they were just placed, until the player is done. */
+  | { name: "found"; village: number | null; road?: number }
   | { name: "roll" }
   | { name: "discard"; owes: Record<PlayerId, number> }
   | { name: "bandit"; back: "roll" | "build" }
@@ -91,6 +91,7 @@ export type News = { id: number; player: PlayerId } & (
   | { kind: "bandit"; tile: number; victim: PlayerId | null; good: Good | null }
   | { kind: "build"; what: Piece; at: number }
   | { kind: "buy" }
+  | { kind: "undo" }
   | { kind: "card"; card: Card; goods?: Bag }
   | { kind: "trade"; with: PlayerId; give: Bag; want: Bag }
   | { kind: "market"; give: Good; count: number; take: Good }
@@ -119,7 +120,7 @@ export interface Board {
   bandit: number;
 }
 
-interface State extends Board {
+interface State extends Board, Undoable {
   /** Clockwise. */
   order: PlayerId[];
   goal: number;
@@ -189,6 +190,7 @@ export const foundingSpots = (board: Board): number[] => gridOf(board).corners.f
 export function spotsFor(view: Board & { phase: Phase }, player: PlayerId, piece: Piece): number[] {
   const { phase } = view;
   if (phase.name !== "found") return piece === "road" ? roadSpots(view, player) : piece === "village" ? villageSpots(view, player) : townSpots(view, player);
+  if (phase.road !== undefined) return [];
   if (phase.village === null) return piece === "village" ? foundingSpots(view) : [];
   return piece === "road" ? gridOf(view).corners[phase.village]!.edges.filter((edge) => view.roads[edge] === undefined) : [];
 }
@@ -402,6 +404,7 @@ function talked(state: State, player: PlayerId, action: Action, ctx: Ctx): boole
 }
 
 function startMoving(state: State, player: PlayerId, phase: "roll" | "build", ctx: Ctx): void {
+  dropUndos(state);
   setBusy(state, state.actor, false, ctx);
   Object.assign(state, { actor: player, phase: { name: phase }, played: false, offered: [], hurried: false } satisfies Partial<State>);
   ++state.moment;
@@ -538,28 +541,41 @@ function putDown(state: State, player: PlayerId, what: Piece, at: number): void 
   tell(state, { kind: "build", player, what, at });
 }
 
+/** Everything that building can change. */
+const CHANGED = ["buildings", "roads", "phase", "supply", "seats", "guesses", "longestRoad", "biggestGuard"] as const;
+
 /** The first pieces, which cost nothing. */
-function found(state: State, player: PlayerId, what: Piece, at: number, ctx: Ctx): void {
+function found(state: State, player: PlayerId, what: Piece, at: number): void {
   const phase = state.phase as Extract<Phase, { name: "found" }>;
   if (what === "town") throw new RuleError("You can build towns later on");
+  if (phase.road !== undefined) throw new RuleError("Press Done, or undo your road");
   if (phase.village === null && what === "road") throw new RuleError("Place a village first");
   if (phase.village !== null && what === "village") throw new RuleError("Place a road at your new village first");
   if (!spotsFor(state, player, what).includes(at)) {
     throw new RuleError(what === "road" ? "This road has to start at your new village" : "Villages need at least two roads between them");
   }
+  keepUndo(state, CHANGED);
   putDown(state, player, what, at);
-  if (what === "village") {
-    phase.village = at;
-    return;
-  }
+  phase[what] = at;
+}
+/** The player is happy with their new village and road. */
+function settle(state: State, player: PlayerId, ctx: Ctx): void {
+  const phase = state.phase as Extract<Phase, { name: "found" }>;
+  if (phase.road === undefined) throw new RuleError("Place a village and a road first");
   const second = Object.values(state.buildings).filter(({ owner }) => owner === player).length > 1;
   if (second) {
     const lands = gridOf(state).corners[phase.village!]!.tiles.map((i) => state.tiles[i]!.land);
     receive(state, player, bagOf(lands.filter((land) => land !== "barren")));
   }
+  dropUndos(state);
   state.founding.shift();
   state.phase = { name: "found", village: null };
   if (state.founding.length === 0) nextTurn(state, state.order[0]!, ctx);
+}
+
+function takeBack(state: State, player: PlayerId): void {
+  undo(state);
+  tell(state, { kind: "undo", player });
 }
 
 const WHERE: Record<Piece, string> = {
@@ -682,7 +698,9 @@ export const hexholm = defineGame({
   config: z.object({ goal: z.number().int().min(GOALS[0]).max(GOALS[1]) }),
   action: z.union([
     z.object({ type: z.literal("roll") }),
-    z.object({ type: z.literal("build"), what: z.enum(["road", "village", "town"]), at: place }),
+    z.object({ type: z.literal("build"), what: z.enum(["road", "village", "town"]), at: place, /** With a first road: no need to press Done. */ done: z.literal(true).optional() }),
+    /** Takes back the last piece that was built in this turn. */
+    z.object({ type: z.literal("undo") }),
     z.object({ type: z.literal("buy") }),
     z.object({ type: z.literal("play"), card: z.enum(["guard", "crew"]) }),
     z.object({ type: z.literal("play"), card: z.literal("harvest"), take: z.array(good).length(2) }),
@@ -747,8 +765,12 @@ export const hexholm = defineGame({
       return throwForStart(state, player, ctx);
     }
     if (state.phase.name === "found") {
+      if (action.type === "undo") return takeBack(state, player);
+      if (action.type === "end") return settle(state, player, ctx);
       if (action.type !== "build") throw new RuleError("Place your first villages and roads before anything else");
-      return found(state, player, action.what, action.at, ctx);
+      found(state, player, action.what, action.at);
+      if (action.done && action.what === "road") settle(state, player, ctx);
+      return;
     }
     if (talked(state, player, action, ctx)) return;
     if (action.type === "answer" || action.type === "propose") {
@@ -779,7 +801,12 @@ export const hexholm = defineGame({
     if (player !== state.actor || state.phase.name === "discard") throw new RuleError("It is not your turn");
 
     const mine = state.seats[player]!;
+    // These show hidden cards or change things for others, so there is no way back past them.
+    if (["roll", "buy", "play", "bandit", "market", "trade"].includes(action.type)) dropUndos(state);
     switch (action.type) {
+      case "undo":
+        takeBack(state, player);
+        break;
       case "roll":
         if (state.phase.name !== "roll") throw new RuleError("You have thrown the dice already");
         roll(state, ctx);
@@ -788,10 +815,12 @@ export const hexholm = defineGame({
         const { phase } = state;
         if (phase.name === "roads") {
           if (action.what !== "road") throw new RuleError("Place your free roads first");
+          keepUndo(state, CHANGED);
           build(state, player, "road", action.at, true);
           if (--phase.left === 0 || !canLayRoad(state)) goOn(state, phase.back, ctx);
         } else {
           inBuilding(state);
+          keepUndo(state, CHANGED);
           build(state, player, action.what, action.at, false);
           forget(state, player);
         }
@@ -904,8 +933,9 @@ export const hexholm = defineGame({
         throwForStart(state, player, ctx);
         return;
       case "found":
-        if (phase.village === null) found(state, player, "village", bestSpot(state, foundingSpots(state)), ctx);
-        found(state, player, "road", ctx.random.pick(spotsFor(state, player, "road")), ctx);
+        if (phase.village === null) found(state, player, "village", bestSpot(state, foundingSpots(state)));
+        if (phase.road === undefined) found(state, player, "road", ctx.random.pick(spotsFor(state, player, "road")));
+        settle(state, player, ctx);
         return;
       case "discard":
         discard(state, player, bagOf(ctx.random.shuffle(deckOf(state.seats[player]!.goods)).slice(0, phase.owes[player])), ctx);
@@ -925,6 +955,7 @@ export const hexholm = defineGame({
 
   /** Everything they had goes back in the box. */
   onLeave: (state, player, ctx) => {
+    dropUndos(state);
     const { phase } = state;
     const after = state.order[(state.order.indexOf(player) + 1) % state.order.length]!;
     const acting = state.actor === player;
@@ -953,7 +984,7 @@ export const hexholm = defineGame({
       return findStart(state);
     }
     if (phase.name === "found") {
-      if (state.founding[0] === player) phase.village = null;
+      if (state.founding[0] === player) state.phase = { name: "found", village: null };
       state.founding = state.founding.filter((id) => id !== player);
       if (wasTurn) state.turn = state.actor = after;
       if (state.founding.length === 0) nextTurn(state, state.order[0]!, ctx);
@@ -970,11 +1001,13 @@ export const hexholm = defineGame({
   },
 
   view: (state, viewer) => {
-    const { seats, deck, news, guesses, founding, hurried: _, nextId: __, talk = noTalk(), ...open } = state;
+    const { seats, deck, news, guesses, founding, hurried: _, nextId: __, undos: ___, talk = noTalk(), ...open } = state;
     const sees = (id: PlayerId) => viewer === null || viewer === id || state.phase.name === "over";
     return {
       ...open,
       founding,
+      /** Whether the actor can take back what they built last. */
+      canUndo: canUndo(state),
       deck: deck.length,
       /** Who has not answered the offer. */
       waiting: waitingFor(state),
@@ -1014,8 +1047,8 @@ export const hexholm = defineGame({
 
 export type View = ReturnType<typeof hexholm.view>;
 export type Action =
-  | { type: "roll" | "buy" | "withdraw" | "end" }
-  | { type: "build"; what: Piece; at: number }
+  | { type: "roll" | "buy" | "withdraw" | "undo" | "end" }
+  | { type: "build"; what: Piece; at: number; done?: true }
   | { type: "play"; card: "guard" | "crew" }
   | { type: "play"; card: "harvest"; take: Good[] }
   | { type: "play"; card: "collector"; good: Good }

@@ -1,4 +1,4 @@
-import { faXmark, type IconDefinition } from "@fortawesome/free-solid-svg-icons";
+import { faRotateLeft, faXmark, type IconDefinition } from "@fortawesome/free-solid-svg-icons";
 import {
   createContext,
   useCallback,
@@ -48,6 +48,15 @@ export function Button({ kind = "normal", icon, iconOnly, small, wide, className
       {icon && <Icon icon={icon} />}
       {!iconOnly && withNames(children)}
     </button>
+  );
+}
+
+/** Takes back the last move. The same in every game that has it. */
+export function UndoButton(props: Pick<ButtonProps, "onClick" | "iconOnly">) {
+  return (
+    <Button icon={faRotateLeft} {...props}>
+      Undo
+    </Button>
   );
 }
 

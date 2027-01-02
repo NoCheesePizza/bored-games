@@ -97,6 +97,8 @@ or `games/destinationdash` for a single-player one on the table with picture car
 - State must be plain data. Use `ctx.random` and `ctx.now`, not `Math.random` or `Date.now`.
 - Use `ctx.setTimer`, not `setTimeout`, so timers survive pausing and restarts.
 - For long typed answers, send drafts as an action while the player types, so they survive a crash.
+- Let players take back moves that showed them nothing new, with `keepUndo`, `undo` and `dropUndos`. Undoing may only
+  restore what other players cannot change meanwhile, and `undos` must stay out of the view.
 - In a game with turns, write `onSkip`. With more players than `minPlayers` possible, write `onLeave`. Test both in
   the middle of a turn too, and check that `turn` still points at the right player.
 - After changing the shape of the state of a released game, raise its `saveVersion`.

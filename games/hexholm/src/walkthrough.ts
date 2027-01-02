@@ -47,6 +47,12 @@ type Build = Extract<Action, { type: "build" }>;
 const builds = (what: Build["what"], good: (at: number) => boolean) => (action: Action) => action.type === "build" && action.what === what && good(action.at);
 const spots = (what: Build["what"], at: readonly number[]) => at.map((place) => `spot-${what}-${place}`);
 
+/** Placing a first road, which can be changed until the player is done. The village belongs to the lesson before. */
+const roadAndDone = {
+  allow: (action: Action, { phase }: View) => builds("road", () => true)(action) || (phase.name === "found" && phase.road !== undefined && (action.type === "undo" || action.type === "end")),
+  until: (_: View, action: Action) => action.type === "end",
+};
+
 export const walkthrough = defineWalkthrough({
   rules: hexholm,
   // Opening the window for deals is no move.
@@ -75,9 +81,9 @@ export const walkthrough = defineWalkthrough({
         },
         {
           title: "Your first road",
-          text: "Every new village later on has to be on one of your roads, and at least two roads away from any other. So point this one somewhere useful. Tap a light next to your village.",
-          allow: builds("road", () => true),
-          example: () => [{ type: "build", what: "road", at: OUT }],
+          text: "Every new village later on has to be on one of your roads, and at least two roads away from any other. So point this one somewhere useful. Then press Done, or Undo to change it.",
+          ...roadAndDone,
+          example: () => [{ type: "build", what: "road", at: OUT }, { type: "end" }],
         },
         {
           title: "A second village",
@@ -88,9 +94,9 @@ export const walkthrough = defineWalkthrough({
         },
         {
           title: "And its road",
-          text: "Your new goods are in your hand. Now place the last free road. After this one, everything has a price.",
-          allow: builds("road", () => true),
-          example: () => [{ type: "build", what: "road", at: BACK }],
+          text: "Place your last free road and press Done to get your first goods. After this, everything has a price.",
+          ...roadAndDone,
+          example: () => [{ type: "build", what: "road", at: BACK }, { type: "end" }],
         },
       ],
     },
@@ -232,7 +238,7 @@ export const walkthrough = defineWalkthrough({
         },
         {
           title: "Buy a card",
-          text: "Cards cost wool, grain and stone. Most are guards, but some bring roads or goods, and a few are worth a point. You can only play them from your next turn on. Drag one to your hand.",
+          text: "Most cards are guards, but some bring roads or goods, and a few are worth a point. You can only play them from your next turn on. Drag one to your hand, then press Buy it.",
           focus: ["plate-card", "deck"],
           moves: [{ type: "buy" }],
         },

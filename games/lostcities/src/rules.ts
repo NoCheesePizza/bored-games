@@ -1,4 +1,4 @@
-import { defineGame, RuleError, type PlayerId } from "@bored/engine";
+import { canUndo, defineGame, dropUndos, keepUndo, RuleError, undo, type PlayerId, type Undoable } from "@bored/engine";
 import { z } from "zod";
 
 export const COLORS = ["blue", "yellow", "green", "white", "red"] as const;
@@ -82,7 +82,7 @@ export interface Seat {
   points: { tile: string; value: number }[];
 }
 
-export interface State {
+export interface State extends Undoable {
   order: PlayerId[];
   turn: number;
   phase: Phase;
@@ -219,6 +219,9 @@ function expect(state: State, ...phases: Phase["name"][]): void {
   throw new RuleError(reasons[state.phase.name]);
 }
 
+/** What a card can change, up to drawing a new one. */
+const CHANGED = ["phase", "seats", "discards", "explorers", "tiles", "crossings", "last"] as const;
+
 const color = z.enum(COLORS);
 
 export const lostcities = defineGame({
@@ -237,6 +240,8 @@ export const lostcities = defineGame({
     z.object({ type: z.literal("discard"), card: z.string() }),
     z.object({ type: z.literal("move"), explorer: z.string() }),
     z.object({ type: z.literal("stay") }),
+    /** Takes back the card, and everything that came of it. */
+    z.object({ type: z.literal("undo") }),
     z.object({ type: z.literal("draw"), from: z.union([z.literal("deck"), color]) }),
   ]),
 
@@ -296,6 +301,7 @@ export const lostcities = defineGame({
     switch (action.type) {
       case "play": {
         expect(state, "play");
+        keepUndo(state, CHANGED);
         const card = takeFromHand(seat, action.card);
         const column = seat.columns[card.color];
         const reason = refusal(column, card, state.descending);
@@ -319,6 +325,7 @@ export const lostcities = defineGame({
       }
       case "discard": {
         expect(state, "play");
+        keepUndo(state, CHANGED);
         const card = takeFromHand(seat, action.card);
         state.discards[card.color].push(card);
         state.last = { player, card: { color: card.color, value: card.value }, played: false };
@@ -344,8 +351,13 @@ export const lostcities = defineGame({
         expect(state, "arrow", "city");
         state.phase = { name: "draw" };
         return;
+      case "undo":
+        undo(state);
+        return;
       case "draw": {
         expect(state, "draw");
+        // The new card is a secret until now.
+        dropUndos(state);
         const card = (action.from === "deck" ? state.deck : state.discards[action.from]).pop();
         if (!card) throw new RuleError("That pile is empty");
         seat.hand.push(card);
@@ -358,6 +370,7 @@ export const lostcities = defineGame({
   },
 
   onSkip: (state, player) => {
+    dropUndos(state);
     const seat = state.seats[player]!;
     if (state.phase.name === "start") {
       // Their card is already down, so the path needs someone on it. Keep the researcher for them to choose.
@@ -377,6 +390,7 @@ export const lostcities = defineGame({
 
   /** Their hand goes back into the deck, and everything they had on the table is removed. */
   onLeave: (state, player, { random }) => {
+    dropUndos(state);
     const turn = state.turn % state.order.length;
     const index = state.order.indexOf(player);
     if (state.last?.player === player) delete state.last;
@@ -411,6 +425,8 @@ export const lostcities = defineGame({
     crossings: state.crossings,
     lastCrossing: lastCrossing(state),
     last: state.last ?? null,
+    /** Whether the current player can take back their card. */
+    canUndo: canUndo(state),
   }),
 
   result: (state) => {

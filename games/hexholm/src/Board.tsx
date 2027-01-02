@@ -2,7 +2,7 @@ import {
   CardThing, Die, Disc, DropZone, Ghost, Hand, HexGlow, Highlight, Label, Nameplate, OtherHand, FACE_DOWN, Piece as Token, Pile, Slab, Spot, Table, useWide, CARD_HEIGHT, CARD_WIDTH,
   type CardFinish, type CloseUpProps, type HandCard, type LitArea, type Vec3,
 } from "@bored/table";
-import { Button, mention, Names, Tray, useColor, useSoundWhen, type BoardProps, type PlayerInfo } from "@bored/ui";
+import { Button, mention, Names, Tray, UndoButton, useColor, useSoundWhen, type BoardProps, type PlayerInfo } from "@bored/ui";
 import {
   faBan, faCheck, faComments, faDice, faForwardStep, faHandFist, faPlay, faRightLeft, faRoad, faShieldHalved, faStar, faTrash, faXmark,
 } from "@fortawesome/free-solid-svg-icons";
@@ -21,7 +21,7 @@ type Props = BoardProps<View, Action, Config>;
 /** One of the player's own cards, up close. */
 type Looking = { id: string } & ({ card: Card } | { good: Good });
 /** What the player is about to do. Nothing happens until they confirm it. */
-type Draft = { what: Piece; at: number } | { tile: number };
+type Draft = { what: Piece; at: number } | { tile: number } | { buying: true };
 type Open = { kind: "deal"; start: DealStart } | { kind: "talk" | "discard" } | { kind: "pick"; card: "harvest" | "collector" } | null;
 interface Local {
   /** The piece whose places are shown. */
@@ -31,6 +31,8 @@ interface Local {
   setDraft: (draft: Draft | null) => void;
   setOpen: (open: Open) => void;
   look: (card: Looking | null) => void;
+  /** Asks first, because there is no way back after seeing the card. */
+  askToBuy: () => void;
 }
 
 const NEWS_MS = 5200;
@@ -50,7 +52,7 @@ const placeOf = (props: Props, layout: Layout, id: string): Vec3 => {
 
 /** What the rules make this player place now. */
 const mustPlace = ({ view: { phase }, canAct }: Props): Piece | null =>
-  !canAct ? null : phase.name === "found" ? (phase.village === null ? "village" : "road") : phase.name === "roads" ? "road" : null;
+  !canAct ? null : phase.name === "found" ? (phase.village === null ? "village" : phase.road === undefined ? "road" : null) : phase.name === "roads" ? "road" : null;
 const isBuilding = ({ view, me }: Props) => me !== null && view.actor === me && view.phase.name === "build";
 /** Whether the player can pay for this, and has somewhere to put it. */
 function canMake(props: Props, what: Plate): boolean {
@@ -108,7 +110,11 @@ export default function Board(everything: Props) {
     setDraft(null);
     setMode(what);
   };
-  const local: Local = { placing, place, draft, setDraft, setOpen, look };
+  const askToBuy = () => {
+    place(null);
+    setDraft({ buying: true });
+  };
+  const local: Local = { placing, place, draft, setDraft, setOpen, look, askToBuy };
   const close = () => setOpen(null);
   return (
     <div style={{ position: "relative", width: "100%", height: "100%" }}>
@@ -127,7 +133,7 @@ export default function Board(everything: Props) {
       >
         <Everything {...props} {...local} />
       </Table>
-      <Notice key={news?.id} text={news && news.kind !== "build" && news.kind !== "buy" ? newsText(news, me, (id) => mention(player(id))) : null} />
+      <Notice key={news?.id} text={news && news.kind !== "build" && news.kind !== "buy" && !(news.kind === "undo" && news.player === me) ? newsText(news, me, (id) => mention(player(id))) : null} />
       {working && open.kind === "deal" && (
         <DealDialog
           view={view} me={me!} start={open.start} act={act} onClose={close} onOffered={() => setOpen({ kind: "talk" })}
@@ -231,7 +237,7 @@ function DealButtons({ view, me, setOpen, primary = false, small = false }: Prop
 }
 
 function Controls(props: Props & Local & { talks: boolean }) {
-  const { view, me, act, player, canAct, result, draft, setDraft, placing, place, setOpen, talks } = props;
+  const { view, me, act, player, canAct, result, draft, setDraft, placing, place, setOpen, askToBuy, talks } = props;
   const { phase, replies } = view;
   /** What is on offer, until everyone has turned it down. */
   const refused = view.offer !== null && view.actor === me && view.order.every((id) => id === me || !isFor(view.offer!, id) || replies[id]?.kind === "no");
@@ -315,6 +321,17 @@ function Controls(props: Props & Local & { talks: boolean }) {
       </Tray>
     );
   }
+  const back = view.canUndo && <UndoButton iconOnly={phase.name === "build"} onClick={() => void act({ type: "undo" })} />;
+  if (phase.name === "found" && phase.road !== undefined) {
+    return (
+      <Tray title="Happy with this place?" text={`Press Done ${view.founding.indexOf(me!, 1) < 0 ? "to get your first goods" : view.founding[1] === me ? "to place your second village" : "to let the next player go"}.`}>
+        <Button kind="primary" icon={faForwardStep} onClick={() => void act({ type: "end" })}>
+          Done
+        </Button>
+        {back}
+      </Tray>
+    );
+  }
   if (placing) {
     const free = phase.name !== "build";
     const chosen = draft && "what" in draft ? draft : null;
@@ -335,6 +352,7 @@ function Controls(props: Props & Local & { talks: boolean }) {
             No more roads
           </Button>
         )}
+        {free && !chosen && back}
         {(chosen || !free) && (
           <Button icon={faXmark} onClick={() => (chosen ? setDraft(null) : place(null))}>
             {chosen ? "Somewhere else" : "Put back"}
@@ -349,7 +367,21 @@ function Controls(props: Props & Local & { talks: boolean }) {
         <Button kind="primary" icon={faDice} onClick={() => void act({ type: "roll" })}>
           Throw the dice
         </Button>
+        {back}
         {talks && <DealButtons {...props} small />}
+      </Tray>
+    );
+  }
+
+  if (draft && "buying" in draft) {
+    return (
+      <Tray title="Buy a card?" text={`It costs ${goodsText(COSTS.card)}. You cannot undo this${view.canUndo ? ", or what you built before it" : ""}.`}>
+        <Button kind="primary" icon={faCheck} onClick={() => void act({ type: "buy" })}>
+          Buy it
+        </Button>
+        <Button icon={faXmark} onClick={() => setDraft(null)}>
+          Not now
+        </Button>
       </Tray>
     );
   }
@@ -378,10 +410,11 @@ function Controls(props: Props & Local & { talks: boolean }) {
       ) : (
         <>
           {PLATES.filter((what) => canMake(props, what)).map((what) => (
-            <Button key={what} iconOnly icon={PLATE_LOOK[what].icon} onClick={() => (what === "card" ? void act({ type: "buy" }) : place(what))}>
+            <Button key={what} iconOnly icon={PLATE_LOOK[what].icon} onClick={() => (what === "card" ? askToBuy() : place(what))}>
               {what === "card" ? "Buy a card" : `Build a ${what}`}
             </Button>
           ))}
+          {back}
           {talks && <DealButtons {...props} small primary={deals > 0} />}
         </>
       )}
@@ -417,7 +450,7 @@ const secretCards = (owner: string, cards: readonly { card: Card; fresh: boolean
   }));
 
 function Everything(props: Props & Local) {
-  const { view, me, act, player, canAct, draft, setDraft, placing, place, setOpen, look } = props;
+  const { view, me, act, player, canAct, draft, setDraft, placing, place, setOpen, look, askToBuy } = props;
   const layout = layoutOf(props, useWide());
   const { size, phase } = view;
   const radius = RADIUS[size];
@@ -606,7 +639,10 @@ function Everything(props: Props & Local) {
           cards={[...goodCards(me, mine.goods!, origin), ...secretCards(me, mine.cards!)]}
           onTap={({ id, data }) => look(typeof data === "string" ? { id, good: data as Good } : { id, ...(data as { card: Card }) })}
           accepts={(item) => buying && item.kind === "buy"}
-          onDrop={() => act({ type: "buy" })}
+          onDrop={() => {
+            askToBuy();
+            return false;
+          }}
         />
       )}
     </>

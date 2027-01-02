@@ -91,7 +91,7 @@ export const lostcitiesUI = defineGameUI<View, Action, Config>({
         that, each card on the path must be the same or higher, and moves your explorer one stone.
       </p>
       <p>
-        <strong>Then draw a card</strong> from the deck, or the top of any discard pile.
+        <strong>Then draw a card</strong> from the deck, or the top of any discard pile. Until you do, you can undo your move.
       </p>
       <p>
         The big explorer is your researcher, who counts double. You have one, and four adventurers.

@@ -350,7 +350,7 @@ function* found(mind: Mind): Generator<void, Action, void> {
     const { village } = mind.view.phase;
     if (village === null) return yield* plant(mind);
     if (countVillages(mind.view, mind.me) > 1)
-      return { type: "build", what: "road", at: best(spotsFor(mind.view, mind.me, "road"), (edge) => worth(lookAt(withPiece(mind.view, mind.me, "road", edge), mind, mind.habits), mind.goods, mind.habits, mind.view.order.length))!.item };
+      return { type: "build", what: "road", done: true, at: best(spotsFor(mind.view, mind.me, "road"), (edge) => worth(lookAt(withPiece(mind.view, mind.me, "road", edge), mind, mind.habits), mind.goods, mind.habits, mind.view.order.length))!.item };
   }
   const { view, me, habits, noise } = mind;
   const { corners, edges } = GRIDS[view.size];
@@ -365,7 +365,7 @@ function* found(mind: Mind): Generator<void, Action, void> {
       const further = corners[end]!.next.filter((corner) => corner !== from);
       return Math.max(0, ...further.filter((corner) => isFree(view, corner)).map(value), ...further.flatMap((corner) => corners[corner]!.next.filter((next) => isFree(view, next)).map((next) => value(next) * 0.6)));
     };
-    return { type: "build", what: "road", at: best(spotsFor(view, me, "road"), leads)!.item };
+    return { type: "build", what: "road", done: true, at: best(spotsFor(view, me, "road"), leads)!.item };
   }
   const starting = countVillages(view, me) > 0;
   const top = best(foundingSpots(view), (corner) => {
@@ -721,6 +721,8 @@ export const makeBot = (id: string, name: string, habits: Habits): BotLevel<View
       case "start":
         return { type: "roll" };
       case "found":
+        // Somebody else left this seat in the middle of it.
+        if (phase.road !== undefined) return { type: "end" };
         return yield* found(mind);
       case "discard":
         return phase.owes[me] ? discard(mind, phase.owes[me]) : null;
