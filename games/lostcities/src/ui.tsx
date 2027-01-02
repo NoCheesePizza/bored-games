@@ -2,11 +2,14 @@ import { faCoins, faFlag, faGem, faMap } from "@fortawesome/free-solid-svg-icons
 import { CARD_TEXTURE, defineGameUI, mention, Names, PlayerTag, ScoreTable, type BoardProps } from "@bored/ui";
 import { lazy } from "react";
 import { lastMove } from "./news.js";
-import { COLORS, CROSSINGS_TO_END, mostCrossings, type Action, type Config, type View } from "./rules.js";
+import { COLORS, CROSSINGS_TO_END, mostCrossings, type Action, type Color, type Config, type View } from "./rules.js";
 
 /** What to do is under the table, and whose turn it is on it. */
 const Status = (props: BoardProps<View, Action, Config>) =>
   props.view.last ? <Names>{lastMove(props)}</Names> : props.canAct ? <>You start</> : <><PlayerTag player={props.player(props.active[0]!)} /> starts</>;
+
+/** The colours of the paths, light enough to read as text. */
+const PATH_TEXT: Record<Color, string> = { blue: "#7db4ff", yellow: "#f3c04f", green: "#63d08f", white: "#f2f2ea", red: "#ff8f88" };
 
 function Summary({ view, players }: BoardProps<View, Action, Config>) {
   const score = (id: string) => view.seats[id]!.score;
@@ -17,6 +20,7 @@ function Summary({ view, players }: BoardProps<View, Action, Config>) {
         rows={[
           ...COLORS.map((color) => ({
             label: `${color[0]!.toUpperCase()}${color.slice(1)} path`,
+            color: PATH_TEXT[color],
             value: (id: string) => score(id).paths.find((p) => p.color === color)?.points,
           })),
           { label: "Point tiles", value: (id) => score(id).tiles },

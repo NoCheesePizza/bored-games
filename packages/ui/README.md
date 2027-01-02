@@ -21,7 +21,7 @@ Check here before building something for a game. How to add to it is in [AGENTS.
 | `Tray` | The same, in a strip under a table. The strip is as tall as its words and lies over the table, which stays still while the hand slides up and down. With nothing to say it is gone, so leave everything out when the table already shows it. For games where something is always being asked. On phones it fits two lines and a row of buttons, so keep the title and text under 110 characters together. Much longer ones make the table zoom out. | It turns slightly gold by itself while the game waits for this player, and blinks until their first move, except in single-player games.
 | `PictureGrid` | Pictures to look through or choose from, such as a pile of cards. Give them `text` if their small print matters. |
 | `Picture` | One picture as large as fits. |
-| `ScoreTable` | Where everyone's points came from. Use it in a game's `Summary`. |
+| `ScoreTable` | Where everyone's points came from. Give a row a `color` if the board has one for it, light enough to read. Use it in a game's `Summary`. |
 | `AnswerList` | A sheet of numbered questions to type answers to, which turn over one after another at first. It says why an answer does not count, and keeps people off questions a teammate is on. |
 | `useAnswerSheet` | Keeping an `AnswerList` in step with the game, for one player or a team filling it in together. |
 | `Tabs` | Switching between a few pages of one dialog or board. |

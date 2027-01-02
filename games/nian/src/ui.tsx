@@ -16,7 +16,7 @@ function Summary({ view, players }: BoardProps<View, Action, Config>) {
     <ScoreTable
       players={players}
       rows={[
-        ...KINDS.map((kind) => ({ label: LAND[kind].name, value: (id: string) => tally(id)[kind] ?? 0 })),
+        ...KINDS.map((kind) => ({ label: LAND[kind].name, color: LAND[kind].light, value: (id: string) => tally(id)[kind] ?? 0 })),
         { label: "Animals", value: (id) => tally(id).animals ?? 0 },
         { label: "Different lands", value: (id) => tally(id).variety ?? 0 },
         { label: "Start", value: (id) => tally(id).start ?? 0 },
@@ -80,7 +80,7 @@ export const nianUI = defineGameUI<View, Action, Config>({
       <ul>
         {KINDS.map((kind) => (
           <li key={kind}>
-            <strong>{LAND[kind].name}:</strong> {LAND[kind].text}
+            <strong style={{ color: LAND[kind].light }}>{LAND[kind].name}:</strong> {LAND[kind].text}
           </li>
         ))}
       </ul>

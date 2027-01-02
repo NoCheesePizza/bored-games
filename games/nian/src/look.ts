@@ -5,7 +5,6 @@ import { paintAnimal, paintLand } from "./papercut.js";
 import { numberOf, type Animal, type Kind, type Land } from "./rules.js";
 
 export const RED = "#c2281f";
-export const DEEP_RED = "#7d1512";
 export const PAPER = "#f8ecd2";
 export const GOLD = "#e0b14a";
 const INK = "#2a1512";
@@ -58,16 +57,20 @@ export interface LandLook {
   /** At the bottom of the card, one or two lines. */
   short: string[];
   sky: [string, string];
-  /** For the slot under the cards. */
+  /** Every kind has one main colour. This is the border of its cards. */
   paint: string;
+  /** Dark enough for words on a card. */
+  ink: string;
+  /** Light enough for words on a dark screen. */
+  light: string;
 }
 export const LAND: Record<Kind, LandLook> = {
-  terrace: { name: "Rice terrace", plural: "terraces", text: "2 for each rice terrace you have, counting this one.", short: ["2 per terrace"], sky: ["#fbe3b0", "#f2b872"], paint: "#d99a35" },
-  grass: { name: "Grassland", plural: "grasslands", text: "1 for each grassland that you and the players to your left and right have now, counting this one.", short: ["1 per grassland,", "also neighbours'"], sky: ["#c9ebf2", "#e3f2c4"], paint: "#8fb84e" },
-  bamboo: { name: "Bamboo forest", plural: "bamboo", text: "As much as it says. The Dragon likes these.", short: [], sky: ["#e6f6dd", "#bfe5cb"], paint: "#3f9a78" },
-  town: { name: "Water town", plural: "towns", text: "2 for each different kind of land you have, counting this one.", short: ["2 per kind", "of land"], sky: ["#fbd3bd", "#f2a58c"], paint: "#d4705a" },
-  peak: { name: "Stone peaks", plural: "peaks", text: "10 for your 2nd one, and 20 more for your 4th. The others bring nothing.", short: ["10 for 2nd,", "20 for 4th"], sky: ["#f0e0f4", "#d3c3e8"], paint: "#8d76b8" },
-  river: { name: "River", plural: "rivers", text: "Your animal's number, at most 6, for each river you have, counting this one.", short: ["Animal's number", "per river"], sky: ["#d3edf8", "#a9d8ee"], paint: "#3f7fc0" },
+  terrace: { name: "Rice terrace", plural: "terraces", text: "2 for each rice terrace you have, counting this one.", short: ["2 per terrace"], sky: ["#fdeeb8", "#f6cf6a"], paint: "#e2a62a", ink: "#6e4a00", light: "#f5c451" },
+  grass: { name: "Grassland", plural: "grasslands", text: "1 for each grassland that you and the players to your left and right have now, counting this one.", short: ["1 per grassland,", "also neighbours'"], sky: ["#e4f6cf", "#b5e092"], paint: "#62b53a", ink: "#27590f", light: "#93dd6a" },
+  bamboo: { name: "Bamboo forest", plural: "bamboo", text: "As much as it says. The Dragon likes these.", short: [], sky: ["#dcf5ee", "#a5dccf"], paint: "#1f9a86", ink: "#0a574b", light: "#4fd1b5" },
+  town: { name: "Water town", plural: "towns", text: "2 for each different kind of land you have, counting this one.", short: ["2 per kind", "of land"], sky: ["#ffdccb", "#f59a84"], paint: "#db5843", ink: "#862618", light: "#ff9580" },
+  peak: { name: "Stone peaks", plural: "peaks", text: "10 for your 2nd one, and 20 more for your 4th. The others bring nothing.", short: ["10 for 2nd,", "20 for 4th"], sky: ["#f1e4fb", "#cdb6ec"], paint: "#8a63c4", ink: "#4b2c82", light: "#c6a8ff" },
+  river: { name: "River", plural: "rivers", text: "Your animal's number, at most 6, for each river you have, counting this one.", short: ["Animal's number", "per river"], sky: ["#dcf0fc", "#a3d2f2"], paint: "#2f7fd0", ink: "#12427a", light: "#7cbcff" },
 };
 
 const SANS = "ui-rounded, 'Segoe UI', system-ui, sans-serif";
@@ -145,13 +148,17 @@ export const landFace = ({ kind, worth }: Pick<Land, "kind" | "worth">): Face =>
     c.restore();
     c.fillStyle = PAPER;
     c.fillRect(0, picture, w, h - picture);
-    c.fillStyle = DEEP_RED;
+    c.globalAlpha = 0.3;
+    c.fillStyle = look.paint;
+    c.fillRect(0, picture, w, h - picture);
+    c.globalAlpha = 1;
+    c.fillStyle = look.ink;
     c.fillRect(0, picture, w, h * 0.012);
-    printText(c, look.name, { x: w / 2, y: h * 0.66, size: h * 0.068, maxWidth: w * 0.86, color: DEEP_RED });
+    printText(c, look.name, { x: w / 2, y: h * 0.66, size: h * 0.068, maxWidth: w * 0.86, color: look.ink });
     const lines = kind === "bamboo" ? [`${worth}`] : look.short;
     lines.forEach((line, i) => printText(c, line, { x: w / 2, y: h * (0.825 + (i - (lines.length - 1) / 2) * 0.108), size: h * (kind === "bamboo" ? 0.19 : 0.082), maxWidth: w * 0.84, color: INK, font: SANS }));
-    c.strokeStyle = PAPER;
-    c.lineWidth = w * 0.05;
+    c.strokeStyle = look.paint;
+    c.lineWidth = w * 0.06;
     printEdge(c, w, h);
   },
 });
@@ -166,12 +173,16 @@ export const landDetail = ({ kind, worth }: Pick<Land, "kind" | "worth">): Face 
     paintLand(c, kind, w, picture, look.sky);
     c.fillStyle = PAPER;
     c.fillRect(0, picture, w, h - picture);
-    c.fillStyle = DEEP_RED;
+    c.globalAlpha = 0.3;
+    c.fillStyle = look.paint;
+    c.fillRect(0, picture, w, h - picture);
+    c.globalAlpha = 1;
+    c.fillStyle = look.ink;
     c.fillRect(0, picture, w, h * 0.012);
-    printText(c, look.name, { x: w / 2, y: h * 0.62, size: h * 0.072, maxWidth: w * 0.86, color: DEEP_RED });
+    printText(c, look.name, { x: w / 2, y: h * 0.62, size: h * 0.072, maxWidth: w * 0.86, color: look.ink });
     printParagraph(c, kind === "bamboo" ? `${worth} points. The Dragon likes bamboo.` : look.text, { x: w / 2, y: h * 0.695, width: w * 0.82, height: h * 0.25, size: h * 0.06, color: INK, font: SANS, weight: 600 });
-    c.strokeStyle = PAPER;
-    c.lineWidth = w * 0.05;
+    c.strokeStyle = look.paint;
+    c.lineWidth = w * 0.06;
     printEdge(c, w, h);
   },
 });

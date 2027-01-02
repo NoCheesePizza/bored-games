@@ -3,8 +3,8 @@ import { PlayerTag, type PlayerInfo } from "./players.js";
 
 export interface ScoreTableProps {
   players: PlayerInfo[];
-  /** One line for each thing that scores. A missing value shows as a dash. */
-  rows: { label: string; value: (id: string) => number | undefined }[];
+  /** One line for each thing that scores, whose name can have a `color`. A missing value shows as a dash. */
+  rows: { label: string; color?: string; value: (id: string) => number | undefined }[];
   total: (id: string) => number;
 }
 
@@ -23,9 +23,9 @@ export function ScoreTable({ players, rows, total }: ScoreTableProps) {
         </tr>
       </thead>
       <tbody>
-        {rows.map(({ label, value }) => (
+        {rows.map(({ label, color, value }) => (
           <tr key={label}>
-            <th scope="row">{label}</th>
+            <th scope="row" style={{ color }}>{label}</th>
             {players.map((p) => (
               <td key={p.id}>{value(p.id) ?? "-"}</td>
             ))}

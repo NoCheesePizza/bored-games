@@ -225,12 +225,12 @@ export function paintAnimal(c: C, animal: Animal, size: number, ink: string, hol
 
 /** The colours of each landscape, from far away to close by. */
 const SCENERY: Record<Kind, { far: string; middle: string; near: string; light: string }> = {
-  terrace: { far: "#c9b85a", middle: "#dcb441", near: "#8f9a3a", light: "#fbf0c8" },
-  grass: { far: "#a9cf7c", middle: "#7fb557", near: "#4f8f42", light: "#fdf6df" },
-  bamboo: { far: "#a5d6b4", middle: "#67b184", near: "#2f8260", light: "#eefae9" },
-  town: { far: "#e39a7d", middle: "#4a5a73", near: "#35435c", light: "#fdf1dc" },
-  peak: { far: "#b9aed6", middle: "#8b82b6", near: "#625c92", light: "#fbf6ff" },
-  river: { far: "#8fc0a4", middle: "#5a9a84", near: "#c64a38", light: "#fffaf0" },
+  terrace: { far: "#e0bb55", middle: "#e6b02e", near: "#c07f16", light: "#fdf3cf" },
+  grass: { far: "#a3d777", middle: "#74c04a", near: "#46912e", light: "#fbf8e0" },
+  bamboo: { far: "#9fd8cb", middle: "#4fb3a0", near: "#1b8271", light: "#eefaf6" },
+  town: { far: "#ee8a70", middle: "#8f3226", near: "#a93c2d", light: "#ffeddf" },
+  peak: { far: "#bfa6e6", middle: "#9471cb", near: "#6a47a6", light: "#fbf6ff" },
+  river: { far: "#a9c9e6", middle: "#79a9d6", near: "#e0604a", light: "#fffaf0" },
 };
 
 /** A landscape cut out of coloured paper. Every layer lies on the one behind it, and throws a shadow on it. */
@@ -292,8 +292,8 @@ export function paintLand(c: C, kind: Kind, w: number, h: number, [top, bottom]:
   switch (kind) {
     case "terrace":
       cloud(0.28, 0.17, 1);
-      hill("#b7a860", 0.36, 0.07, 0.6);
-      [far, middle, "#b5ab3f", "#d9a93a", near, "#6f8434"].forEach((color, i) => hill(color, 0.42 + i * ((tall - 0.42) / 6), 0.045 - i * 0.003, 0.08 + i * 0.07));
+      hill("#d9b35a", 0.36, 0.07, 0.6);
+      [far, middle, "#d39a22", "#eabf4c", near, "#9c6210"].forEach((color, i) => hill(color, 0.42 + i * ((tall - 0.42) / 6), 0.045 - i * 0.003, 0.08 + i * 0.07));
       break;
     case "grass":
       cloud(0.28, 0.19, 1.1);
@@ -309,7 +309,7 @@ export function paintLand(c: C, kind: Kind, w: number, h: number, [top, bottom]:
       for (let x = 0.05; x < 1; x += 0.15) shape(near, [x - 0.045, tall], [x - 0.04, tall - 0.17], [x - 0.012, tall - 0.08], [x, tall - 0.2], [x + 0.014, tall - 0.08], [x + 0.045, tall - 0.16], [x + 0.04, tall]);
       break;
     case "bamboo":
-      hill("#c3e3c4", tall - 0.3, 0.03, 0.3);
+      hill("#bfe6dd", tall - 0.3, 0.03, 0.3);
       for (const [x, color, width] of [[0.08, far, 0.055], [0.48, far, 0.055], [0.93, far, 0.055], [0.24, middle, 0.075], [0.66, middle, 0.075], [0.37, near, 0.1], [0.83, near, 0.1]] as const) {
         shape(color, [x - width / 2, -0.1], [x + width / 2, -0.1], [x + width / 2, tall + 0.1], [x - width / 2, tall + 0.1]);
         flat(() => {
@@ -317,9 +317,9 @@ export function paintLand(c: C, kind: Kind, w: number, h: number, [top, bottom]:
         });
       }
       for (const [x, y, s] of [[0.4, 0.16, 1], [0.82, 0.3, -1], [0.36, 0.52, -1], [0.84, 0.62, -1], [0.1, 0.34, 1]] as const) {
-        for (const turn of [-0.45, 0.1, 0.65]) oval("#236b4f", x + Math.cos(turn) * 0.11 * s, y + Math.sin(turn) * 0.11, 0.1, 0.026, turn * s);
+        for (const turn of [-0.45, 0.1, 0.65]) oval("#14675a", x + Math.cos(turn) * 0.11 * s, y + Math.sin(turn) * 0.11, 0.1, 0.026, turn * s);
       }
-      hill("#3f9470", tall - 0.07, 0.02, 0.8);
+      hill("#2c8b7c", tall - 0.07, 0.02, 0.8);
       break;
     case "town": {
       cloud(0.26, 0.16, 1);
@@ -344,7 +344,7 @@ export function paintLand(c: C, kind: Kind, w: number, h: number, [top, bottom]:
       house(0.5, water - 0.06, 1.1, far, middle);
       house(0.17, water, 1.15, light, near);
       house(0.85, water, 1.15, light, near);
-      hill("#5aa0c4", water + 0.01, 0.004, 0.3);
+      hill("#f0a58d", water + 0.01, 0.004, 0.3);
       // A bridge with one arch.
       c.beginPath();
       c.moveTo(0.18, water + 0.13);
@@ -352,10 +352,10 @@ export function paintLand(c: C, kind: Kind, w: number, h: number, [top, bottom]:
       c.lineTo(0.66, water + 0.13);
       c.arc(0.5, water + 0.13, 0.13, 0, Math.PI, true);
       c.closePath();
-      c.fillStyle = "#c9b79f";
+      c.fillStyle = "#f7d3b8";
       c.fill();
-      hill("#4389b3", tall - 0.1, 0.008, 0.6);
-      hill("#3474a0", tall - 0.045, 0.008, 0.1);
+      hill("#df7f68", tall - 0.1, 0.008, 0.6);
+      hill("#c8604b", tall - 0.045, 0.008, 0.1);
       break;
     }
     case "peak": {
