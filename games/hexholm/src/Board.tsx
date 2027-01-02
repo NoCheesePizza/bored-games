@@ -377,8 +377,8 @@ function Controls(props: Props & Local & { talks: boolean }) {
         </Button>
       ) : (
         <>
-          {PLATES.map((what) => (
-            <Button key={what} iconOnly icon={PLATE_LOOK[what].icon} disabled={!canMake(props, what)} onClick={() => (what === "card" ? void act({ type: "buy" }) : place(what))}>
+          {PLATES.filter((what) => canMake(props, what)).map((what) => (
+            <Button key={what} iconOnly icon={PLATE_LOOK[what].icon} onClick={() => (what === "card" ? void act({ type: "buy" }) : place(what))}>
               {what === "card" ? "Buy a card" : `Build a ${what}`}
             </Button>
           ))}
@@ -562,7 +562,7 @@ function Everything(props: Props & Local) {
         }}
       />
       <Pile count={view.deck} position={layout.deck} scale={0.6} back={CARD_BACK} topId="deck" {...(buying && { kind: "buy", grab: true })} />
-      <Label text={`Cards: ${view.deck}`} note="Buy one for wool, grain and stone. Most are guards, and the others bring roads, goods or a secret point." width={1.3} height={0.26} position={plus(layout.deck, [-0.05, 0.02, 0.68])} />
+      <Label text={`Cards: ${view.deck}`} note="Buy one for wool, grain and stone. Most are guards, and the others bring roads, goods or a secret point." width={1.3} height={0.24} color={INK} tag={PAPER} position={plus(layout.deck, [-0.05, 0.02, 0.68])} />
 
       {(["road", "guard"] as const).map((award, i) => {
         const holder = award === "road" ? view.longestRoad : view.biggestGuard;
@@ -698,10 +698,10 @@ function Seat({ view, id, info, place, layout, me }: Props & { id: string; info:
       />
       {goods > 0 && <Label text={`${goods}`} width={0.42} height={0.24} color={INK} tag={PAPER} position={at([0.32, 0.03, 0.47])} />}
       {says && !offering && (
-        <Label text={says} width={Math.min(SEAT.width, 0.6 + says.length * 0.12)} height={0.34} radius={0.17} color={INK} background={reply?.kind === "yes" ? "#bfe8a8" : reply?.kind === "no" ? "#e9b3a8" : "#ffe28a"} position={at([0, 0.3, 0.42])} />
+        <Label text={says} width={Math.min(SEAT.width, 0.6 + says.length * 0.12)} height={0.34} radius={0.17} color={INK} tag={reply?.kind === "yes" ? "#bfe8a8" : reply?.kind === "no" ? "#e9b3a8" : "#ffe28a"} position={at([0, 0.14, 0.42])} />
       )}
       {offering && (
-        <Label text={`${dealText(offering.give, offering.want)}?`} width={SEAT.width} height={0.36} radius={0.18} color={INK} background="#ffe28a" position={at([0, 0.3, 0.42])} />
+        <Label text={`${dealText(offering.give, offering.want)}?`} width={SEAT.width} height={0.36} radius={0.18} color={INK} tag="#ffe28a" position={at([0, 0.14, 0.42])} />
       )}
     </>
   );

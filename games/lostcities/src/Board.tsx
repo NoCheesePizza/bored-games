@@ -3,7 +3,7 @@ import {
   around, CARD_HEIGHT, CARD_THICKNESS, CARD_WIDTH, Highlight, Nameplate, type CardFinish, type CloseUpProps, type LitArea, type Face, type Item, type TableLight, type Vec3,
 } from "@bored/table";
 import { faBan, faHatCowboy, faPersonHiking, faPlay, faStar, faTrash } from "@fortawesome/free-solid-svg-icons";
-import { Button, mention, Tray, useColor, useSoundWhen, type BoardProps, type PlayerInfo } from "@bored/ui";
+import { Button, Tray, useColor, useSoundWhen, type BoardProps, type PlayerInfo } from "@bored/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { makeLayout, type Layout } from "./layout.js";
 import { BRASS, cardFace, coinFace, INK, PAINT, PARCHMENT, slotFace, stoneFace, tileFace } from "./look.js";
@@ -98,25 +98,16 @@ function closeUpOf({ view, me, canAct, act, card, onClose }: Props & { card: Car
   };
 }
 
-/** What somebody did last, in a sentence. */
-function lastMove({ view, me, player }: Props): string {
-  if (!view.last) return "";
-  const { card, played, drew } = view.last;
-  const who = view.last.player === me ? "You" : mention(player(view.last.player));
-  // Most draw from the deck, which needs no mention.
-  const then = !drew || drew === "deck" ? "" : ` and took the top ${drew} discard`;
-  return `${who} ${played ? "played" : "discarded"} ${card.color} ${card.value}${then}.`;
-}
-
 /** What to do now, or what the others are doing. */
 function Instructions(props: Props) {
   const { view, me, act, canAct, result } = props;
   const { phase } = view;
   if (result) return <Tray title="The expeditions are over" text={`${result.reason}.`} />;
-  if (!canAct) return <Tray text={lastMove(props)} />;
+  // The bar says what the others do.
+  if (!canAct) return <Tray />;
   switch (phase.name) {
     case "play":
-      return <Tray title="Play or discard a card" text={lastMove(props) || "Drag it to its path or a discard pile, or tap it."} />;
+      return <Tray title="Play or discard a card" text={view.last ? "" : "Drag it to its path or a discard pile, or tap it."} />;
     case "start": {
       const waiting = view.explorers.filter((e) => e.owner === me && !e.color);
       const researcher = waiting.find((e) => e.researcher)!;
@@ -243,7 +234,7 @@ function Everything(props: Props & { others: PlayerInfo[]; look: (card: Card) =>
         height={0.36}
         color={INK}
         tag={PARCHMENT}
-        position={[layout.deck[0], 0.02, layout.deck[2] + 1.16]}
+        position={layout.deckLabel}
       />
       <Pile
         count={view.deck}

@@ -85,9 +85,9 @@ const tall: Layout = {
     places: {
       next: { at: [3.25, 0.02, SIGNS], width: 1.2 },
       later: { at: [1.1, 0.02, SIGNS], width: 1.8 },
-      lasting: { at: [-1.65, 0.02, SIGNS], width: 1.25 },
-      used: { at: [-4, 0.02, SIGNS], width: 1.05 },
-      past: { at: [-2.85, 0.02, SIGNS], width: 1.05 },
+      lasting: { at: [-1.65, 0.02, SIGNS], width: 1.1 },
+      used: { at: [-4, 0.02, SIGNS], width: 0.95 },
+      past: { at: [-2.85, 0.02, SIGNS], width: 0.95 },
     },
     height: 0.33,
     short: true,

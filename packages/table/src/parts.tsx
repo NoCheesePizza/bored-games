@@ -1,9 +1,10 @@
+import type { IconDefinition } from "@fortawesome/free-solid-svg-icons";
 import { CuboidCollider, CylinderCollider, RigidBody } from "@react-three/rapier";
 import { createContext, useContext, useMemo } from "react";
 import { ExtrudeGeometry, LatheGeometry, Shape, ShapeGeometry, Vector2, type BufferGeometry } from "three";
 import { Finish, FinishContext, SURFACES, type Surface } from "./finish.js";
 import { LightContext } from "./light.js";
-import { printText, textWidth, useFace, type Face } from "./face.js";
+import { printIcon, printText, textWidth, useFace, type Face } from "./face.js";
 import { NoteSpot } from "./Note.js";
 import type { Vec3 } from "./pose.js";
 
@@ -196,10 +197,24 @@ export function Disc({ radius, height = 0.08, color, face, position = [0, 0, 0],
   );
 }
 
+/** A round token with an icon on it, for something that is true or false, such as who is ready. */
+export function Badge({ icon, color, size = 0.4, position }: { icon: IconDefinition; color: string; size?: number; position: Vec3 }) {
+  const face: Face = {
+    key: `badge ${icon.iconName} ${color}`,
+    pixels: 128,
+    draw: (c, w, h) => {
+      c.fillStyle = color;
+      c.fillRect(0, 0, w, h);
+      printIcon(c, icon, { x: w / 2, y: h / 2, size: w * 0.58, color: "#1d1712" });
+    },
+  };
+  return <Disc radius={size / 2} height={0.09} color={color} face={face} position={position} />;
+}
+
 /** How large letters are on a label, and the most room they take. */
 const LETTERS = 0.7;
 const FILL = 0.92;
-const TAG_THICKNESS = 0.035;
+const TAG_THICKNESS = 0.08;
 /** The question mark after the words, compared to the height of the label. */
 const MARK = { gap: 0.52, radius: 0.29 };
 

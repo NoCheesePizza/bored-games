@@ -1,6 +1,6 @@
 import { ACE, cardName, HAND_RANKS, handName, JACK, LOWEST_VALUE, readCard, valueLetter, valueName } from "@bored/engine";
 import {
-  CardThing, Chip, CHIP, Disc, drawWait, DropZone, Hand, Highlight, Label, Nameplate, Lamp, Mark, OtherHand, Piece, Pile, playingFace, Sheet, Slab, Table, useWide,
+  Badge, CardThing, Chip, CHIP, Disc, drawWait, DropZone, Hand, Highlight, Label, Nameplate, Lamp, Mark, OtherHand, Piece, Pile, playingFace, Sheet, Slab, Table, useWide,
   CARD_HEIGHT, CARD_WIDTH, type CardFinish, type CloseUpProps, type Item, type LitArea, type TableLight, type Vec3,
 } from "@bored/table";
 import { Button, Dialog, mention, Names, playSound, Tray, useColor, useSoundWhen, type BoardProps, type PlayerInfo } from "@bored/ui";
@@ -368,7 +368,7 @@ function Verdict({ view, id, position }: { view: View; id: string; position: Vec
   if (!view.outcome) return null;
   const wrong = view.outcome.wrong.includes(id);
   if (!wrong && !view.outcome.success) return null;
-  return <Mark icon={wrong ? faXmark : faCheck} color={wrong ? "#ff6a5a" : "#8ff0a8"} size={0.42} position={position} />;
+  return <Badge icon={wrong ? faXmark : faCheck} color={wrong ? "#e0705f" : "#86cf97"} size={0.42} position={position} />;
 }
 
 function Everything(props: Props & Ask) {
@@ -598,7 +598,7 @@ function Seat({ view, me, id, info, player, place, children }: Props & { id: str
     <>
       <Slab size={[SEAT.width, SEAT.depth]} thickness={0.02} radius={0.25} color={FELT} position={place} />
       <Nameplate player={info} size={[2.5, 0.44]} position={at(inSeat.name)} />
-      {done && <Mark icon={faCheck} color="#8ff0a8" size={0.34} position={at(inSeat.ready)} />}
+      {done && <Badge icon={faCheck} color="#86cf97" size={0.36} position={at(inSeat.ready)} />}
       <Verdict view={view} id={id} position={at(inSeat.ready)} />
       {told && <CardThing {...faceUp(told)} back={BACK} scale={inSeat.cardScale} position={at(plus(first, [0, 0.05, 0]))} from={at([0, 1, 0])} toy />}
       <OtherHand

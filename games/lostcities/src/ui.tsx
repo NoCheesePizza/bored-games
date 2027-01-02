@@ -1,11 +1,12 @@
 import { faCoins, faFlag, faGem, faMap } from "@fortawesome/free-solid-svg-icons";
-import { CARD_TEXTURE, defineGameUI, mention, PlayerTag, ScoreTable, type BoardProps } from "@bored/ui";
+import { CARD_TEXTURE, defineGameUI, mention, Names, PlayerTag, ScoreTable, type BoardProps } from "@bored/ui";
 import { lazy } from "react";
+import { lastMove } from "./news.js";
 import { COLORS, CROSSINGS_TO_END, mostCrossings, type Action, type Config, type View } from "./rules.js";
 
-/** What exactly to do is under the table. */
-const Status = ({ canAct, active, player }: BoardProps<View, Action, Config>) =>
-  canAct ? <>Your turn</> : <><PlayerTag player={player(active[0]!)} /> is playing</>;
+/** What to do is under the table, and whose turn it is on it. */
+const Status = (props: BoardProps<View, Action, Config>) =>
+  props.view.last ? <Names>{lastMove(props)}</Names> : props.canAct ? <>You start</> : <><PlayerTag player={props.player(props.active[0]!)} /> starts</>;
 
 function Summary({ view, players }: BoardProps<View, Action, Config>) {
   const score = (id: string) => view.seats[id]!.score;

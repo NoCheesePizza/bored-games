@@ -19,6 +19,9 @@ const across = (color: Color) => (COLORS.indexOf(color) - 2) * PITCH;
  * Where everything goes. On a tall screen the paths lead away from the player, and on a wide one
  * they run from left to right. People watching see every hand, in an extra row behind each player's side.
  */
+/** Where the signs are on a tall screen, from near to far. */
+const SIGNS = 6.96;
+
 export function makeLayout(wide: boolean, players: number, watching = false) {
   // On a tall screen everyone's points are in front, in rows of two.
   const perRow = players > 2 ? 2 : players;
@@ -79,18 +82,20 @@ export function makeLayout(wide: boolean, players: number, watching = false) {
     discard: (color: Color): Vec3 =>
       wide ? [END + 2.85, 0.01, (across(color) / PITCH) * 2] : [(COLORS.indexOf(color) - 1.5) * 1.6, 0.01, 5.8],
     deck: (wide ? [END + 4.45, 0.01, 0] : [-2.5 * 1.6, 0.01, 5.8]) as Vec3,
-    discardLabel: (wide ? [END + 2.85, 0.01, 5.05] : [0.8, 0.01, 6.72]) as Vec3,
-    crossingsLabel: (wide ? [RIVER, 0.01, EDGE + 0.1] : [-2.4, 0.01, 7.32]) as Vec3,
-    artifactsLabel: (wide ? [END + 0.2, 0.01, EDGE + 0.1] : [2.4, 0.01, 7.32]) as Vec3,
+    /** On a tall screen all signs are in one row. */
+    deckLabel: (wide ? [END + 4.45, 0.02, 1.16] : [-4, 0.01, SIGNS]) as Vec3,
+    discardLabel: (wide ? [END + 2.85, 0.01, 5.05] : [3.15, 0.01, SIGNS]) as Vec3,
+    crossingsLabel: (wide ? [RIVER, 0.01, EDGE + 0.1] : [-1.85, 0.01, SIGNS]) as Vec3,
+    artifactsLabel: (wide ? [END + 0.2, 0.01, EDGE + 0.1] : [0.75, 0.01, SIGNS]) as Vec3,
     lantern: (wide ? [-1.6, 0, EDGE] : [-EDGE, 0, 1.6]) as Vec3,
     areaCentre,
     /** Everyone's points: beside the map, or in front of everything. */
     points: {
-      size: (wide ? [3.4, 0.8] : [(EDGE * 2) / perRow - 0.15, 0.56]) as [number, number],
+      size: (wide ? [3.5, 0.64] : [(EDGE * 2) / perRow - 0.15, 0.56]) as [number, number],
       at: (index: number): Vec3 =>
         wide
-          ? [-6.3, 0.01, (index - (players - 1) / 2) * 1.08]
-          : [((index % perRow) - (perRow - 1) / 2) * ((EDGE * 2) / perRow), 0.01, 8.02 + Math.floor(index / perRow) * 0.72],
+          ? [-6.3, 0.01, (index - (players - 1) / 2) * 0.92]
+          : [((index % perRow) - (perRow - 1) / 2) * ((EDGE * 2) / perRow), 0.01, 7.66 + Math.floor(index / perRow) * 0.72],
     },
     /** The whole side of a player: its middle and its size. */
     side: ([x, , z]: Vec3): { position: Vec3; size: [number, number] } => ({
@@ -98,10 +103,10 @@ export function makeLayout(wide: boolean, players: number, watching = false) {
       size: [6.2, 2.2 + behind - 0.1],
     }),
     home: (watching
-      ? { left: wide ? -8 : -EDGE - 0.5, right: wide ? END + 5.25 : EDGE + 0.5, far: areaCentre(0, 1)[2] - behind - (wide ? 0 : 2), near: wide ? EDGE + 0.5 : 7.7 + rows * 0.72 }
+      ? { left: wide ? -8 : -EDGE - 0.5, right: wide ? END + 5.25 : EDGE + 0.5, far: areaCentre(0, 1)[2] - behind - (wide ? 0 : 2), near: wide ? EDGE + 0.5 : 7.34 + rows * 0.72 }
       : wide
       ? { left: -8, right: END + 5.25, far: -EDGE - 0.5, near: EDGE + 0.5 }
-      : { left: -EDGE - 0.5, right: EDGE + 0.5, far: -END - 2.6, near: 7.7 + rows * 0.72 }) as Area,
+      : { left: -EDGE - 0.5, right: EDGE + 0.5, far: -END - 2.6, near: 7.34 + rows * 0.72 }) as Area,
     area: (index: number, count: number): Area => {
       const [x, , z] = areaCentre(index, count);
       return { left: x - 3.2, right: x + 3.2, far: z - behind, near: z + 2.3 };

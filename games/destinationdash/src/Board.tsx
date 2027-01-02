@@ -27,6 +27,7 @@ interface Look {
 type LookAt = (title: string, ids: readonly string[]) => void;
 
 const CREAM = "#f4f1e4";
+const SIGN = "#22252e";
 /** Everyone on the trip. They are seen from above, so hats and hair tell them apart. */
 const PASSENGERS: readonly PersonProps[] = [
   { clothes: "#6b93d6", skin: "#f0c8a0", hair: "#5a3a22", luggage: "#d9674f" },
@@ -656,7 +657,8 @@ function Everything({ view, canAct, act, lookAt, trip, onLanded, onDropped }: Pr
 
 /** Words on the table, in letters that suit the cards. */
 const FONT = "ui-rounded, 'Segoe UI', system-ui, sans-serif";
-const Words = (props: ComponentProps<typeof Label>) => <Label font={FONT} {...props} />;
+/** Signs like those at an airport. */
+const Words = (props: ComponentProps<typeof Label>) => <Label font={FONT} tag={SIGN} {...props} />;
 
 const around = (position: Vec3, width: number, height: number): LitArea => ({ position, size: [width + 0.1, height + 0.1] });
 const onTop = ([x, y, z]: Vec3, scale: number, count: number): LitArea => ({
@@ -693,8 +695,8 @@ function Destination({ id, closed, at: [x, y, z], view, stamped, twirls, onTap, 
         onTap={onTap}
       />
       {stamped && <Stamp position={[x, y + CARD_THICKNESS + 0.012, z]} width={CARD_WIDTH} />}
-      <Words text={`Fuel: ${fuel}`} width={CARD_WIDTH} height={0.27} color={view.fuel >= fuel ? GOOD : CREAM} position={[x, 0.02, z + 1.03]} />
-      <Words text={`People: ${least}-${most}`} width={CARD_WIDTH} height={0.27} color={enough ? GOOD : CREAM} position={[x, 0.02, z + 1.28]} />
+      <Words text={`Fuel: ${fuel}`} width={CARD_WIDTH} height={0.23} color={view.fuel >= fuel ? GOOD : CREAM} position={[x, 0.02, z + 1.03]} />
+      <Words text={`People: ${least}-${most}`} width={CARD_WIDTH} height={0.23} color={enough ? GOOD : CREAM} position={[x, 0.02, z + 1.31]} />
       {children}
     </>
   );
@@ -755,7 +757,7 @@ function Scenery({ layout, view }: { layout: Layout; view: View }) {
   const place = (name: string, note: string, { at: [x, , z], scale }: { at: Vec3; scale: number }, width = CARD_WIDTH * scale) => (
     <group key={name}>
       <Stand size={[width, CARD_HEIGHT * scale]} position={[x, 0, z]} />
-      <Words text={name} note={note} width={Math.max(width + 0.22, 1.05)} height={0.24} color={CREAM} position={[x, 0.02, z + (CARD_HEIGHT * scale) / 2 + 0.16]} />
+      <Words text={name} note={note} width={Math.max(width + 0.1, 0.95)} height={0.24} color={CREAM} position={[x, 0.02, z + (CARD_HEIGHT * scale) / 2 + 0.16]} />
     </group>
   );
   return (

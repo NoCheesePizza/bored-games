@@ -1,5 +1,7 @@
 import { faBinoculars, faPlugCircleXmark, faRobot, faUser, type IconDefinition } from "@fortawesome/free-solid-svg-icons";
 import { useColor, type PlayerInfo } from "@bored/ui";
+import { useEffect, useMemo } from "react";
+import { ExtrudeGeometry, Shape, Vector2 } from "three";
 import { printIcon, type Face } from "./face.js";
 import type { Area } from "./layout.js";
 import { Slab } from "./parts.js";
@@ -20,55 +22,81 @@ export interface NameplateProps {
 
 const FONT = "ui-rounded, 'Segoe UI', system-ui, sans-serif";
 const INK = "#1d1712";
-const RADIUS = 0.08;
-const RIM = 0.055;
-const [BASE, INLAY] = [0.05, 0.03];
-const [DARK_WOOD, BRASS] = ["#3a2618", "#e9c15c"];
+const [WOOD, BRASS, BONE] = ["#6b4527", "#d9aa45", "#f3e8cd"];
+/** How far the tiles lean back, and what holds them. */
+const LEAN = 0.55;
+const FOOT = 0.03;
+const LIP = { thickness: 0.06, height: 0.1 };
+const TILE = { thickness: 0.07, radius: 0.05, gap: 0.03 };
 
-/** A player's name on a painted wooden plaque on the table, framed in brass while it is their turn, with whether they are a bot or offline. */
+/** Letters as high as they fit in a row of things, smaller if they are too wide together. */
+function printRow(c: CanvasRenderingContext2D, w: number, h: number, parts: (string | IconDefinition)[], from: "left" | "middle") {
+  const gap = h * 0.13;
+  const icon = h * 0.56;
+  const font = (size: number) => `800 ${size}px ${FONT}`;
+  c.font = font(h * 0.66);
+  const widths = parts.map((part) => (typeof part === "string" ? c.measureText(part).width : icon));
+  const wanted = widths.reduce((a, b) => a + b, 0) + gap * (parts.length + 1);
+  const scale = Math.min(1, w / wanted);
+  c.font = font(h * 0.66 * scale);
+  c.fillStyle = INK;
+  c.textAlign = "left";
+  c.textBaseline = "middle";
+  let x = gap * scale + (from === "middle" ? (w - wanted * scale) / 2 : 0);
+  parts.forEach((part, i) => {
+    const wide = widths[i]! * scale;
+    if (typeof part === "string") c.fillText(part, x, h * 0.54);
+    else printIcon(c, part, { x: x + wide / 2, y: h / 2, size: icon * scale, color: INK });
+    x += wide + gap * scale;
+  });
+}
+
+/** A rack of wood with a slope for tiles to lean on, and an edge that stops them from sliding off. */
+function Rack({ width, slope, color }: { width: number; slope: number; color: string }) {
+  const geometry = useMemo(() => {
+    const [run, rise] = [slope * Math.cos(LEAN), slope * Math.sin(LEAN)];
+    const side = new Shape([
+      [LIP.thickness, 0], [LIP.thickness, LIP.height], [0, LIP.height], [0, FOOT], [-run, FOOT + rise], [-run - 0.05, FOOT + rise], [-run - 0.05, 0],
+    ].map(([z, y]) => new Vector2(z, y)));
+    return new ExtrudeGeometry(side, { depth: width, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2 })
+      .rotateY(-Math.PI / 2)
+      .translate(width / 2, 0, 0);
+  }, [width, slope]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  return (
+    <mesh geometry={geometry} castShadow receiveShadow>
+      <meshStandardMaterial color={color} roughness={color === BRASS ? 0.35 : 0.7} metalness={color === BRASS ? 0.55 : 0} />
+    </mesh>
+  );
+}
+
+/**
+ * A wooden rack with tiles leaning on it: one painted in a player's colour with their name, and whether they are a bot
+ * or offline, and one of bone for each of their numbers. The rack is brass while it is their turn.
+ */
 export function Nameplate({ player, stats = [], active = false, area, size: [width, height] = [2.6, 0.5], position }: NameplateProps) {
   const table = useTable();
   const color = useColor(player.color);
   const marks = [...(player.isMe ? [faUser] : []), ...(player.bot ? [faRobot] : []), ...(player.connected ? [] : [faPlugCircleXmark]), ...(area ? [faBinoculars] : [])];
   const { name } = player;
-  const face: Face = {
-    key: ["nameplate", name, color, player.isMe, player.bot, player.connected, !!area, ...stats.flatMap(({ icon, value }) => [icon.iconName, value])].join(" "),
-    pixels: Math.round(width * 150),
+  const inside = width - 0.06;
+  // As wide as what is on them, but the name keeps at least two fifths.
+  const wanted = stats.map(({ value }) => height * (1.05 + `${value}`.length * 0.38));
+  const total = wanted.reduce((a, b) => a + b + TILE.gap, 0);
+  const squeeze = Math.min(1, (inside * 0.6) / Math.max(total, 0.01));
+  const nameWidth = inside - total * squeeze;
+  const glow = player.connected ? 0.42 : 0.1;
+  const nameFace: Face = {
+    key: ["nameplate", name, color, player.isMe, player.bot, player.connected, !!area].join(" "),
+    pixels: Math.round(nameWidth * 170),
     draw: (c, w, h) => {
       c.fillStyle = color;
       c.fillRect(0, 0, w, h);
       paintWood(c, w, h);
-      c.textBaseline = "middle";
-      c.textAlign = "left";
-      c.fillStyle = INK;
-      // If there is not enough room, everything gets smaller, and not just the name.
-      c.font = `800 ${h * 0.66}px ${FONT}`;
-      const wanted = h * 0.16 * (6 + marks.length + stats.length * 3) + h * 0.58 * (marks.length + stats.length)
-        + c.measureText([name, ...stats.map(({ value }) => value)].join("")).width;
-      const scale = h * Math.min(1, Math.max(0.7, w / wanted));
-      const [text, icon, gap] = [scale * 0.66, scale * 0.58, scale * 0.16];
-      // From the right: the numbers, and then whatever room is left is for the name.
-      let right = w - gap * 1.6;
-      for (const stat of stats.toReversed()) {
-        c.font = `800 ${text}px ${FONT}`;
-        right -= c.measureText(`${stat.value}`).width;
-        c.fillText(`${stat.value}`, right, h * 0.54);
-        right -= icon / 2 + gap;
-        printIcon(c, stat.icon, { x: right, y: h / 2, size: icon, color: INK });
-        right -= icon / 2 + gap * 2;
-      }
-      const room = right - gap * 2 - marks.length * (icon + gap);
-      c.font = `800 ${text}px ${FONT}`;
-      const fitted = Math.min(text, (text * room) / c.measureText(name).width);
-      c.font = `800 ${fitted}px ${FONT}`;
-      c.fillText(name, gap * 2, h * 0.54);
-      let x = gap * 3 + c.measureText(name).width + icon / 2;
-      for (const mark of marks) {
-        printIcon(c, mark, { x, y: h / 2, size: icon, color: INK });
-        x += icon + gap;
-      }
+      printRow(c, w, h, [name, ...marks], "left");
     },
   };
+  let left = -inside / 2 + nameWidth;
   const [x, y, z] = position;
   return (
     <group
@@ -82,8 +110,27 @@ export function Nameplate({ player, stats = [], active = false, area, size: [wid
         },
       })}
     >
-      <Slab size={[width, height]} thickness={BASE} radius={RADIUS} color={active ? BRASS : DARK_WOOD} />
-      <Slab size={[width - RIM * 2, height - RIM * 2]} thickness={INLAY} radius={RADIUS * 0.7} color={color} face={face} glow={player.connected ? 0.42 : 0.1} position={[0, BASE, 0]} shadow={false} />
+      <group position={[0, 0, (height * Math.cos(LEAN)) / 2]}>
+        <Rack width={width} slope={height} color={active ? BRASS : WOOD} />
+        <group position={[0, FOOT, 0]} rotation={[LEAN, 0, 0]}>
+          <Slab size={[nameWidth, height]} thickness={TILE.thickness} radius={TILE.radius} color={color} face={nameFace} glow={glow} position={[(nameWidth - inside) / 2, 0, -height / 2]} />
+          {stats.map(({ icon, value }, i) => {
+            const wide = wanted[i]! * squeeze;
+            const middle = left + TILE.gap * squeeze + wide / 2;
+            left = middle + wide / 2;
+            const face: Face = {
+              key: `score ${icon.iconName} ${value} ${wide.toFixed(2)}`,
+              pixels: Math.round(wide * 200),
+              draw: (c, w, h) => {
+                c.fillStyle = BONE;
+                c.fillRect(0, 0, w, h);
+                printRow(c, w, h, [icon, `${value}`], "middle");
+              },
+            };
+            return <Slab key={icon.iconName} size={[wide, height]} thickness={TILE.thickness} radius={TILE.radius} color="#cdbb90" face={face} glow={glow * 0.7} position={[middle, 0, -height / 2]} />;
+          })}
+        </group>
+      </group>
     </group>
   );
 }

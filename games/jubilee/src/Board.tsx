@@ -14,7 +14,7 @@ import { MathUtils, type Group } from "three";
 import { calamityOf, cardOf, COLORS, seasonOf, SUMMER, WINTER, type Color, type Step } from "./cards.js";
 import { Ground, Idol, IdolLight, Nature, SEAS, SKIES, snowFace, isOpenSea } from "./island.js";
 import { makeLayout, RADIUS, SHELF_HEIGHT, TILE_HEIGHT, type Layout } from "./layout.js";
-import { calamityBack, calamityFace, CARD_BACK, cardFace, ICONS, nameOf, POWER_ICON, SLOT, TILE_DIE, tileFace, WOOD } from "./look.js";
+import { calamityBack, calamityFace, CARD_BACK, cardFace, ICONS, INK, nameOf, PLAQUE, POWER_ICON, SLOT, TILE_DIE, tileFace, WOOD } from "./look.js";
 import {
   besideLocusts, CELLS, eatenBy, flightDistance, flights, goldOn, harmful, HEALTH, IDOL_COST, left, MIDDLE, MOST_GOLD, neighbours, nextSteps, walks, YEARS,
   type Action, type Config, type Flight, type View,
@@ -408,7 +408,7 @@ function Everything({ view, canAct, act, draft, setDraft, look }: Props & Local)
   const swapped = useSwapped(tiles.map((tile) => tile.id));
   const { signs } = layout;
   const sign = (place: keyof typeof signs.places, long: string, short: string, note: string) => (
-    <Label text={signs.short ? short : long} note={note} position={signs.places[place].at} width={signs.places[place].width} height={signs.height} color="#fff6dc" />
+    <Label text={signs.short ? short : long} note={note} position={signs.places[place].at} width={signs.places[place].width} height={signs.height} color={INK} tag={PLAQUE} />
   );
 
   const newest = view.used.at(-1);
@@ -531,7 +531,7 @@ function Everything({ view, canAct, act, draft, setDraft, look }: Props & Local)
                 <Idol color={color} great={idol === "greater"} owned={view.idols[color][idol]} />
               </Piece>
             ))}
-            <Label text={wanted ? `${capital(wanted)} ${color}: ${IDOL_COST[wanted]} gold` : `${capital(color)} complete`} width={width * 0.96} height={0.25} position={[x, y + 0.01, z + 0.62]} color="#fff6dc" />
+            <Label text={wanted ? `${capital(wanted)} ${color}: ${IDOL_COST[wanted]} gold` : `${capital(color)} complete`} width={width * 0.96} height={0.25} position={[x, y + 0.01, z + 0.62]} color={INK} tag={PLAQUE} />
             <DropZone
               id={`buy ${color}`}
               position={[x, y, z + 0.1]}
@@ -638,7 +638,7 @@ function Everything({ view, canAct, act, draft, setDraft, look }: Props & Local)
       )}
       <Dice shown={shown} places={layout.dice} />
       {view.calamities.length === 0 && (
-        <Label text={phase.name === "market" ? `End of year ${view.year}` : `${NAMES[season]}, year ${view.year}`} width={3.3} height={0.85} color="#fff6dc" position={beside(layout.season, 0, 0)} />
+        <Label text={phase.name === "market" ? `End of year ${view.year}` : `${NAMES[season]}, year ${view.year}`} width={3.3} height={0.85} color={INK} tag={PLAQUE} position={beside(layout.season, 0, 0)} />
       )}
 
       {/* Also for people watching, who cannot use the cards. */}
@@ -807,8 +807,8 @@ function Purse({ view, layout, spending }: { view: View; layout: Layout; spendin
       {[purse, bank].map(({ mat }, i) => (
         <Slab key={i} {...mat} thickness={0.015} radius={0.1} color={i === 0 ? "#3f2918" : "#33291f"} shadow={false} />
       ))}
-      <Label text={`Your gold: ${view.gold}`} note="Harvest plants in autumn to get gold, and spend it on idols at the end of the year." width={1.8} height={0.25} position={purse.label} color="#fff6dc" />
-      <Label text="Bank" note={`Gold you can still earn. You can hold up to ${MOST_GOLD}.`} width={1.8} height={0.25} position={bank.label} color="#fff6dc" />
+      <Label text={`Your gold: ${view.gold}`} note="Harvest plants in autumn to get gold, and spend it on idols at the end of the year." width={1.8} height={0.25} position={purse.label} color={INK} tag={PLAQUE} />
+      <Label text="Bank" note={`Gold you can still earn. You can hold up to ${MOST_GOLD}.`} width={1.8} height={0.25} position={bank.label} color={INK} tag={PLAQUE} />
       {Array.from({ length: MOST_GOLD }, (_, i) => {
         const mine = i < view.gold;
         return (
