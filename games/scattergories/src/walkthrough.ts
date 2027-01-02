@@ -55,7 +55,7 @@ export const walkthrough = defineWalkthrough({
       lessons: [
         {
           title: "Not at the start",
-          text: "Some rounds, like your first real one, have another rule: answers must contain the letter, but not start with it. The top of the sheet says which. Write a fruit with an A in it, not an apple.",
+          text: "Some rounds have another rule: answers must contain the letter, but not start with it. The top of the sheet says which. Write a fruit with an A in it, not an apple.",
           ...answered(0, inside),
           example: write(0, "Banana"),
         },

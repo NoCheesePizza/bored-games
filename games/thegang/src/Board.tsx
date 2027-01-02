@@ -426,6 +426,8 @@ function Everything(props: Props & Ask) {
         note="Every heist that goes well opens the vault a little further. Three gold bars and you win."
         width={2}
         height={0.34}
+        color={INK}
+        tag={PAPER}
         position={plus(layout.vault, [0, 0.02, 1.52])}
       />
       {Array.from({ length: view.alarmLimit }, (_, i) => (
@@ -436,6 +438,8 @@ function Everything(props: Props & Ask) {
         note={`Every heist that goes wrong sets off an alarm. After ${view.alarmLimit}, you lose.`}
         width={1.7}
         height={0.3}
+        color={INK}
+        tag={PAPER}
         position={plus(layout.alarm(0, 1), [0, 0.02, view.alarmLimit === 3 ? 1.52 : 1.16])}
       />
 
@@ -460,6 +464,8 @@ function Everything(props: Props & Ask) {
           note={kind === "challenge" ? (id === view.permanent ? "This challenge stays for the whole game. Tap the card to read it." : "Makes this heist harder. Tap the card to read it.") : "Helps with this heist. Tap the card to read it."}
           width={1.5}
           height={0.3}
+          color={INK}
+          tag={PAPER}
           position={plus(layout.job(i), [0, 0, (CARD_HEIGHT * layout.jobScale) / 2 + 0.22])}
         />
       ))}
@@ -501,7 +507,7 @@ function Everything(props: Props & Ask) {
             onDrop={(item) => take(item.data as number)}
           />
           {placeText(view, me, (id) => player(id).name) && (
-            <Label text={placeText(view, me, (id) => player(id).name)} width={4.4} height={0.34} color={INK} background={PAPER} position={layout.facts} />
+            <Label text={placeText(view, me, (id) => player(id).name)} width={4.4} height={0.34} color={INK} tag={PAPER} position={layout.facts} />
           )}
         </>
       )}
@@ -608,7 +614,7 @@ function Seat({ view, me, id, info, player, place, children }: Props & { id: str
       {CHIPS.map((chip, i) => (
         <Slot key={chip} color={chip} position={at(inSeat.chip(i + 1))} crossed={view.skipped[i]!} />
       ))}
-      {words && <Label text={words} width={SEAT.width - 0.3} height={0.36} color={INK} background={PAPER} position={at(inSeat.words)} />}
+      {words && <Label text={words} width={SEAT.width - 0.3} height={0.36} color={INK} tag={PAPER} position={at(inSeat.words)} />}
       {children}
     </>
   );

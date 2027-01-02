@@ -2,7 +2,7 @@ import { Button, defineGameUI, mention, Names, PlayerTag, type BoardProps, type 
 import { faFont, faListCheck } from "@fortawesome/free-solid-svg-icons";
 import { lazy, Suspense, useState } from "react";
 import { Board } from "./Board.js";
-import { LETTERS, type Action, type Config, type View } from "./rules.js";
+import { LETTERS, MIXES, type Action, type Config, type View } from "./rules.js";
 
 const QuestionBank = lazy(() => import("./QuestionBank.js"));
 
@@ -52,6 +52,23 @@ export const scattergoriesUI = defineGameUI<View, Action, Config>({
         { value: "words", label: "Compound words" },
       ],
     },
+    {
+      key: "rule",
+      label: "Answers must",
+      shown: ({ kind }) => kind === "categories",
+      options: [
+        { value: "auto", label: "Auto: both, in turns" },
+        { value: "starts", label: "Start with the letter" },
+        { value: "inside", label: "Contain it, but not start with it" },
+      ],
+    },
+    {
+      key: "mix",
+      label: "Rounds of each",
+      help: "Start with the letter : contain it. Rounds that start with it come first.",
+      shown: ({ kind, rule }) => kind === "categories" && rule === "auto",
+      options: MIXES.map((mix) => ({ value: mix, label: mix.replace(":", " : ") })),
+    },
     { key: "questions", label: "Questions", options: numbers(1, 24, 1, String) },
     {
       key: "seconds",
@@ -98,8 +115,8 @@ export const scattergoriesUI = defineGameUI<View, Action, Config>({
         lines they have written something on, but not what.
       </p>
       <p>
-        <strong>Categories:</strong> answers must start with the letter. In the first round and every third one after it,
-        they must contain it but not start with it.
+        <strong>Categories:</strong> answers must start with the letter, or contain it but not start with it. The top of
+        the sheet says which. The host can choose one of them, or how many rounds of each take turns.
       </p>
       <p>
         <strong>Compound words:</strong> put one word before or after the given word. The word you add must contain the

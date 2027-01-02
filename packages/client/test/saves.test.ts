@@ -28,6 +28,18 @@ it("brings everyone back after a crash when one player restores", async () => {
   await a.backToLobby(); // still the host
 }, 15_000);
 
+it("gives the usual value to settings that a save does not have yet", async () => {
+  const { a } = await startGame({ target: 50 });
+  await a.act(4);
+  await until(a, (s) => s.saves[0]?.status === "playing");
+  const save = JSON.parse(a.exportSave(a.getState().saves[0]!.uid)!);
+  delete save.config.turnMs;
+  await a.backToLobby();
+  await a.loadSave(a.importSave(JSON.stringify(save)));
+  await until(a, (s) => s.room?.game?.view.total === 4);
+  expect(a.getState().room!.config).toEqual({ target: 50, turnMs: 0 });
+}, 15_000);
+
 it("waits for missing players without running their clock, unless told to go on", async () => {
   const { a, b, proxy, restart } = await startGame({ turnMs: 3000 });
   proxy.block();

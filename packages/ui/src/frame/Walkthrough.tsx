@@ -1,7 +1,7 @@
 import { faArrowRight, faBan, faEye, faForwardStep, faGraduationCap, faHandPointer, faRightFromBracket } from "@fortawesome/free-solid-svg-icons";
 import type { RoomSnapshot } from "@bored/client";
 import { NOT_NOW, Practice, RuleError, type Walkthrough as Lessons } from "@bored/engine";
-import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Button } from "../blocks/basics.js";
 import { Icon } from "../blocks/icon.js";
 import { LessonContext, type LessonHelp } from "../lesson.js";
@@ -110,6 +110,9 @@ function ChapterBoard({ room, ui, lessons, me }: { room: RoomSnapshot; ui: GameU
     // If this fails, the next step brings everything.
     if (isWatched && status === "online") void client.shareSteps(chapter, practice.steps).catch(() => {});
   }, [isWatched, status, practice, changes]);
+  /** Whether the board can be seen. Nothing happens before that, so that nobody misses it. */
+  const [ready, setReady] = useState(false);
+  const onUp = useCallback(() => setReady(true), []);
   const count = useMemo(() => lessons.chapters(me).length, [lessons, me]);
   const last = chapter + 1 === count;
   const { lesson, at, watching } = practice;
@@ -117,7 +120,7 @@ function ChapterBoard({ room, ui, lessons, me }: { room: RoomSnapshot; ui: GameU
   const finished = lesson === null;
 
   useEffect(() => {
-    if (!watching || following) return;
+    if (!watching || following || !ready) return;
     const timer = setTimeout(() => {
       practice.playOther();
       redraw();
@@ -155,7 +158,7 @@ function ChapterBoard({ room, ui, lessons, me }: { room: RoomSnapshot; ui: GameU
     players,
     player,
     // Moves that come too early are refused with an explanation, which is clearer than a dead board.
-    canAct: game.canAct && !watching && !following,
+    canAct: game.canAct && ready && !watching && !following,
     active: game.active,
     hosts: !following,
     host: learner,
@@ -204,7 +207,7 @@ function ChapterBoard({ room, ui, lessons, me }: { room: RoomSnapshot; ui: GameU
               <Button
                 kind="primary"
                 icon={faArrowRight}
-                disabled={watching}
+                disabled={watching || !ready}
                 onClick={() => {
                   practice.read();
                   redraw();
@@ -214,7 +217,7 @@ function ChapterBoard({ room, ui, lessons, me }: { room: RoomSnapshot; ui: GameU
               </Button>
             ) : (
               <span className="bg-lesson-try">
-                <Icon icon={faHandPointer} /> {watching ? "Watch" : "Your move"}
+                <Icon icon={faHandPointer} /> {!ready ? "Setting up" : watching ? "Watch" : "Your move"}
               </span>
             )}
           </div>
@@ -230,7 +233,7 @@ function ChapterBoard({ room, ui, lessons, me }: { room: RoomSnapshot; ui: GameU
       <style>{focus.map(pointedAt).join()}{focus.length > 0 && "{outline:3px solid var(--bg-accent);outline-offset:-1px;border-radius:var(--bg-radius)}"}</style>
       <main className="bg-stage">
         <BoardGuard>
-          <Curtain heavy={ui.edgeToEdge} icon={ui.icon} title={practice.chapter.title} least={TITLE_MS}>
+          <Curtain heavy={ui.edgeToEdge} icon={ui.icon} title={practice.chapter.title} least={TITLE_MS} onUp={onUp}>
             <GestureProvider value={gestures}>
               <ui.Board {...board} />
             </GestureProvider>

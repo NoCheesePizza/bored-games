@@ -12,8 +12,14 @@ const LETTER_GAP = 6;
 /** How long to wait for everyone's last few letters once time is up. */
 const COLLECT_MS = 2500;
 
+/** How many rounds in a row start with the letter, and how many after that only contain it. */
+export const MIXES = ["5:1", "4:1", "3:1", "2:1", "1:1", "1:2", "1:3", "1:4", "1:5"] as const;
+
 const config = z.object({
   kind: z.enum(["categories", "words"]),
+  /** Only for categories. "auto" goes back and forth, as `mix` says. */
+  rule: z.enum(["auto", "starts", "inside"]),
+  mix: z.enum(MIXES),
   questions: z.number().int().min(1).max(24),
   seconds: z.number().int().min(10).max(600),
   letters: z.array(z.string().regex(/^[A-Z]$/)).min(1).max(26),
@@ -93,6 +99,12 @@ const favourites = ({ entries }: State) =>
 const pointsOf = ({ points, teams }: State, id: PlayerId) => points[teams[id]!] ?? 0;
 const teamName = (id: PlayerId, team: number | null): Team => (team === null ? id : `team ${team}`);
 
+/** Never by chance, so that everyone can see it coming. */
+export function taskOf(mix: Config["mix"], round: number): Task {
+  const [starts, inside] = mix.split(":").map(Number) as [number, number];
+  return round % (starts + inside) < starts ? "starts" : "inside";
+}
+
 /** Marks a remembered letter, to tell it from a question. */
 const LETTER = "letter:";
 
@@ -111,6 +123,8 @@ export const scattergories = defineGame({
   saveVersion: 4,
   defaultConfig: {
     kind: "categories",
+    rule: "auto",
+    mix: "2:1",
     questions: 12,
     seconds: 120,
     letters: LETTERS.filter((letter) => !RARE.includes(letter)),
@@ -136,7 +150,7 @@ export const scattergories = defineGame({
       .shuffle(pool)
       .sort((a, b) => (lastSeen.get(idOf(a)) ?? -1) - (lastSeen.get(idOf(b)) ?? -1));
 
-    const task: Task = config.kind === "words" ? "added" : gamesPlayed % 3 === 0 ? "inside" : "starts";
+    const task: Task = config.kind === "words" ? "added" : config.rule === "auto" ? taskOf(config.mix, gamesPlayed) : config.rule;
     const used = remembered.filter((id) => config.letters.some((letter) => id === LETTER + letter));
     const recent = used.slice(Math.max(0, used.length - Math.min(LETTER_GAP, config.letters.length - 1)));
     const letter = random.pick(

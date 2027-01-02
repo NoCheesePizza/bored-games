@@ -22,10 +22,8 @@ export const HAND_LIMIT = 7;
 export const LONGEST_ROAD = 5;
 export const BIGGEST_GUARD = 3;
 const AWARD_POINTS = 2;
-/** After this, whoever has not answered an offer is taken to mean no. They can still change their mind. */
-const ANSWER_MS = 30_000;
-/** Bots wait for somebody who is working on a deal, but not longer than this. */
-const TALK_MS = 60_000;
+/** Bots wait for somebody who is working on a deal. This is only for people who walked away from it. */
+const TALK_MS = 300_000;
 
 export const countGoods = (goods: Bag): number => GOODS.reduce((sum, good) => sum + goods[good], 0);
 export const covers = (goods: Bag, cost: Bag): boolean => GOODS.every((good) => goods[good] >= cost[good]);
@@ -298,25 +296,20 @@ function checkWin(state: State): void {
   state.phase = { name: "over" };
 }
 
-function closeOffer(state: State, ctx: Ctx): void {
+function closeOffer(state: State): void {
   state.offer = null;
   state.replies = {};
-  ctx.clearTimer("answer");
 }
 
 /** An offer falls through as soon as somebody no longer has what it takes. */
-function dropEmptyDeals(state: State, ctx: Ctx): void {
+function dropEmptyDeals(state: State): void {
   const { offer, actor } = state;
-  if (offer && !covers(state.seats[actor]!.goods, offer.give)) {
-    state.offer = null;
-    ctx.clearTimer("answer");
-  }
+  if (offer && !covers(state.seats[actor]!.goods, offer.give)) state.offer = null;
   for (const [player, reply] of Object.entries(state.replies)) {
     const goods = state.seats[player]!.goods;
     const gone = reply.kind === "refused" ? false : reply.kind === "deal" ? !covers(goods, reply.give) : !state.offer || (reply.kind === "yes" && !covers(goods, state.offer.want));
     if (gone) delete state.replies[player];
   }
-  if (state.offer && waitingFor(state).length === 0) ctx.clearTimer("answer");
   dropOldTalk(state);
 }
 
@@ -412,7 +405,7 @@ function startMoving(state: State, player: PlayerId, phase: "roll" | "build", ct
   setBusy(state, state.actor, false, ctx);
   Object.assign(state, { actor: player, phase: { name: phase }, played: false, offered: [], hurried: false } satisfies Partial<State>);
   ++state.moment;
-  closeOffer(state, ctx);
+  closeOffer(state);
   talkOf(state).proposed = [];
   dropOldTalk(state);
   checkWin(state);
@@ -774,7 +767,6 @@ export const hexholm = defineGame({
         if (action.yes && !covers(state.seats[player]!.goods, state.offer.want)) throw new RuleError("You do not have that many");
         state.replies[player] = { id: state.nextId++, kind: action.yes ? "yes" : "no" };
       }
-      if (waitingFor(state).length === 0) ctx.clearTimer("answer");
       return;
     }
     if (action.type === "discard") {
@@ -846,17 +838,16 @@ export const hexholm = defineGame({
         inTrading(state);
         const { give, want, to } = action;
         checkDeal(state, player, action);
-        closeOffer(state, ctx);
+        closeOffer(state);
         state.offer = { id: state.nextId++, give, want, to: to && state.order.filter((id) => id !== player && to.includes(id)) };
         state.offered.push({ give, want });
         setBusy(state, player, false, ctx);
         remember(state, player, action);
-        ctx.setTimer("answer", ANSWER_MS);
         break;
       }
       case "withdraw":
         inTrading(state);
-        closeOffer(state, ctx);
+        closeOffer(state);
         break;
       case "refuse":
         inTrading(state);
@@ -881,7 +872,7 @@ export const hexholm = defineGame({
           forget(state, id);
           delete talkOf(state).ideas[id];
         }
-        closeOffer(state, ctx);
+        closeOffer(state);
         break;
       }
       case "end":
@@ -896,16 +887,12 @@ export const hexholm = defineGame({
     }
     judge(state);
     checkWin(state);
-    dropEmptyDeals(state, ctx);
+    dropEmptyDeals(state);
   },
 
   quietTimers: ["talk"],
-  onTimer: (state, name, ctx) => {
+  onTimer: (state, name) => {
     if (name === "talk") talkOf(state).busy = [];
-    if (name !== "answer") return;
-    // Somebody is still thinking of another deal.
-    if (talkOf(state).busy.some((id) => waitingFor(state).includes(id))) return ctx.setTimer("answer", ANSWER_MS);
-    for (const player of waitingFor(state)) state.replies[player] = { id: state.nextId++, kind: "no" };
   },
 
   onSkip: (state, player, ctx) => {

@@ -199,12 +199,15 @@ export function Disc({ radius, height = 0.08, color, face, position = [0, 0, 0],
 /** How large letters are on a label, and the most room they take. */
 const LETTERS = 0.7;
 const FILL = 0.92;
+const TAG_THICKNESS = 0.035;
 /** The question mark after the words, compared to the height of the label. */
 const MARK = { gap: 0.52, radius: 0.29 };
 
 /** Words lying on the table. With a `note`, a small question mark after them opens it, for players who do not know what is there. */
-export function Label({ text, width, height = width / 4, color = "#ece0bd", position, background, font, radius = 0.06, note }: {
+export function Label({ text, width, height = width / 4, color = "#ece0bd", position, background, font, radius = 0.06, note, tag }: {
   text: string; radius?: number; width: number; height?: number; color?: string; position: Vec3; background?: string; font?: string; note?: string | undefined;
+  /** The colour of a small piece of card or wood that the words are written on. It is only as wide as they are. */
+  tag?: string;
 }) {
   // The words and the mark are in the middle together, and never need more than the width.
   const tail = note ? height * (MARK.gap + MARK.radius) : 0;
@@ -231,10 +234,12 @@ export function Label({ text, width, height = width / 4, color = "#ece0bd", posi
     },
   };
   const map = useFace(face, width / height);
-  const words = note ? textWidth(text, { size: height * LETTERS, maxWidth, font }) : 0;
+  const words = note || tag ? textWidth(text, { size: height * LETTERS, maxWidth, font }) : 0;
+  const lift = tag ? TAG_THICKNESS + 0.004 : 0;
   return (
     <>
-      <mesh geometry={flat(width, height, radius)} position={position}>
+      {tag && <Slab size={[words + tail + height * 0.55, height * 1.12]} thickness={TAG_THICKNESS} radius={radius} color={tag} position={[position[0], Math.max(0, position[1] - 0.02), position[2]]} />}
+      <mesh geometry={flat(width, height, radius)} position={[position[0], position[1] + lift, position[2]]}>
         <meshBasicMaterial map={map} transparent />
       </mesh>
       {note && (
@@ -243,7 +248,7 @@ export function Label({ text, width, height = width / 4, color = "#ece0bd", posi
           title={text.split(":")[0]!}
           text={note}
           size={[words + tail + height * 0.3, height * 1.5]}
-          position={[position[0], position[1] + 0.005, position[2]]}
+          position={[position[0], position[1] + lift + 0.005, position[2]]}
           mark={words / 2 + height * MARK.gap - tail / 2}
         />
       )}

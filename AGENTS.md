@@ -30,7 +30,7 @@ of opening a panel. Fall back to flat UI over the table when that would be awkwa
 
 Only cards (`CardThing`, `Hand`, `Pile`) move like cards. Every token, house, coin, chip and figure is a `Piece`, so that
 it is solid, can be thrown and falls into water. Cards float back when they are let go over nothing. Tapping a card that
-lies face up shows it up close, and one that is face down twirls, also on a deck. Draw cards with `from` set to
+lies face up shows it up close, and one that is face down twirls, also on a deck, unless a tap does something there. Draw cards with `from` set to
 the deck, which gives every game the same slow speed. Players can change it for all games in their own settings.
 
 Never leave players guessing what to do. Every place that takes a card or piece is marked on the table
@@ -124,7 +124,7 @@ the device. Choose one approach:
 
 - **Fixed shape:** wrap it in `FitBoard`, or use `Grid`.
 - **Text or lists:** let it reflow. The board area scrolls by itself.
-- **3D table:** put what to do now in a `Tray`, which moves beside the table on a phone on its side. Set `edgeToEdge: true`, load the board with `lazy`, and use `useWide` to lay it out
+- **3D table:** put what to do now in a `Tray`, which moves beside the table on a phone on its side, and is gone when it has nothing to say. Set `edgeToEdge: true`, load the board with `lazy`, and use `useWide` to lay it out
   differently for tall and wide screens.
 
 Asking players to rotate their phone is a last resort.

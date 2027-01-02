@@ -3,7 +3,7 @@ import { faExpand } from "@fortawesome/free-solid-svg-icons";
 import { CameraControls, CameraControlsImpl } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { CuboidCollider, Physics, RigidBody } from "@react-three/rapier";
-import { createContext, useContext, useEffect, useMemo, useRef, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { Box3, Vector3, type PerspectiveCamera } from "three";
 import { CARD_WIDTH, CardWidthContext, Slab } from "./parts.js";
 import { CloseUpScreen, FloatingCard, type CloseUpProps } from "./CloseUp.js";
@@ -39,7 +39,7 @@ export interface TableProps {
   children: ReactNode;
   /** Ordinary HTML at the bottom, over the lower half of the hand. See `Prompt`. */
   overlay?: ReactNode;
-  /** HTML in a strip under the table, where it never covers anything. See `Tray`. */
+  /** HTML in a strip along the bottom, as tall as it needs to be. The hand stands on it. See `Tray`. */
   tray?: ReactNode;
   /** A card for the player to look at closely. They can turn it around, and tapping puts it back. */
   closeUp?: CloseUpProps | null;
@@ -63,7 +63,7 @@ const styles = {
   reset: { position: "absolute", top: 6, right: 6 },
   reason: { position: "absolute", top: "18%", left: "50%", translate: "-50% 0", pointerEvents: "none" },
   corners: { position: "absolute", inset: 0, pointerEvents: "none", background: "radial-gradient(ellipse at 50% 45%, transparent 45%, #000 125%)" },
-  overlay: { position: "absolute", left: 0, right: 0, bottom: 10, display: "flex", justifyContent: "center", pointerEvents: "none" },
+  overlay: { position: "absolute", left: 0, right: 0, bottom: "calc(var(--bg-tray-height, 0px) + 10px)", display: "flex", justifyContent: "center", pointerEvents: "none" },
 } satisfies Record<string, CSSProperties>;
 
 /**
@@ -77,6 +77,7 @@ export function Table({ home, field, tilt = 0.32, color = "#16302a", surface, se
   const { simpleGraphics } = usePrefs();
   const ready = useCurtain();
   const mood = { ...DAYLIGHT, ...light };
+  const strip = useStripHeight(store);
   return (
     <TableContext value={store}>
       <div className="bg-table">
@@ -115,10 +116,29 @@ export function Table({ home, field, tilt = 0.32, color = "#16302a", surface, se
         )}
         {closeUp && <CloseUpScreen key={closeUp.id} label={closeUp.label} onClose={closeUp.onClose}>{closeUp.children}</CloseUpScreen>}
         </div>
-        {tray}
+        <div ref={strip} className="bg-table-tray">{tray}</div>
       </div>
     </TableContext>
   );
+}
+
+/** Keeps the store informed of how much the tray covers. The table itself keeps its size, so that nothing on it jumps. */
+function useStripHeight(store: TableStore) {
+  const strip = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = strip.current!;
+    const measure = () => {
+      // On a phone on its side it is beside the table instead.
+      const inset = getComputedStyle(element).position === "absolute" ? element.offsetHeight : 0;
+      element.parentElement!.style.setProperty("--bg-tray-height", `${inset}px`);
+      if (store.getState().inset !== inset) store.set({ inset });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [store]);
+  return strip;
 }
 
 /** The first pictures take the longest, and nothing is on the table until the physics have loaded. */
@@ -130,6 +150,8 @@ function Drawn({ onDrawn }: { onDrawn: () => void }) {
   return null;
 }
 
+/** In pixels: how tall a tray with one line is, and how much more it can grow before the view makes room for it. */
+const [TRAY_LEAST, TRAY_SLACK] = [44, 56];
 /** Bare table around everything. */
 const EDGE = 0.7;
 const isWide = ({ width, height }: { width: number; height: number }) => width > height * 1.1;
@@ -149,8 +171,10 @@ function Scene({ home, field, tilt, color, surface, sea, light, children }: Pick
   const [across, deep] = [ground.right - ground.left, ground.near - ground.far];
   const middle: [number, number] = [(ground.left + ground.right) / 2, (ground.far + ground.near) / 2];
 
+  /** Room left free for the tray. A taller one may cover a little of the table for a moment, which is calmer than zooming back and forth. */
+  const reserved = useRef(0);
   const look = (area: Area, smooth: boolean, lean = tilt(wide)) => {
-    const covered = (table.hand?.height ?? 0) / size.height;
+    const covered = ((table.hand?.height ?? 0) + reserved.current) / size.height;
     const options = { fov: FOV, aspect: size.width / size.height, tilt: lean, covered };
     const { position, target } = fitArea(area, options);
     const c = controls.current;
@@ -163,13 +187,17 @@ function Scene({ home, field, tilt, color, surface, sea, light, children }: Pick
     void c?.setLookAt(...position.toArray(), ...target.toArray(), smooth);
   };
   const fitted = useRef({ width: 0, height: 0, hand: 0 });
+  const { inset } = useTableState();
   table.refit = () => {
     const { width, height, hand } = fitted.current;
-    const now = { width: size.width, height: size.height, hand: table.hand?.height ?? 0 };
+    const { inset } = table.getState();
+    const resized = size.width !== width || Math.abs(size.height - height) >= height * 0.15;
+    if (resized || inset > reserved.current + TRAY_SLACK) reserved.current = inset && Math.max(inset, TRAY_LEAST);
+    const now = { width: size.width, height: size.height, hand: (table.hand?.height ?? 0) + reserved.current };
     // A notice appearing above the table should not undo the player's own zooming.
     if (now.width === width && Math.abs(now.height - height) < height * 0.15 && Math.abs(now.hand - hand) < 40) return;
     fitted.current = now;
-    look(home(wide), false);
+    look(home(wide), !resized);
   };
   table.focus = (area) => look(area ?? home(wide), true);
 
@@ -188,7 +216,7 @@ function Scene({ home, field, tilt, color, surface, sea, light, children }: Pick
     c.touches.two = ACTION.TOUCH_DOLLY_ROTATE;
     c.touches.three = ACTION.TOUCH_ROTATE;
   }, []);
-  useEffect(() => table.refit(), [size.width, size.height]);
+  useEffect(() => table.refit(), [size.width, size.height, inset]);
   useEffect(() => {
     const canHover = matchMedia("(hover: hover)");
     const move = (event: PointerEvent) => {

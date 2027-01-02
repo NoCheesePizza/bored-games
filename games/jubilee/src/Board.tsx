@@ -196,6 +196,9 @@ const danger = (view: View): number[] => {
   const next = threat(view);
   return next?.id ? harmful(view.tiles, next.id, next.tile) : [];
 };
+/** Which of this season's calamity cards is next. There can be more than five, as some bring others. */
+const numberOf = ({ past, calamities }: View) => ({ number: past.length + 1, total: past.length + calamities.length });
+const countOf = (view: View) => `Calamity ${numberOf(view).number} of ${numberOf(view).total}`;
 /** What a calamity will do, with what was rolled for it. */
 function foretell(view: View, { id, direction, tile }: View["calamities"][number]): string {
   if (direction !== null) {
@@ -318,13 +321,14 @@ function Controls({ view, canAct, act, result, draft, setDraft, onChoose }: Prop
 
   const next = view.calamities.at(-1);
   if (next?.id) {
+    const count = countOf(view);
     const { name } = calamityOf(next.id);
     const text = [foretell(view, next), warning(forecast(view, null).eaten.length)].filter(Boolean).join(" ");
     const hurts = danger(view).includes(view.at);
     return (
       <Tray
         title={hurts ? "Get off this harmful tile!" : "Play a card, or stay"}
-        text={view.cover > 0 ? `${name} is next, but Sunshine and Rainbows keeps it away.` : `${name} is next: ${text}`}
+        text={view.cover > 0 ? `${count} is ${name}, but Sunshine and Rainbows keeps it away.` : `${count}, ${name}: ${text}`}
       >
         <Button kind={hurts ? "danger" : "primary"} icon={faPersonWalking} onClick={() => void act({ type: "stay" })}>
           Stay here
@@ -546,8 +550,8 @@ function Everything({ view, canAct, act, draft, setDraft, look }: Props & Local)
       {sign("used", "Used", "Used", "Cards you have played this year. You get them all back next year.")}
       {sign("past", "Past", "Past", "Calamities that are over.")}
       {sign("lasting", "Lasting", "Lasting", `Calamities that stay in effect until ${stormy ?? "the season"} ends.`)}
-      {shown && sign("next", view.cover > 0 ? "Will be ignored" : "Happens after your move", view.cover > 0 ? "Ignored" : "Next", view.cover > 0 ? "Sunshine and Rainbows keeps this calamity away." : "Play a card or stay where you are, and then this calamity happens.")}
-      {view.calamities.length > 1 && sign("later", `Still to come: ${view.calamities.length - 1}`, `To come: ${view.calamities.length - 1}`, `More calamities. The next one is shown after each turn, and ${season} ends after the last.`)}
+      {shown && sign("next", view.cover > 0 ? `${countOf(view)}: ignored` : `${countOf(view)}: after your move`, view.cover > 0 ? "Ignored" : `${numberOf(view).number} of ${numberOf(view).total}`, view.cover > 0 ? "Sunshine and Rainbows keeps this calamity away." : "Play a card or stay where you are, and then this calamity happens.")}
+      {view.calamities.length > 1 && sign("later", `Still face down: ${view.calamities.length - 1}`, `To come: ${view.calamities.length - 1}`, `The rest of the calamity cards that were drawn for this ${season}. The next one is turned over after each turn, and ${season} ends after the last.`)}
 
       <Pile
         count={view.used.length}

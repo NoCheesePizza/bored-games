@@ -42,7 +42,7 @@ export interface ThingProps {
   grab?: boolean;
   /** Only for fun: it can be picked up, and twirls when tapped unless there is an `onTap`, but no drop zone gets to see it. */
   toy?: boolean;
-  /** Twirls when tapped, and does what `onTap` says after that. */
+  /** Twirls when tapped. */
   twirls?: boolean;
   /** How long it takes to get to its next place. */
   seconds?: number;
@@ -82,11 +82,10 @@ export function Thing(props: ThingProps) {
   /** On its way from `from`, and the seconds left before it sets off. */
   const arriving = useRef<{ seconds: number; wait: number } | null>(null);
 
-  const spin = (then?: () => void) => {
+  const spin = () => {
     if (twirl.current < 1) return;
     twirl.current = 0;
     playSound("card");
-    if (then) setTimeout(then, TWIRL_SECONDS * 1000);
   };
 
   const hear = () => {
@@ -175,7 +174,7 @@ export function Thing(props: ThingProps) {
     item: { id, kind, data: props.data },
     grab,
     onRelease: release,
-    ...(props.twirls || (toy && !props.onTap) ? { onTap: () => spin(latest.current.onTap) } : props.onTap && { onTap: props.onTap }),
+    ...(props.twirls || (toy && !props.onTap) ? { onTap: spin } : props.onTap && { onTap: props.onTap }),
     ...(props.onMove && { onMove: props.onMove }),
   });
 

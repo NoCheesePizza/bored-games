@@ -89,11 +89,11 @@ export function FloatingCard({ id, face, back }: Pick<CloseUpProps, "id" | "face
     const delta = Math.min(frame, 0.05);
     const turn = table.turning;
     if (!turn.held) swingBack(turn, delta);
-    const height = closeUpHeight(size.width, size.height, cardWidth / CARD_HEIGHT);
+    const height = closeUpHeight(size.width, size.height - table.getState().inset, cardWidth / CARD_HEIGHT);
     // Never quite still, so that the light keeps playing over it.
     const sway = Math.sin(clock.elapsedTime * 1.1) * 0.05;
     const goal = facing(camera, size, {
-      x: size.width / 2, y: (size.height - BUTTONS) / 2 + 4, height, unitHeight: CARD_HEIGHT, depth: 1.4, lean: [turn.pitch + sway * 0.6, turn.yaw + sway],
+      x: size.width / 2, y: (size.height - table.getState().inset - BUTTONS) / 2 + 4, height, unitHeight: CARD_HEIGHT, depth: 1.4, lean: [turn.pitch + sway * 0.6, turn.yaw + sway],
     });
     progress.current = Math.min(1, progress.current + delta / RISE_SECONDS);
     const t = easeOut(progress.current);
@@ -118,7 +118,7 @@ export function FloatingCard({ id, face, back }: Pick<CloseUpProps, "id" | "face
 }
 
 const styles = {
-  screen: { position: "absolute", inset: 0, touchAction: "none", cursor: "grab", outline: "none" },
+  screen: { position: "absolute", inset: "0 0 var(--bg-tray-height, 0px)", touchAction: "none", cursor: "grab", outline: "none" },
   buttons: { position: "absolute", left: 8, right: 8, bottom: 12, justifyContent: "center", pointerEvents: "none" },
 } satisfies Record<string, CSSProperties>;
 

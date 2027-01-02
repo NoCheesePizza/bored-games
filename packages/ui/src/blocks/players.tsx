@@ -1,4 +1,4 @@
-import { faPlugCircleXmark, faRobot } from "@fortawesome/free-solid-svg-icons";
+import { faPlugCircleXmark, faRobot, faUser } from "@fortawesome/free-solid-svg-icons";
 import { markName, plainNames, splitNames } from "@bored/engine";
 import { Children, Fragment, useLayoutEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { Icon } from "./icon.js";
@@ -63,7 +63,7 @@ export function PlayerBadge({ player, active, children }: PlayerBadgeProps) {
   return (
     <span className={classes.filter(Boolean).join(" ")} style={{ "--player": player.color } as CSSProperties}>
       <PlayerTag player={player} />
-      {player.isMe && <small>you</small>}
+      {player.isMe && <Icon icon={faUser} label="you" />}
       {player.bot && <Icon icon={faRobot} label="bot" />}
       {!player.connected && <Icon icon={faPlugCircleXmark} label="offline" />}
       {children}

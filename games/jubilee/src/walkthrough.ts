@@ -103,8 +103,13 @@ export const walkthrough = defineWalkthrough({
       },
       lessons: [
         {
-          title: "Locusts!",
-          text: "Summer has five calamities, one after each turn. This one moves all locusts along the arrows. They eat every plant they fly over or land on. Red signs warn you, and change while you plan a walk.",
+          title: "Five calamity cards",
+          text: "Every summer starts by drawing these five cards. The first is face up, and it happens right after your turn. Then the next one is turned over, until all five are gone.",
+          focus: [1, 2, 3, 4, 5].map((number) => `calamity-${number}`),
+        },
+        {
+          title: "Card 1 of 5: locusts!",
+          text: "This one moves all locusts along the arrows. They eat every plant they fly over or land on. Red signs warn you, and change while you plan a walk.",
           focus: ["calamity-1", ...tiles(LOCUSTS)],
         },
         {
@@ -115,15 +120,15 @@ export const walkthrough = defineWalkthrough({
           hint: "Step on a locust along the way",
         },
         {
-          title: "Or stay put",
-          text: "You do not have to use a card. Staying where you are also ends your turn, and then the calamity happens. Press Stay here.",
+          title: "Card 2 of 5: or stay put",
+          text: "Card 1 is over, and card 2 was turned over. You do not have to walk every time: staying also ends your turn, and then this card happens. Press Stay here.",
           focus: ["calamity-2"],
           moves: [{ type: "stay" }],
           hint: "Save your card this time, and press Stay here",
         },
         {
-          title: "Three more to go",
-          text: "You would face the others the same way. Some last all summer, and one brings two more. After the last one, summer ends. Let's skip ahead to autumn, and say that your plants made it.",
+          title: "Cards 3, 4 and 5",
+          text: "The last three go the same way. Some last all summer, and one adds two more cards. Then summer ends. Let's skip ahead to autumn, and say that your plants made it.",
           focus: ["calamity-3", "calamity-4", "calamity-5"],
         },
       ],
@@ -168,12 +173,12 @@ export const walkthrough = defineWalkthrough({
       lessons: [
         {
           title: "Winter is here",
-          text: "Winter has five calamities too, sometimes more, and these hurt you instead of your plants. Losing all three hearts ends the game. We skipped ahead: you already made it through four.",
+          text: "Winter draws five calamity cards too, but these hurt you and not your plants. Without hearts, the game is over. We skipped ahead: four cards are over, and card 5 is face up.",
           focus: ["heart 0", "heart 1", "heart 2"],
         },
         {
-          title: "Find shelter",
-          text: "This is the fifth and last one. It strikes every tile with a red edge after your turn. Use a card to walk somewhere safe.",
+          title: "Card 5 of 5: find shelter",
+          text: "The last card. It strikes every tile with a red edge after your turn. Use a card to walk somewhere safe.",
           focus: ["calamity-5", ...tiles([MIDDLE, ...neighbours(MIDDLE)])],
           ...lesson(({ path }, view) => !harmful(view.tiles, "home", null).includes(path.at(-1)!)),
           hint: "You would still get hurt there. End on a tile without a red edge",

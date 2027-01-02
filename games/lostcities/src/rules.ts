@@ -134,7 +134,10 @@ export interface Score {
   paths: { color: Color; researcher: boolean; points: number }[];
   tiles: number;
   artifacts: number;
+  /** What counts at the end. */
   total: number;
+  /** The same, but it also says how far below zero they are. */
+  standing: number;
 }
 
 export function score(state: State, player: PlayerId): Score {
@@ -149,8 +152,9 @@ export function score(state: State, player: PlayerId): Score {
   const tiles = seat.points.reduce((sum, p) => sum + p.value, 0);
   const artifacts = ARTIFACT_TRACK[Math.min(seat.artifacts.length, ARTIFACT_TRACK.length - 1)]!;
   // Points are paid in tokens, so nobody can go below zero at either step.
-  const afterPaths = Math.max(0, tiles + paths.reduce((sum, p) => sum + p.points, 0));
-  return { paths, tiles, artifacts, total: Math.max(0, afterPaths + artifacts) };
+  const walked = tiles + paths.reduce((sum, p) => sum + p.points, 0);
+  const total = Math.max(0, Math.max(0, walked) + artifacts);
+  return { paths, tiles, artifacts, total, standing: total || walked + artifacts };
 }
 
 export const lastCrossing = (state: State) => state.lastCrossing ?? CROSSINGS_TO_END;

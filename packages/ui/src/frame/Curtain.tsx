@@ -59,11 +59,13 @@ export function CurtainText({ title, icon, rising = false }: CurtainLook & { ris
 }
 
 /** Covers a board until it has been drawn, so that players never look at an empty or frozen table. */
-export function Curtain({ heavy = false, title, icon, least = 0, children }: CurtainLook & {
+export function Curtain({ heavy = false, title, icon, least = 0, onUp, children }: CurtainLook & {
   /** Whether the board takes a while. Others just appear. */
   heavy?: boolean | undefined;
   /** How long it stays at least, in milliseconds, so that a title can be read. */
   least?: number;
+  /** Players can see the board now. Until then they cannot touch it either. */
+  onUp?: () => void;
   children: ReactNode;
 }) {
   const [stage, setStage] = useState<"waiting" | "making" | "rising" | "gone">(heavy ? "waiting" : "gone");
@@ -90,6 +92,10 @@ export function Curtain({ heavy = false, title, icon, least = 0, children }: Cur
     },
     [check],
   );
+  const isUp = stage === "rising" || stage === "gone";
+  useEffect(() => {
+    if (isUp) onUp?.();
+  }, [isUp]);
   useEffect(() => {
     if (stage === "gone") return;
     const [next, ms] = ({ waiting: ["making", HEAD_START_MS], making: ["rising", PATIENCE_MS], rising: ["gone", FADE_MS] } as const)[stage];
@@ -101,7 +107,9 @@ export function Curtain({ heavy = false, title, icon, least = 0, children }: Cur
     <CurtainContext value={hold}>
       {stage !== "waiting" && (
         <Suspense fallback={heavy ? null : <CurtainText title={title} icon={icon} />}>
-          <UpContext value={stage === "gone"}>{children}</UpContext>
+          <UpContext value={stage === "gone"}>
+            <div style={{ display: "contents" }} inert={!isUp}>{children}</div>
+          </UpContext>
           <Mounted
             onMount={() => {
               mounted.current = true;

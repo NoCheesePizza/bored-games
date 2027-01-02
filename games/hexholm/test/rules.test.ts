@@ -518,14 +518,14 @@ describe("trading", () => {
     give(b, { stone: 1 });
     act(a, { type: "offer", to: null, give: some({ wool: 1 }), want: some({ stone: 1 }) });
     const { id } = state.offer!;
-    expect(timers.has("answer")).toBe(true);
+    // Everyone can take their time.
+    expect(timers.size).toBe(0);
     expect(view(a).waiting).toEqual([b, c]);
     expect(hexholm.visibleActive!(state, a)).toEqual([a, b, c]);
     expect(() => act(c, { type: "answer", offer: id, yes: true })).toThrow("that many");
     expect(() => act(c, { type: "answer", offer: id - 1, yes: false })).toThrow("gone");
     act(c, { type: "answer", offer: id, yes: false });
     act(b, { type: "answer", offer: id, yes: true });
-    expect(timers.has("answer")).toBe(false);
     expect(() => act(a, { type: "trade", with: c, reply: state.replies[c]!.id })).toThrow("changed their mind");
     act(a, { type: "trade", with: b, reply: state.replies[b]!.id });
     expect(state.seats[a]!.goods).toEqual(some({ wool: 1, stone: 1 }));
@@ -571,14 +571,12 @@ describe("trading", () => {
     expect(() => act(a, { type: "offer", to: null, give: some({ wool: 2 }), want: some({ wool: 1 }) })).toThrow("same good");
   });
 
-  it("drops an offer that cannot be kept any more, and takes silence for a no", () => {
-    const { state, a, b, c, give, act, timer } = empty();
+  it("drops an offer that cannot be kept any more", () => {
+    const { state, a, b, give, act } = empty();
     give(a, { wool: 1, grain: 1, stone: 1 });
     give(b, { clay: 1 });
     act(a, { type: "offer", to: null, give: some({ wool: 1 }), want: some({ clay: 1 }) });
     act(b, { type: "answer", offer: state.offer!.id, yes: false });
-    timer("answer");
-    expect(state.replies[c]!.kind).toBe("no");
     act(b, { type: "answer", offer: state.offer!.id, yes: true });
     act(a, { type: "buy" });
     expect([state.offer, state.replies]).toEqual([null, {}]);

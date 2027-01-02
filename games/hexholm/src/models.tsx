@@ -26,7 +26,7 @@ function makeRoof(width: number, depth: number, height: number): BufferGeometry 
   geometry.computeVertexNormals();
   return geometry;
 }
-const ROOFS = { house: makeRoof(0.3, 0.34, 0.15), hall: makeRoof(0.34, 0.32, 0.16), tower: makeRoof(0.22, 0.22, 0.17) };
+const ROOFS = { house: makeRoof(0.3, 0.34, 0.15), hall: makeRoof(0.29, 0.31, 0.16), tower: makeRoof(0.22, 0.22, 0.17) };
 
 const Painted = ({ color, flat = false }: { color: string; flat?: boolean }) => <meshStandardMaterial color={color} roughness={0.55} flatShading={flat} />;
 const Roof = ({ shape, color, position }: { shape: keyof typeof ROOFS; color: string; position: Vec3 }) => (
@@ -46,8 +46,8 @@ const WALL = "#fff6e2";
 const RIM = "#1d1713";
 /** Stronger than the colour of somebody's name, which has to be easy to read. */
 const vivid = (color: string) => `#${new Color(color).offsetHSL(0, 0.25, -0.1).getHexString()}`;
-/** How large each piece is on a tile that is 1 from its middle to its corners. */
-export const ON_BOARD: Record<Piece, number> = { road: 1.04, village: 1.42, town: 1.6 };
+/** How large each piece is on a tile that is 1 from its middle to its corners. Three roads can meet at a house without touching it. */
+export const ON_BOARD: Record<Piece, number> = { road: 1, village: 1.08, town: 1.08 };
 
 /** A piece in a player's colour. Roads lie along the x axis. */
 export const Model = memo(({ what, color: plain, scale = 1 }: { what: Piece; color: string; scale?: number }) => {
@@ -56,15 +56,15 @@ export const Model = memo(({ what, color: plain, scale = 1 }: { what: Piece; col
   <group scale={scale}>
     {what === "road" ? (
       <>
-        <Box size={[0.6, 0.06, 0.2]} position={[0, 0.03, 0]} color={RIM} />
-        <Box size={[0.56, 0.11, 0.145]} position={[0, 0.055, 0]} color={color} />
-        {[-0.2, 0, 0.2].map((x) => (
-          <Box key={x} size={[0.035, 0.012, 0.145]} position={[x, 0.112, 0]} color={WALL} />
+        <Box size={[0.5, 0.06, 0.18]} position={[0, 0.03, 0]} color={RIM} />
+        <Box size={[0.46, 0.11, 0.13]} position={[0, 0.055, 0]} color={color} />
+        {[-0.16, 0, 0.16].map((x) => (
+          <Box key={x} size={[0.035, 0.012, 0.13]} position={[x, 0.112, 0]} color={WALL} />
         ))}
       </>
     ) : what === "village" ? (
       <>
-        <Box size={[0.33, 0.04, 0.38]} position={[0, 0.02, 0]} color={RIM} />
+        <Box size={[0.33, 0.04, 0.36]} position={[0, 0.02, 0]} color={RIM} />
         <Box size={[0.25, 0.17, 0.3]} position={[0, 0.085, 0]} color={WALL} />
         <Roof shape="house" color={color} position={[0, 0.165, 0]} />
         <Box size={[0.075, 0.11, 0.012]} position={[0, 0.055, 0.153]} color={DOOR} />
@@ -72,14 +72,14 @@ export const Model = memo(({ what, color: plain, scale = 1 }: { what: Piece; col
       </>
     ) : (
       <>
-        <Box size={[0.58, 0.04, 0.38]} position={[0.015, 0.02, 0.01]} color={RIM} />
-        <Box size={[0.3, 0.24, 0.28]} position={[0.11, 0.12, 0.02]} color={WALL} />
-        <Roof shape="hall" color={color} position={[0.11, 0.235, 0.02]} />
-        <Box size={[0.19, 0.54, 0.19]} position={[-0.14, 0.27, -0.02]} color={WALL} />
-        <Roof shape="tower" color={color} position={[-0.14, 0.535, -0.02]} />
-        <Box size={[0.38, 0.05, 0.3]} position={[0.03, 0.03, 0.02]} color={color} />
-        <Box size={[0.085, 0.13, 0.012]} position={[0.11, 0.07, 0.166]} color={DOOR} />
-        <Box size={[0.05, 0.07, 0.012]} position={[-0.14, 0.42, 0.078]} color={DOOR} />
+        <Box size={[0.48, 0.04, 0.36]} position={[0, 0.02, 0]} color={RIM} />
+        <Box size={[0.25, 0.24, 0.27]} position={[0.095, 0.12, 0.015]} color={WALL} />
+        <Roof shape="hall" color={color} position={[0.095, 0.235, 0.015]} />
+        <Box size={[0.19, 0.54, 0.19]} position={[-0.12, 0.27, -0.02]} color={WALL} />
+        <Roof shape="tower" color={color} position={[-0.12, 0.535, -0.02]} />
+        <Box size={[0.42, 0.05, 0.3]} position={[0, 0.03, 0]} color={color} />
+        <Box size={[0.085, 0.13, 0.012]} position={[0.095, 0.07, 0.156]} color={DOOR} />
+        <Box size={[0.05, 0.07, 0.012]} position={[-0.12, 0.42, 0.078]} color={DOOR} />
       </>
     )}
   </group>
@@ -88,7 +88,7 @@ export const Model = memo(({ what, color: plain, scale = 1 }: { what: Piece; col
 
 /** How much room a piece of this size takes up. */
 export const solidOf = (what: Piece, scale: number): { size: Vec3 } => {
-  const [x, y, z] = what === "road" ? [0.6, 0.12, 0.2] : what === "village" ? [0.33, 0.31, 0.38] : [0.56, 0.7, 0.36];
+  const [x, y, z] = what === "road" ? [0.5, 0.12, 0.18] : what === "village" ? [0.33, 0.31, 0.36] : [0.48, 0.7, 0.36];
   return { size: [x * scale, y * scale, z * scale] };
 };
 export const BANDIT = { radius: 0.19, height: 0.55, scale: 1.35 };

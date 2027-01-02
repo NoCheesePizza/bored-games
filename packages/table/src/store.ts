@@ -60,6 +60,8 @@ export interface TableState {
   closeUp: string | null;
   /** Opened from a question mark. */
   note: Note | null;
+  /** How much the tray covers at the bottom, in pixels. The hand stands on top of it. */
+  inset: number;
   /** A card that the player tapped to read it, where the game has nothing to add. */
   inspected: { id: string; face: Face; back?: Face } | null;
 }
@@ -123,7 +125,7 @@ export class TableStore {
   readonly #poses = new Map<string, Pose & { at: number }>();
   readonly #listeners = new Set<() => void>();
   readonly #raycaster = new Raycaster();
-  #state: TableState = { active: null, dragging: false, over: null, reason: null, hovered: null, closeUp: null, note: null, inspected: null };
+  #state: TableState = { active: null, dragging: false, over: null, reason: null, hovered: null, closeUp: null, note: null, inspected: null, inset: 0 };
 
   onSplash(listener: (splash: Splash) => void): () => void {
     this.#splashed.add(listener);
@@ -203,7 +205,7 @@ export class TableStore {
     return point ?? new Vector3();
   }
 
-  inHand = (pointer: Pointer) => !!this.hand && pointer.y > this.element.clientHeight - this.hand.height;
+  inHand = (pointer: Pointer) => !!this.hand && pointer.y > this.element.clientHeight - this.getState().inset - this.hand.height;
   heldPosition = (pointer: Pointer) => this.project(pointer, LIFT);
 
   /** The best zone under the pointer. Ones that accept the item come first. */

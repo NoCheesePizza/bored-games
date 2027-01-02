@@ -65,7 +65,7 @@ function PlainCard({ face, back, shadow, tag, wait = 0, kind = "card", ...thing 
 
 /**
  * One card on the table. It hops a little under the mouse. A tap shows a card that lies face up from close by, and
- * twirls one that is face down. `onTap` does something else, after the twirl.
+ * twirls one that is face down. `onTap` does something else instead.
  */
 export function CardThing(card: CardThingProps) {
   const { id, position = [0, 0, 0], rotation = [0, 0, 0], scale = 1 } = card;
@@ -98,7 +98,7 @@ export function CardThing(card: CardThingProps) {
   const taps = {
     // Any card can be played with.
     toy: card.toy ?? !card.grab,
-    ...(hidden ? { twirls: true } : !card.onTap && (card.toy || !card.grab) && { onTap: () => table.set({ inspected: { id, face: card.face!, ...(card.back && { back: card.back }) } }) }),
+    ...(hidden && !card.onTap ? { twirls: true } : !card.onTap && (card.toy || !card.grab) && { onTap: () => table.set({ inspected: { id, face: card.face!, ...(card.back && { back: card.back }) } }) }),
   };
   if (!hovered) return <PlainCard {...taps} {...card} {...moving} toy={taps.toy} />;
   return <PlainCard {...taps} {...card} {...moving} toy={taps.toy} position={[x, y + HOP * scale, z]} scale={scale * 1.08} />;
@@ -141,7 +141,7 @@ const MAKE_WAY = 0.3;
  */
 export function Hand({ cards, back, kind = "card", accepts, onDrop, onTap }: HandProps) {
   const table = useTable();
-  const { active, dragging, hovered } = useTableState();
+  const { active, dragging, hovered, inset } = useTableState();
   const size = useThree((s) => s.size);
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
   const cardWidth = useCardWidth();
@@ -150,6 +150,7 @@ export function Hand({ cards, back, kind = "card", accepts, onDrop, onTap }: Han
   const focus = useLessonFocus();
   const waitOf = useDealt(cards.map((c) => c.id));
   const layout = handLayout(size.width, size.height, ids.length, cardWidth / CARD_HEIGHT);
+  const bottom = size.height - inset;
 
   /** How much of a card the next one leaves in view. */
   const showing = (layout.spacing / layout.cardHeight) * CARD_HEIGHT;
@@ -182,7 +183,7 @@ export function Hand({ cards, back, kind = "card", accepts, onDrop, onTap }: Han
       accepts,
       onDrop,
       reach: (pointer) => (table.inHand(pointer) ? 0 : null),
-      restingPose: () => inFront(size.width - layout.spacing, size.height - layout.cardHeight / 2, 0),
+      restingPose: () => inFront(size.width - layout.spacing, bottom - layout.cardHeight / 2, 0),
     });
     return () => void table.zones.delete("hand");
   });
@@ -199,11 +200,11 @@ export function Hand({ cards, back, kind = "card", accepts, onDrop, onTap }: Han
   const flicked = lifted !== before.current;
   const wide = (layout.cardHeight * cardWidth) / CARD_HEIGHT;
 
-  /** The card under the mouse, standing on the bottom of the screen. */
+  /** The card under the mouse, standing on the tray. */
   const reading = (x: number) => (): Pose => {
-    const height = Math.max(readingHeight(size.height), layout.cardHeight * 1.1);
+    const height = Math.max(readingHeight(bottom), layout.cardHeight * 1.1);
     const width = (height * cardWidth) / CARD_HEIGHT;
-    const middle = { x: keepInside(x, width, 6, size.width - 6), y: size.height - height / 2 - 4 };
+    const middle = { x: keepInside(x, width, 6, size.width - 6), y: bottom - height / 2 - 4 };
     return facing(camera, size, { ...middle, height, unitHeight: CARD_HEIGHT, depth: 0.6, lean: leanTo(table.mouse, middle, width, height) });
   };
 
@@ -237,11 +238,11 @@ export function Hand({ cards, back, kind = "card", accepts, onDrop, onTap }: Han
         spring={flicked}
         // Runs along the hand like a riffle.
         shake={{ key: lifted >= 0 && Math.abs(apart) <= 3 ? ids[lifted]! : null, strength: SHAKE / (1 + Math.abs(apart)), delay: Math.abs(apart) * 0.035 }}
-        poseKey={[i, ids.length, picked, size.width, size.height, i === lifted ? "read" : aside.toFixed(), lift > 0].join()}
+        poseKey={[i, ids.length, picked, size.width, bottom, i === lifted ? "read" : aside.toFixed(), lift > 0].join()}
         pose={i === lifted ? reading(x) : () =>
           inFront(
             x + aside,
-            size.height - layout.cardHeight * 0.5 + drop - lift,
+            bottom - layout.cardHeight * 0.5 + drop - lift,
             -side * 0.018,
             i * 0.02,
           )

@@ -139,7 +139,8 @@ export class Room {
    * nothing, if the save does not work with the current rules.
    */
   load(save: RoomSave, definition: GameDefinition, stoppedAt: number): void {
-    const config = definition.config.parse(save.config);
+    // A save from before a setting was added gets the usual value for it.
+    const config = definition.config.parse({ ...(definition.defaultConfig as object), ...(save.config as object) });
     const session = save.session && this.#restoreSession(definition, save.session, Math.max(stoppedAt, save.savedAt));
 
     // Going back to an earlier point of this same game is on purpose, so newer saves should not undo it.

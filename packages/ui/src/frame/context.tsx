@@ -61,6 +61,8 @@ export interface Setting<Config = any> {
   options?: { value: string | number; label: string }[];
   /** For a whole number: the lowest and highest, which can depend on how many are playing. */
   range?: (players: number) => [lowest: number, highest: number];
+  /** Leaves it out while it changes nothing, because of another setting. */
+  shown?: (config: Config) => boolean;
   /** Any number of the options can be on. The value is a list of them. */
   many?: boolean;
 }

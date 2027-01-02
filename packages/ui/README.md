@@ -17,7 +17,7 @@ Check here before building something for a game. How to add to it is in [AGENTS.
 | `PlayerTags` | The names of everyone in a room or saved game that is not open. |
 | `Timer` | Time left on a named timer. The frame already shows every timer in the bar. |
 | `Prompt` | Telling a player what to do now, with buttons for their choices. |
-| `Tray` | The same, in a strip of a fixed height under a table. For games where something is always being asked. On phones it fits two lines and a row of buttons, so keep the title and text under 110 characters together. Longer ones cover a little of the table. |
+| `Tray` | The same, in a strip under a table. The strip is as tall as its words and lies over the table, which stays still while the hand slides up and down. With nothing to say it is gone, so leave everything out when the table already shows it. For games where something is always being asked. On phones it fits two lines and a row of buttons, so keep the title and text under 110 characters together. Much longer ones make the table zoom out. |
 | `PictureGrid` | Pictures to look through or choose from, such as a pile of cards. Give them `text` if their small print matters. |
 | `Picture` | One picture as large as fits. |
 | `ScoreTable` | Where everyone's points came from. Use it in a game's `Summary`. |

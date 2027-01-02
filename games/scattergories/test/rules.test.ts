@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { problem, type Sheet } from "../src/answers.js";
 import { CATEGORIES, WORDS } from "../src/bank.js";
 import { categoriesInPlay } from "../src/pool.js";
-import { scattergories, type Action, type Config } from "../src/rules.js";
+import { scattergories, taskOf, type Action, type Config } from "../src/rules.js";
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
@@ -169,7 +169,7 @@ it("changes the task every third game, and does not bring a letter straight back
     remembered = [...remembered, ...game.remember];
     return view().sheet;
   });
-  expect(sheets.slice(0, 4).map((s) => s.task)).toEqual(["inside", "starts", "starts", "inside"]);
+  expect(sheets.slice(0, 4).map((s) => s.task)).toEqual(["starts", "starts", "inside", "starts"]);
   for (let i = 0; i + 7 <= 12; ++i) expect(new Set(sheets.slice(i, i + 7).map((s) => s.letter)).size).toBe(7);
   expect(new Set(sheets.flatMap((s) => s.questions)).size).toBe(24);
 });
@@ -282,4 +282,12 @@ it("gives the whole team its points, and lets only other teams vote", () => {
 
 it("needs at least two teams", () => {
   expect(() => inTeams({ a: 1, b: 1 })).toThrow("at least two");
+});
+
+it("takes turns between the two rules as the host says, starting with the letter first", () => {
+  const rounds = (mix: Config["mix"]) => Array.from({ length: 6 }, (_, round) => taskOf(mix, round)[0]).join("");
+  expect([rounds("2:1"), rounds("1:1"), rounds("1:2"), rounds("5:1")]).toEqual(["ssissi", "sisisi", "siisii", "sssssi"]);
+  for (const rule of ["starts", "inside"] as const) {
+    for (const round of [0, 1, 2, 3]) expect(begin({ rule }, [], ["a", "b"], round).view("a").sheet.task).toBe(rule);
+  }
 });

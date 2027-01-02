@@ -546,7 +546,7 @@ function Everything(props: Props & Local) {
       {GOODS.map((good, i) => (
         <group key={good}>
           <Pile count={Math.ceil(view.supply[good] / 2)} position={layout.supply(i)} scale={layout.supplyScale} top={{ id: `supply-${good}`, face: goodFace(good) }} back={GOODS_BACK} toy />
-          <Label text={`${view.supply[good]}`} width={0.5} height={0.24} color={INK} background={PAPER} position={plus(layout.supply(i), [0, 0.02, (CARD_HEIGHT * layout.supplyScale) / 2 + 0.17])} />
+          <Label text={`${view.supply[good]}`} width={0.5} height={0.24} color={INK} tag={PAPER} position={plus(layout.supply(i), [0, 0.02, (CARD_HEIGHT * layout.supplyScale) / 2 + 0.17])} />
         </group>
       ))}
       <DropZone
@@ -696,7 +696,7 @@ function Seat({ view, id, info, place, layout, me }: Props & { id: string; info:
         scale={inSeat.cardScale}
         arriving={{ from: "deck" }}
       />
-      {goods > 0 && <Label text={`${goods}`} width={0.42} height={0.24} color={INK} background={PAPER} position={at([0.32, 0.03, 0.47])} />}
+      {goods > 0 && <Label text={`${goods}`} width={0.42} height={0.24} color={INK} tag={PAPER} position={at([0.32, 0.03, 0.47])} />}
       {says && !offering && (
         <Label text={says} width={Math.min(SEAT.width, 0.6 + says.length * 0.12)} height={0.34} radius={0.17} color={INK} background={reply?.kind === "yes" ? "#bfe8a8" : reply?.kind === "no" ? "#e9b3a8" : "#ffe28a"} position={at([0, 0.3, 0.42])} />
       )}

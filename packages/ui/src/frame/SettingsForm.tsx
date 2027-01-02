@@ -3,7 +3,7 @@ import type { Setting, SettingsProps } from "./context.js";
 
 /** Draws a game's list of settings. Add new kinds of setting here, not in a game. */
 export function SettingsForm({ settings, config, disabled, onChange, players = 0 }: SettingsProps & { settings: Setting[]; players?: number }) {
-  const rows = settings.map(({ key, label, help, options: choices, range, many }) => {
+  const rows = settings.filter(({ shown }) => shown?.(config) ?? true).map(({ key, label, help, options: choices, range, many }) => {
     const [lowest, highest] = range?.(players) ?? [0, 0];
     const options = range
       ? Array.from({ length: highest - lowest + 1 }, (_, i) => ({ value: lowest + i, label: String(lowest + i) }))
