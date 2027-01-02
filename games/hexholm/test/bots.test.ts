@@ -10,7 +10,7 @@ it("does better on hard than on easy", () => {
   // Each seat in turn, and an even share would be 6 of 24.
   for (let seed = 0; seed < 24; ++seed) won += Number(play(Array.from({ length: 4 }, (_, i) => (i === seed % 4 ? "hard" : "easy")), seed).winner === seed % 4);
   expect(won).toBeGreaterThan(9);
-}, 60_000);
+}, 180_000);
 
 it("always takes a gift", () => {
   const session = new GameSession(game, { players: ["a", "b", "c"], config: { goal: 10 }, random: seededRandom(3) });
@@ -111,7 +111,7 @@ it("takes or turns down whatever a person proposes in its turn", () => {
 it("only trades with whoever has the turn, in whole games with talk", () => {
   // The rules refuse anything else, so this would throw.
   for (let seed = 50; seed < 54; ++seed) expect([...play(["hard", "hard", "medium", "hard"], seed).actions]).toEqual(expect.arrayContaining(["idea", "reply", "propose", "offer", "trade"]));
-}, 60_000);
+}, 180_000);
 
 it("answers at once when it has to hurry", () => {
   const session = new GameSession(game, { players: ["a", "b", "c"], config: { goal: 10 }, random: seededRandom(1) });

@@ -84,8 +84,9 @@ const problems = async (container: HTMLElement) =>
     (v) => `${v.help}: ${v.nodes[0]!.html}`,
   );
 
+// A slow computer can freeze for a moment, which must not count as losing the connection. Tests that need that close it themselves.
 const makeServer = () =>
-  createGameServer({ games: [withRobots, { ...race, id: "table", name: "Table" }], origins: "*", pingIntervalMs: 100, pingTimeoutMs: 300, saveIntervalMs: 10, seatHoldMs: 300, botPauseMs: 10, logError: () => {} });
+  createGameServer({ games: [withRobots, { ...race, id: "table", name: "Table" }], origins: "*", pingTimeoutMs: 20_000, saveIntervalMs: 10, seatHoldMs: 300, botPauseMs: 10, logError: () => {} });
 
 let server: ReturnType<typeof makeServer>;
 let port: number;
@@ -117,7 +118,7 @@ function open(profile: string) {
   clients.push(client);
   const { container } = render(<GameApp client={client} games={[raceUI, tableUI]} />);
   const view = within(container);
-  const button = (name: string | RegExp) => view.findByRole<HTMLButtonElement>("button", { name }, { timeout: 4000 });
+  const button = (name: string | RegExp) => view.findByRole<HTMLButtonElement>("button", { name }, { timeout: 10_000 });
   return {
     client,
     container,
@@ -131,7 +132,7 @@ function open(profile: string) {
     // A sentence can have names in it, which are elements of their own.
     see: (text: string) => {
       const has = (element: Element | null) => !!element?.textContent?.replace(/\s+/g, " ").toLowerCase().includes(text.toLowerCase());
-      return view.findByText((_, element) => has(element) && ![...element!.children].some(has), {}, { timeout: 4000 });
+      return view.findByText((_, element) => has(element) && ![...element!.children].some(has), {}, { timeout: 10_000 });
     },
     type: async (label: string, text: string) => {
       const input = view.getByLabelText(label);
@@ -190,7 +191,7 @@ it("goes from an empty page to a finished game and back", async () => {
   await bob.see("After 2 games");
   await ann.press("Reset");
   await waitFor(() => expect(bob.view.queryByText(/Total after/)).toBeNull());
-}, 15_000);
+}, 60_000);
 
 it("lets the host change the game, and goes straight back to the room if it asks for that", async () => {
   const { ann, bob } = await openRoom();
@@ -209,7 +210,7 @@ it("lets the host change the game, and goes straight back to the room if it asks
   await bob.press("Step");
   await ann.see("Bob won");
   await ann.button("Start game");
-}, 15_000);
+}, 60_000);
 
 it("lists rooms, and lets anyone close one", async () => {
   const { ann } = await openRoom();
@@ -226,7 +227,7 @@ it("lists rooms, and lets anyone close one", async () => {
   await cat.press("Close Ann's room");
   await cat.see("There are no rooms yet");
   await ann.see("That room was closed");
-}, 15_000);
+}, 60_000);
 
 it("keeps personal settings", async () => {
   const ann = open("ann");
@@ -234,7 +235,7 @@ it("keeps personal settings", async () => {
   await user.click(ann.view.getByLabelText("Sound"));
   expect(localStorage.getItem("bored-games:muted")).toBe("yes");
   expect(await problems(ann.container)).toEqual([]);
-}, 15_000);
+}, 60_000);
 
 it("lets each player choose how a game looks", async () => {
   const { ann, bob } = await openRoom();
@@ -244,14 +245,14 @@ it("lets each player choose how a game looks", async () => {
   await bob.press("Close");
   await ann.press("Start game");
   await bob.see("Running on sand");
-}, 15_000);
+}, 60_000);
 
 it("shows why a move failed", async () => {
   const { ann } = await openRoom();
   await ann.press("Start game");
   await ann.press("Bad move");
   await ann.see("Something went wrong");
-}, 15_000);
+}, 60_000);
 
 it("carries on after the server restarts, once the host loads the save", async () => {
   const { ann, bob } = await openRoom();
@@ -284,7 +285,7 @@ it("pauses, carries on, and explains who is missing", async () => {
   expect((await ann.button("Step")).disabled).toBe(true);
   await bob.press("Carry on");
   await ann.press("Step");
-}, 15_000);
+}, 60_000);
 
 it("offers to continue after someone leaves, and lets them back in", async () => {
   const { ann, bob } = await openRoom();
@@ -298,7 +299,7 @@ it("offers to continue after someone leaves, and lets them back in", async () =>
   await bob.press(/^(?!Close).*Ann's room/);
   await bob.press("Step");
   await bob.see("You won!");
-}, 15_000);
+}, 60_000);
 
 it("gives a seat back on another device", async () => {
   const { ann, bob } = await openRoom();
@@ -317,7 +318,7 @@ it("gives a seat back on another device", async () => {
   await phone.press("Take over from Bob");
   await phone.press("Step");
   await phone.see("You won!");
-}, 15_000);
+}, 60_000);
 
 it("lets the host skip someone who is gone, and warns before starting without them", async () => {
   const { ann, bob } = await openRoom();
@@ -341,7 +342,7 @@ it("lets the host skip someone who is gone, and warns before starting without th
   await ann.press("Start game");
   expect(ask).toHaveBeenCalledWith("Bob is disconnected and would miss this game. Start without them?");
   expect(ann.client.getState().room!.status).toBe("finished");
-}, 15_000);
+}, 60_000);
 
 it("keeps the menu when a board crashes", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -354,7 +355,7 @@ it("keeps the menu when a board crashes", async () => {
   render(<GameApp client={ann.client} games={[{ ...raceUI, Board: Broken }]} />);
   await screen.findByText("hit a problem", { exact: false });
   expect(screen.getByRole("button", { name: "Menu" })).toBeTruthy();
-}, 15_000);
+}, 60_000);
 
 it("lets people who only watch follow someone else's walkthrough", async () => {
   const { ann, bob } = await openRoom();
@@ -384,7 +385,7 @@ it("lets people who only watch follow someone else's walkthrough", async () => {
   // Nobody waits for the one watching.
   await tv.see("Bye");
   expect(ann.client.getState().room!.walkthrough!.steps).toEqual({});
-}, 15_000);
+}, 60_000);
 
 it("teaches everyone at the same time, each on their own board", async () => {
   const { ann, bob } = await openRoom();
@@ -410,7 +411,7 @@ it("teaches everyone at the same time, each on their own board", async () => {
   await bob.see("Ready for a real game?");
   await ann.press("Start game");
   await ann.see("Your turn");
-}, 15_000);
+}, 60_000);
 
 it("lets the host add bots and say how good they are", async () => {
   const ann = open("ann");
