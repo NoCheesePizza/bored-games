@@ -76,7 +76,7 @@ export const walkthrough = defineWalkthrough({
         },
         {
           title: "Lanterns settle ties",
-          text: "Wren played a Dragon too, and Wren's lantern hangs further left, so Wren went first. New lanterns come up every round. Take the rice terrace: each one you have makes the next worth 2 more.",
+          text: "Wren played a Dragon too, and Wren's lantern hangs higher, so Wren went first. New lanterns come up every round. Take the rice terrace: each one you have makes the next worth 2 more.",
           first: [take(WREN, "peak-0")],
           focus: ["terrace-1"],
           moves: [{ type: "take", land: "terrace-1" }],

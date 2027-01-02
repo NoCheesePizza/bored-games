@@ -62,7 +62,7 @@ export const nianUI = defineGameUI<View, Action, Config>({
       </p>
       <p>
         <strong>Choose an animal</strong> in secret, and everyone reveals theirs together. The lowest number goes first.
-        If two are the same, the lantern further to the left goes first.
+        If two are the same, the lantern that hangs higher goes first.
       </p>
       <p>
         <strong>On your turn</strong>, your animal uses its power, even if that is bad for you. Then take a land from

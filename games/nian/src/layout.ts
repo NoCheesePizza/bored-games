@@ -6,11 +6,11 @@ const WIDTH = 8.4;
 const PITCH = 1.38;
 /** From one row of lands to the next, with its sign. */
 const ROW = 2.16;
-const RIVER = 2.3;
+const RIVER = 2.05;
 const PLATE = 0.58;
 const GAP = 0.25;
-/** Room behind the river, which the lanterns hang in front of. */
-const HIGH = 0.42;
+/** Room behind the river for the heads of the animals. */
+const HIGH = 0.22;
 
 /** How large cards are in a realm of size 1. */
 const LAND_SCALE = 0.8;
@@ -88,28 +88,29 @@ export function makeLayout(wide: boolean, players: number, watching = false) {
   /** The deck is beside the lands. */
   const column = (index: number) => (index - players / 2) * PITCH;
   const spread = WIDTH / players;
+  const lanternPitch = Math.min(0.5, (CARD_HEIGHT - 0.04) / players);
+  const lanternTop = nearRow + 0.08 - ((players - 1) / 2) * lanternPitch;
   return {
     wide,
     rows,
     river: { position: [0, 0, RIVER / 2] as Vec3, size: [WIDTH + 0.2, RIVER - 0.1] as [number, number] },
-    /** Where lanterns hang, first to last. */
-    lantern: (place: number): Vec3 => [(place - (players - 1) / 2) * Math.min(1.25, spread), 1.05, 0.48],
-    lanternLabel: [-WIDTH / 2 + 0.78, 0.05, 0.26] as Vec3,
-    posts: [-1, 1].map((side): Vec3 => [side * (((players - 1) / 2) * Math.min(1.25, spread) + 0.75), 0, 0.28]),
+    /** The lanterns hang from top to bottom in the free place below the deck, first to last. */
+    lantern: (place: number): Vec3 => [column(players), 0.2, lanternTop + place * lanternPitch],
+    lanternSize: lanternPitch / 2,
+    lanternLabel: [column(players), 0.03, nearRow - CARD_HEIGHT / 2 - 0.19] as Vec3,
     /** Where the animals stand, first to last. Whoever had their turn is on the other bank. */
-    step: (place: number, done: boolean): Vec3 => [(place - (players - 1) / 2) * Math.min(1.9, spread), 0.1, done ? 1.5 : 1.72],
-    stone: (place: number): Vec3 => [(place - (players - 1) / 2) * Math.min(1.9, spread), 0.02, 1.72],
+    step: (place: number, done: boolean): Vec3 => [(place - (players - 1) / 2) * Math.min(1.9, spread), 0.22, done ? 1.16 : 1.38],
+    stone: (place: number): Vec3 => [(place - (players - 1) / 2) * Math.min(1.9, spread), 0, 1.38],
     near: (index: number): Vec3 => [column(index), 0.03, nearRow],
     far: (index: number): Vec3 => [column(index), 0.03, farRow],
     nearLabel: [-0.7, 0.03, nearRow - CARD_HEIGHT / 2 - 0.19] as Vec3,
     farLabel: [-0.7, 0.03, farRow - CARD_HEIGHT / 2 - 0.19] as Vec3,
     deck: [column(players), 0.01, farRow] as Vec3,
-    deckLabel: [column(players), 0.03, farRow - CARD_HEIGHT / 2 - 0.19] as Vec3,
-    roundLabel: [column(players), 0.03, nearRow] as Vec3,
+    deckLabel: [column(players), 0.03, farRow - CARD_HEIGHT / 2 - 0.29] as Vec3,
     slot: [CARD_WIDTH, CARD_HEIGHT] as [number, number],
     realms,
-    // Lanterns hang high, and on a tall screen the button that resets the view covers the far right corner.
-    home: around([{ ...table, far: table.far - otherDeep * rows - (wide ? 0.75 : HIGH + 0.4) }, ...realms.map(({ area }) => area)], 0.12),
+    // On a tall screen, the button that resets the view covers the far right corner.
+    home: around([{ ...table, far: table.far - otherDeep * rows - (wide ? 0.3 : HIGH + 0.4) }, ...realms.map(({ area }) => area)], 0.12),
   };
 }
 export type Layout = ReturnType<typeof makeLayout>;

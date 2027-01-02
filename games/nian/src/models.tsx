@@ -2,25 +2,26 @@ import { Lamp, printIcon, printText, Slab, useFace, type Face, type Vec3 } from 
 import type { IconDefinition } from "@fortawesome/free-solid-svg-icons";
 import { useFrame } from "@react-three/fiber";
 import { memo, useMemo, useRef, type ReactNode } from "react";
-import { AdditiveBlending, CatmullRomCurve3, Color, RepeatWrapping, TubeGeometry, Vector3, type Group } from "three";
+import { CatmullRomCurve3, Color, CylinderGeometry, ExtrudeGeometry, Shape, TubeGeometry, Vector3, type Group } from "three";
 import { GOLD, RED } from "./look.js";
 import { numberOf, type Animal } from "./rules.js";
 
-const Paint = ({ color }: { color: string }) => <meshStandardMaterial color={color} roughness={0.6} />;
+/** Folded paper: every surface is flat, and catches the light in its own way. */
+const Paint = ({ color }: { color: string }) => <meshStandardMaterial color={color} roughness={0.95} flatShading />;
 const Ball = ({ at, size, color, turn = [0, 0, 0] }: { at: Vec3; size: Vec3; color: string; turn?: Vec3 }) => (
   <mesh position={at} scale={size} rotation={turn} castShadow>
-    <sphereGeometry args={[1, 18, 14]} />
+    <sphereGeometry args={[1.1, 6, 4]} />
     <Paint color={color} />
   </mesh>
 );
 const Cone = ({ at, size, color, turn = [0, 0, 0] }: { at: Vec3; size: [radius: number, height: number]; color: string; turn?: Vec3 }) => (
   <mesh position={at} rotation={turn} castShadow>
-    <coneGeometry args={[...size, 12]} />
+    <coneGeometry args={[size[0] * 1.15, size[1], 4]} />
     <Paint color={color} />
   </mesh>
 );
 function Rope({ points, width, color }: { points: Vec3[]; width: number; color: string }) {
-  const shape = useMemo(() => new TubeGeometry(new CatmullRomCurve3(points.map((p) => new Vector3(...p))), 28, width, 8), []);
+  const shape = useMemo(() => new TubeGeometry(new CatmullRomCurve3(points.map((p) => new Vector3(...p))), points.length * 3, width * 1.15, 4), []);
   return (
     <mesh geometry={shape} castShadow>
       <Paint color={color} />
@@ -29,7 +30,7 @@ function Rope({ points, width, color }: { points: Vec3[]; width: number; color: 
 }
 const Pair = ({ children }: { children: (side: 1 | -1) => ReactNode }) => <>{children(-1)}{children(1)}</>;
 
-/** Carved and painted. They look towards the player, a little to the right. */
+/** Folded from paper. They look towards the player, a little to the right. */
 const COAT: Record<Animal, [body: string, light: string]> = {
   rat: ["#8d93a6", "#e9b6b2"], ox: ["#7a4b2c", "#ecd9b4"], tiger: ["#e88a26", "#fbe9cd"], rabbit: ["#f5efe6", "#f0a9ae"],
   dragon: ["#2f9a5d", "#f2c14b"], snake: ["#5f9c34", "#e8d468"], horse: ["#a5552c", "#2f1d16"], goat: ["#ece4d3", "#8a7358"],
@@ -58,7 +59,7 @@ function Extras({ animal, body, light }: { animal: Animal; body: string; light: 
     case "goat":
       return (
         <>
-          <Pair>{(s) => <><mesh position={[s * 0.19, 0.12, -0.03]} rotation={[0, s * 0.7, 0]} castShadow><torusGeometry args={[0.1, 0.035, 8, 18, 4.6]} /><Paint color={light} /></mesh></>}</Pair>
+          <Pair>{(s) => <><mesh position={[s * 0.19, 0.12, -0.03]} rotation={[0, s * 0.7, 0]} castShadow><torusGeometry args={[0.1, 0.04, 4, 7, 4.6]} /><Paint color={light} /></mesh></>}</Pair>
           <Cone at={[0, -0.2, 0.14]} size={[0.06, 0.16]} color={light} turn={[Math.PI, 0, 0]} />
         </>
       );
@@ -98,7 +99,7 @@ function Head({ animal, body, light, size = 1 }: { animal: Animal; body: string;
   );
 }
 
-function Carving({ animal }: { animal: Animal }) {
+function Origami({ animal }: { animal: Animal }) {
   const [body, light] = COAT[animal];
   if (animal === "snake" || animal === "dragon") {
     const wide = animal === "dragon" ? 0.1 : 0.085;
@@ -140,11 +141,11 @@ function Carving({ animal }: { animal: Animal }) {
       <Ball at={[0.17, middle + neck * 0.45, 0.03]} size={[0.14, 0.13 + neck * 0.45, 0.13]} color={body} turn={[0, 0, -0.3]} />
       {[-0.27, 0.13].flatMap((x) => [-0.11, 0.11].map((z) => (
         <mesh key={`${x} ${z}`} position={[x, tall / 2, z]} castShadow>
-          <cylinderGeometry args={[0.055, 0.06, tall + 0.06, 8]} />
+          <cylinderGeometry args={[0.07, 0.045, tall + 0.06, 4]} />
           <Paint color={animal === "goat" || animal === "horse" ? light : body} />
         </mesh>
       )))}
-      {animal === "tiger" && [-0.28, -0.14, 0, 0.12].map((x) => <mesh key={x} position={[x, middle, 0]} rotation={[0, Math.PI / 2, 0]}><torusGeometry args={[thick * (1 - ((x + 0.08) / 0.5) ** 2 * 1.2), 0.018, 6, 22]} /><Paint color={DARK} /></mesh>)}
+      {animal === "tiger" && [-0.28, -0.14, 0, 0.12].map((x) => <mesh key={x} position={[x, middle, 0]} rotation={[0, Math.PI / 2, 0]}><torusGeometry args={[thick * (1 - ((x + 0.08) / 0.5) ** 2 * 1.2), 0.018, 4, 6]} /><Paint color={DARK} /></mesh>)}
       {animal === "goat" && [-0.3, -0.12, 0.06].flatMap((x) => [-0.1, 0.1].map((z) => <Ball key={`${x} ${z}`} at={[x, middle + 0.07, z]} size={[0.13, 0.13, 0.11]} color={body} />))}
       {animal === "rabbit" || animal === "goat" ? (
         <Ball at={[-0.42, middle + 0.05, 0]} size={[0.08, 0.08, 0.08]} color={body} />
@@ -173,12 +174,12 @@ export const FIGURE = { radius: 0.44, height: 0.9 };
 export const Figure = memo(({ animal, color }: { animal: Animal; color: string }) => (
   <>
     <mesh position={[0, 0.05, 0]} castShadow receiveShadow>
-      <cylinderGeometry args={[0.42, 0.45, 0.1, 30]} />
+      <cylinderGeometry args={[0.41, 0.46, 0.1, 8]} />
       <Paint color={color} />
     </mesh>
     {/* It leans back a little, as players see it from above. */}
     <group position={[0.02, 0.12, 0]} rotation={[-0.5, 0, 0]} scale={1.12}>
-      <Carving animal={animal} />
+      <Origami animal={animal} />
     </group>
     <group position={[0, 0.1, 0.43]}>
       <Slab size={[0.44, 0.34]} thickness={0.05} radius={0.06} color={RED} face={numberTag(numberOf(animal))} />
@@ -197,116 +198,116 @@ const symbolFace = (icon: IconDefinition, color: string): Face => ({
     printIcon(c, icon, { x: w / 2, y: h / 2, size: w * 0.6, color: "#2a0d08" });
   },
 });
-const shine: Face = {
-  key: "nian shine",
-  pixels: 64,
-  draw: (c, w, h) => {
-    const light = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
-    light.addColorStop(0, "rgba(255,255,255,1)");
-    light.addColorStop(0.35, "rgba(255,255,255,.35)");
-    light.addColorStop(1, "rgba(255,255,255,0)");
-    c.fillStyle = light;
-    c.fillRect(0, 0, w, h);
-  },
-};
 
-/** A round paper lantern with a player's symbol, and its reflection in the water this far below. */
-export function Lantern({ color, icon, above }: { color: string; icon: IconDefinition; above: number }) {
+/** A round paper lantern with a player's symbol, lying on the table from the string it hangs on. */
+export function Lantern({ color, icon, size }: { color: string; icon: IconDefinition; size: number }) {
   const symbol = useFace(symbolFace(icon, color));
-  const glow = useFace(shine);
   const swing = useRef<Group>(null);
-  const mirror = useRef<Group>(null);
   const seed = useMemo(() => Math.random() * 9, []);
   const paper = useMemo(() => `#${new Color(color).lerp(new Color(RED), 0.3).getHexString()}`, [color]);
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime + seed;
-    swing.current?.rotation.set(0, 0, Math.sin(t * 1.1) * 0.07);
-    mirror.current?.scale.set(1 + Math.sin(t * 2.3) * 0.1, 1, 1 + Math.sin(t * 1.7) * 0.08);
-  });
+  useFrame(({ clock }) => void swing.current?.rotation.set(0, Math.sin((clock.elapsedTime + seed) * 1.1) * 0.09, 0));
   return (
-    <>
-      <group ref={swing}>
-        <mesh scale={[1, 0.84, 1]} castShadow>
-          <sphereGeometry args={[0.36, 24, 16]} />
-          <meshStandardMaterial color={paper} emissive={paper} emissiveIntensity={0.75} roughness={0.8} />
+    <group ref={swing} scale={size}>
+      <mesh scale={[1.25, 0.8, 0.9]} castShadow>
+        <sphereGeometry args={[1, 12, 8]} />
+        <meshStandardMaterial color={paper} emissive={paper} emissiveIntensity={0.7} roughness={0.9} flatShading />
+      </mesh>
+      {[-1, 1].map((end) => (
+        <mesh key={end} position={[0, 0, end * 0.86]} rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.5, 0.5, 0.16, 8]} />
+          <meshStandardMaterial color={GOLD} emissive={GOLD} emissiveIntensity={0.3} flatShading />
         </mesh>
-        {[-1, 1].map((end) => (
-          <mesh key={end} position={[0, end * 0.3, 0]}>
-            <cylinderGeometry args={[0.15, 0.15, 0.06, 18]} />
-            <meshStandardMaterial color={GOLD} emissive={GOLD} emissiveIntensity={0.3} />
-          </mesh>
-        ))}
-        <mesh position={[0, -0.46, 0]}>
-          <cylinderGeometry args={[0.03, 0.05, 0.26, 8]} />
-          <meshStandardMaterial color={RED} emissive={RED} emissiveIntensity={0.4} />
-        </mesh>
-        {/* Turned towards the player, who looks down on it. */}
-        <mesh position={[0, 0.24, 0.27]} rotation={[-0.84, 0, 0]}>
-          <circleGeometry args={[0.25, 28]} />
-          <meshBasicMaterial map={symbol} transparent />
-        </mesh>
-      </group>
-      <group ref={mirror} position={[0, -above + 0.03, 0.12]}>
-        <mesh rotation={[-Math.PI / 2, 0, 0]} scale={[1.15, 1.7, 1]}>
-          <planeGeometry />
-          <meshBasicMaterial map={glow} color={color} transparent opacity={0.6} depthWrite={false} blending={AdditiveBlending} />
-        </mesh>
-      </group>
-    </>
+      ))}
+      <mesh position={[0, 0.83, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.74, 28]} />
+        <meshBasicMaterial map={symbol} transparent />
+      </mesh>
+    </group>
   );
 }
 
-const waves: Face = {
-  key: "nian waves",
-  pixels: 512,
-  draw: (c, w, h) => {
-    c.fillStyle = "#12365c";
-    c.fillRect(0, 0, w, h);
-    c.lineWidth = w * 0.006;
-    for (let row = 0; row < 8; ++row) {
-      for (let i = -1; i < 9; ++i) {
-        for (const r of [0.06, 0.038, 0.016]) {
-          c.strokeStyle = `rgba(150,200,235,${0.32 - r * 2})`;
-          c.beginPath();
-          c.arc(((i + (row % 2) / 2) * w) / 8, ((row + 1) * h) / 8, r * w, Math.PI, 0);
-          c.stroke();
-        }
-      }
-    }
-  },
-};
+/** What the lanterns hang on, with a tassel at the end. */
+export const LanternString = ({ from: [x, y, top], length, size }: { from: Vec3; length: number; size: number }) => (
+  <>
+    <mesh position={[x, y * 0.6, top + length / 2]} rotation={[Math.PI / 2, 0, 0]}>
+      <cylinderGeometry args={[0.014, 0.014, length + size * 2.6, 5]} />
+      <meshStandardMaterial color={GOLD} />
+    </mesh>
+    <mesh position={[x, y * 0.6, top + length + size * 1.35]} rotation={[-Math.PI / 2, 0, 0]}>
+      <coneGeometry args={[size * 0.3, size * 0.8, 6]} />
+      <Paint color={RED} />
+    </mesh>
+  </>
+);
 
-/** The river at night, flowing slowly to the right. */
-export function Water({ position, size: [width, depth] }: { position: Vec3; size: [number, number] }) {
-  const map = useFace(waves);
-  map.wrapS = map.wrapT = RepeatWrapping;
-  map.repeat.set(width / 4, depth / 4);
-  useFrame(({ clock }) => void map.offset.set(-clock.elapsedTime * 0.012, Math.sin(clock.elapsedTime * 0.5) * 0.006));
+const SHEETS = ["#123a66", "#1a4f86", "#2466a3", "#3580bd", "#55a0d3", "#86c2e6"];
+/** A sheet of paper with round waves cut out of its far edge. */
+function wave(width: number, depth: number): Shape {
+  const count = Math.round(width / 0.62);
+  const r = width / count / 2;
+  const shape = new Shape();
+  shape.moveTo(width / 2, 0);
+  shape.lineTo(width / 2, depth);
+  for (let i = 0; i < count; ++i) shape.absarc(width / 2 - r - i * r * 2, depth, r, 0, Math.PI, false);
+  shape.lineTo(-width / 2, 0);
+  shape.closePath();
+  return shape;
+}
+
+/** A river of paper waves, one sheet over the other, which slide past each other as in a paper theatre. */
+export function Water({ position: [x, , z], size: [width, depth] }: { position: Vec3; size: [number, number] }) {
+  const sheets = useRef<Group>(null);
+  const step = depth / SHEETS.length;
+  const sheet = useMemo(() => new ExtrudeGeometry(wave(width, step * 1.1), { depth: 0.014, bevelEnabled: false, curveSegments: 10 }), [width, step]);
+  useFrame(({ clock }) => {
+    sheets.current?.children.forEach((sheet, i) => (sheet.position.x = Math.sin(clock.elapsedTime * 0.45 + i * 1.9) * 0.1));
+  });
   return (
-    <mesh position={[position[0], 0.012, position[2]]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-      <planeGeometry args={[width, depth]} />
-      <meshStandardMaterial map={map} roughness={0.28} metalness={0.25} emissive="#ffffff" emissiveMap={map} emissiveIntensity={0.3} />
+    <group position={[x, 0, z - depth / 2]}>
+      <Slab size={[width + 0.24, depth + 0.1]} radius={0.1} thickness={0.012} color="#0c2747" position={[0, 0, depth / 2]} />
+      <group ref={sheets}>
+        {SHEETS.map((color, i) => (
+          <group key={color}>
+            {/* The pale edge is a sheet of white paper that looks out from below. */}
+            <mesh geometry={sheet} position={[0, 0.012 + i * 0.016, (i + 1) * step - 0.022]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+              <meshStandardMaterial color="#dcecf5" roughness={0.95} />
+            </mesh>
+            <mesh geometry={sheet} position={[0, 0.02 + i * 0.016, (i + 1) * step]} rotation={[-Math.PI / 2, 0, 0]} castShadow receiveShadow>
+              <meshStandardMaterial color={color} roughness={0.95} />
+            </mesh>
+          </group>
+        ))}
+      </group>
+    </group>
+  );
+}
+
+/** A rock of crumpled grey paper with a flat top. Every one is a bit different. */
+export function Rock({ position, seed }: { position: Vec3; seed: number }) {
+  const shape = useMemo(() => {
+    const geometry = new CylinderGeometry(0.5, 0.64, 0.22, 9, 2);
+    const at = geometry.attributes.position!;
+    for (let i = 0; i < at.count; ++i) {
+      const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)];
+      // The same corner belongs to more than one surface, so it has to move the same way each time.
+      const angle = Math.round((Math.atan2(z, x) / Math.PI) * 4.5);
+      const push = x * x + z * z < 0.01 ? 1 : 1 + Math.sin(Math.abs(angle === -4.5 ? 4.5 : angle) * 7.3 + Math.round(y * 9) * 2.1 + seed * 3.7) * 0.11;
+      at.setXYZ(i, x * push, y, z * push * 0.85);
+    }
+    geometry.computeVertexNormals();
+    return geometry;
+  }, [seed]);
+  return (
+    <mesh geometry={shape} position={[position[0], 0.11, position[2]]} castShadow receiveShadow>
+      <Paint color="#868f9c" />
     </mesh>
   );
 }
 
-/** Two posts with a rope, from which the lanterns hang. */
-export function Rig({ posts: [a, b], height }: { posts: Vec3[]; height: number }) {
-  if (!a || !b) return null;
-  return (
-    <>
-      {[a, b].map((at, i) => (
-        <mesh key={i} position={[at[0], height / 2, at[2]]} castShadow>
-          <cylinderGeometry args={[0.05, 0.07, height, 10]} />
-          <meshStandardMaterial color="#8f2a20" roughness={0.5} />
-        </mesh>
-      ))}
-      <mesh position={[(a[0] + b[0]) / 2, height, a[2]]} rotation={[0, 0, Math.PI / 2]}>
-        <cylinderGeometry args={[0.018, 0.018, b[0] - a[0], 6]} />
-        <meshStandardMaterial color={GOLD} />
-      </mesh>
-      <Lamp position={[a[0] * 0.6, 5.4, 1.4]} color="#ffc080" intensity={24} distance={18} flicker={0.12} swing={0.25} shadow />
-      <Lamp position={[b[0] * 0.6, 5, 2]} color="#ffa468" intensity={14} distance={16} flicker={0.16} />
-    </>
-  );
-}
+/** The light of lanterns that hang above the table. */
+export const Lamps = () => (
+  <>
+    <Lamp position={[-2, 5.4, 1.4]} color="#ffc080" intensity={24} distance={18} flicker={0.12} swing={0.25} shadow />
+    <Lamp position={[2, 5, 2]} color="#ffa468" intensity={14} distance={16} flicker={0.16} />
+  </>
+);

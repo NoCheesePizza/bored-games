@@ -1,5 +1,6 @@
 import { printIcon, printParagraph, printEdge, printText, type Face } from "@bored/table";
 import { faCoins, faDroplet, faFire, faLeaf, faMound, type IconDefinition } from "@fortawesome/free-solid-svg-icons";
+import { Color, SRGBColorSpace } from "three";
 import { paintAnimal, paintLand } from "./papercut.js";
 import { numberOf, type Animal, type Kind, type Land } from "./rules.js";
 
@@ -17,6 +18,19 @@ export const ELEMENTS: { name: string; icon: IconDefinition }[] = [
   { name: "Metal", icon: faCoins },
   { name: "Earth", icon: faMound },
 ];
+
+/** The paper a player's cards are cut from: a dark and a light shade of their colour, and their element. */
+export interface Paper {
+  ink: string;
+  light: string;
+  icon: IconDefinition;
+}
+export function paperOf(color: string, icon: IconDefinition): Paper {
+  const { h, s, l } = new Color(color).getHSL({ h: 0, s: 0, l: 0 }, SRGBColorSpace);
+  // Nearly white ones would turn into a strong colour.
+  const ink = new Color().setHSL(h, l > 0.85 ? s * 0.25 : Math.min(s, 0.8), 0.36, SRGBColorSpace);
+  return { ink: `#${ink.getHexString()}`, light: color, icon };
+}
 
 export const nameOf = (animal: Animal) => `${animal[0]!.toUpperCase()}${animal.slice(1)}`;
 
@@ -41,19 +55,19 @@ export interface LandLook {
   /** More than one. */
   plural: string;
   text: string;
-  /** Large, at the bottom of the card. */
+  /** At the bottom of the card, in at most two lines. Words with \\u00a0 between them stay on one line. */
   short: string;
   sky: [string, string];
   /** For the slot under the cards. */
   paint: string;
 }
 export const LAND: Record<Kind, LandLook> = {
-  terrace: { name: "Rice terrace", plural: "terraces", text: "2 for each rice terrace you have, with this one.", short: "2 each", sky: ["#f2c868", "#e08f3c"], paint: "#d99a35" },
-  grass: { name: "Grassland", plural: "grasslands", text: "1 for each grassland that you and your neighbours have, with this one.", short: "1 + theirs", sky: ["#cfe08a", "#8fb84e"], paint: "#8fb84e" },
+  terrace: { name: "Rice terrace", plural: "terraces", text: "2 for each rice terrace you have, counting this one.", short: "2 per terrace", sky: ["#f2c868", "#e08f3c"], paint: "#d99a35" },
+  grass: { name: "Grassland", plural: "grasslands", text: "1 for each grassland that you and your neighbours have, counting this one.", short: "1\u00a0per\u00a0grassland, also\u00a0neighbours'", sky: ["#cfe08a", "#8fb84e"], paint: "#8fb84e" },
   bamboo: { name: "Bamboo forest", plural: "bamboo", text: "As much as it says. The Dragon likes these.", short: "", sky: ["#a9dcc0", "#3f9a78"], paint: "#3f9a78" },
-  town: { name: "Water town", plural: "towns", text: "2 for each different kind of land you have, with this one.", short: "2 a kind", sky: ["#f3b7a2", "#d4705a"], paint: "#d4705a" },
-  peak: { name: "Stone peaks", plural: "peaks", text: "10 for your 2nd one, and 20 more for your 4th. The others bring nothing.", short: "2nd 10, 4th 20", sky: ["#d9c8ec", "#8d76b8"], paint: "#8d76b8" },
-  river: { name: "River", plural: "rivers", text: "Your animal's number, at most 6, for each river you have, with this one.", short: "No. each", sky: ["#a8d4f0", "#3f7fc0"], paint: "#3f7fc0" },
+  town: { name: "Water town", plural: "towns", text: "2 for each different kind of land you have, counting this one.", short: "2\u00a0per\u00a0kind of\u00a0land", sky: ["#f3b7a2", "#d4705a"], paint: "#d4705a" },
+  peak: { name: "Stone peaks", plural: "peaks", text: "10 for your 2nd one, and 20 more for your 4th. The others bring nothing.", short: "10\u00a0for\u00a02nd, 20\u00a0for\u00a04th", sky: ["#d9c8ec", "#8d76b8"], paint: "#8d76b8" },
+  river: { name: "River", plural: "rivers", text: "Your animal's number, at most 6, for each river you have, counting this one.", short: "Animal's\u00a0number per\u00a0river", sky: ["#a8d4f0", "#3f7fc0"], paint: "#3f7fc0" },
 };
 
 const SANS = "ui-rounded, 'Segoe UI', system-ui, sans-serif";
@@ -80,40 +94,40 @@ function frame(c: CanvasRenderingContext2D, w: number, h: number, inset: number,
   c.stroke();
 }
 
-export const animalFace = (animal: Animal): Face => ({
-  key: `nian animal ${animal}`,
+export const animalFace = (animal: Animal, { ink }: Paper): Face => ({
+  key: `nian animal ${animal} ${ink}`,
   pixels: 384,
   draw: (c, w, h) => {
     c.fillStyle = PAPER;
     c.fillRect(0, 0, w, h);
-    frame(c, w, h, w * 0.04, RED);
-    c.save();
-    c.translate(w * 0.56, h * 0.35);
-    paintAnimal(c, animal, w * 0.36, RED, PAPER);
-    c.restore();
+    frame(c, w, h, w * 0.04, ink);
     // The corner is what still shows when other cards lie on top.
-    c.fillStyle = RED;
+    c.fillStyle = ink;
     c.beginPath();
-    c.roundRect(-w * 0.1, -w * 0.1, w * 0.4, w * 0.42, w * 0.08);
+    c.roundRect(-w * 0.1, -w * 0.1, w * 0.38, w * 0.38, w * 0.08);
     c.fill();
-    printText(c, `${numberOf(animal)}`, { x: w * 0.15, y: w * 0.16, size: w * 0.24, maxWidth: w * 0.24, color: PAPER });
-    printText(c, nameOf(animal), { x: w / 2, y: h * 0.655, size: h * 0.095, maxWidth: w * 0.8, color: DEEP_RED });
-    printParagraph(c, POWERS[animal], { x: w / 2, y: h * 0.72, width: w * 0.84, height: h * 0.235, size: h * 0.067, color: INK, font: SANS, weight: 600 });
+    printText(c, `${numberOf(animal)}`, { x: w * 0.14, y: w * 0.145, size: w * 0.23, maxWidth: w * 0.23, color: PAPER });
+    printText(c, nameOf(animal), { x: w * 0.6, y: w * 0.155, size: w * 0.145, maxWidth: w * 0.54, color: ink });
+    c.save();
+    c.translate(w / 2, h * 0.455);
+    paintAnimal(c, animal, w * 0.3, ink, PAPER);
+    c.restore();
+    printParagraph(c, POWERS[animal], { x: w / 2, y: h * 0.71, width: w * 0.84, height: h * 0.24, size: h * 0.067, color: INK, font: SANS, weight: 600 });
   },
 });
 
 /** Only the number and the face, for cards that are very small. */
-export const smallAnimalFace = (animal: Animal): Face => ({
-  key: `nian small animal ${animal}`,
+export const smallAnimalFace = (animal: Animal, { ink }: Paper): Face => ({
+  key: `nian small animal ${animal} ${ink}`,
   pixels: 160,
   draw: (c, w, h) => {
     c.fillStyle = PAPER;
     c.fillRect(0, 0, w, h);
-    c.fillStyle = RED;
+    c.fillStyle = ink;
     c.fillRect(0, 0, w, h * 0.42);
     printText(c, `${numberOf(animal)}`, { x: w / 2, y: h * 0.21, size: h * 0.36, maxWidth: w * 0.85, color: PAPER });
     c.translate(w / 2, h * 0.71);
-    paintAnimal(c, animal, w * 0.38, RED, PAPER);
+    paintAnimal(c, animal, w * 0.38, ink, PAPER);
   },
 });
 
@@ -122,7 +136,7 @@ export const landFace = ({ kind, worth }: Pick<Land, "kind" | "worth">): Face =>
   pixels: 384,
   draw: (c, w, h) => {
     const look = LAND[kind];
-    const picture = h * 0.74;
+    const picture = h * 0.62;
     c.save();
     c.beginPath();
     c.rect(0, 0, w, picture);
@@ -133,8 +147,9 @@ export const landFace = ({ kind, worth }: Pick<Land, "kind" | "worth">): Face =>
     c.fillRect(0, picture, w, h - picture);
     c.fillStyle = DEEP_RED;
     c.fillRect(0, picture, w, h * 0.012);
-    printText(c, look.name, { x: w / 2, y: h * 0.805, size: h * 0.07, maxWidth: w * 0.88, color: DEEP_RED });
-    printText(c, kind === "bamboo" ? `${worth}` : look.short, { x: w / 2, y: h * 0.905, size: h * (kind === "bamboo" ? 0.15 : 0.1), maxWidth: w * 0.88, color: INK, font: SANS });
+    printText(c, look.name, { x: w / 2, y: h * 0.685, size: h * 0.07, maxWidth: w * 0.88, color: DEEP_RED });
+    if (kind === "bamboo") printText(c, `${worth}`, { x: w / 2, y: h * 0.84, size: h * 0.2, maxWidth: w * 0.88, color: INK, font: SANS });
+    else printParagraph(c, look.short, { x: w / 2, y: h * 0.735, width: w * 0.88, height: h * 0.225, size: h * 0.092, color: INK, font: SANS, weight: 700 });
     c.strokeStyle = PAPER;
     c.lineWidth = w * 0.05;
     printEdge(c, w, h);
@@ -189,28 +204,29 @@ export const numberSlot = (number: number): Face => ({
   },
 });
 
-export const ANIMAL_BACK: Face = {
-  key: "nian animal back",
+/** The back of a player's animals, with their element in the middle of a lantern. */
+export const animalBack = ({ ink, light, icon }: Paper): Face => ({
+  key: `nian animal back ${ink} ${icon.iconName}`,
   draw: (c, w, h) => {
-    c.fillStyle = RED;
+    c.fillStyle = ink;
     c.fillRect(0, 0, w, h);
-    frame(c, w, h, w * 0.06, GOLD);
-    c.strokeStyle = GOLD;
+    frame(c, w, h, w * 0.06, light);
+    c.strokeStyle = c.fillStyle = light;
     c.lineWidth = w * 0.02;
-    for (const r of [0.13, 0.22, 0.31]) {
+    for (const r of [0.36, 0.3]) {
       c.beginPath();
       c.arc(w / 2, h / 2, w * r, 0, 7);
       c.stroke();
     }
-    for (let i = 0; i < 12; ++i) {
-      const a = (i * Math.PI) / 6;
-      c.fillStyle = GOLD;
+    for (let i = 0; i < 16; ++i) {
+      const a = (i * Math.PI) / 8;
       c.beginPath();
-      c.arc(w / 2 + Math.cos(a) * w * 0.265, h / 2 + Math.sin(a) * w * 0.265, w * 0.025, 0, 7);
+      c.arc(w / 2 + Math.cos(a) * w * 0.33, h / 2 + Math.sin(a) * w * 0.33, w * 0.014, 0, 7);
       c.fill();
     }
+    printIcon(c, icon, { x: w / 2, y: h / 2, size: w * 0.34, color: light });
   },
-};
+});
 
 /** The back of a land: everyone's lanterns in the order that settles ties. */
 export const landBack = (lanterns: readonly { color: string; icon: IconDefinition }[]): Face => ({
@@ -246,7 +262,7 @@ export const startFace = (color: string, icon: IconDefinition): Face => ({
   },
 });
 
-/** Dark red lacquer with golden clouds in it. */
+/** A large sheet of red New Year paper, with golden clouds and a golden edge. */
 export const tableFace = (wide: boolean): Face => ({
   key: `nian table ${wide}`,
   pixels: 1024,
@@ -264,6 +280,13 @@ export const tableFace = (wide: boolean): Face => ({
           c.stroke();
         }
       }
+    }
+    for (const [inset, width] of [[0.25, 0.07], [0.42, 0.025]] as const) {
+      c.strokeStyle = GOLD;
+      c.lineWidth = size * width * 2;
+      c.beginPath();
+      c.roundRect(size * inset, size * inset, w - size * inset * 2, h - size * inset * 2, size * 0.5);
+      c.stroke();
     }
   },
 });
