@@ -6,7 +6,6 @@ export function lastMove({ view, me, player }: Pick<BoardProps<View>, "view" | "
   if (!view.last) return "";
   const { card, played, drew } = view.last;
   const who = view.last.player === me ? "You" : mention(player(view.last.player));
-  // Most draw from the deck, which needs no mention.
-  const then = !drew || drew === "deck" ? "" : ` and drew a ${drew} one`;
+  const then = drew ? `, then drew from the ${drew === "deck" ? "deck" : `${drew} discards`}` : "";
   return `${who} ${played ? "played" : "discarded"} ${card.color} ${card.value}${then}`;
 }
