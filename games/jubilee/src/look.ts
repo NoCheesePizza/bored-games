@@ -1,4 +1,4 @@
-import { printIcon, printParagraph, printText, type Face } from "@bored/table";
+import { printIcon, printParagraph, printEdge, printText, type Face } from "@bored/table";
 import {
   faArrowUp, faArrowsLeftRight, faBan, faCampground, faDroplet, faFlag, faHeart, faIgloo, faLeaf, faLocust, faLock, faPersonFallingBurst,
   faRadiation, faRainbow, faRotate, faSeedling, faSkullCrossbones, faSnowflake, faStar, faSun, faTornado, faUtensils, faWheatAwn, faWind,
@@ -160,7 +160,7 @@ export const SLOT: Face = {
     c.strokeStyle = "#b39a72";
     c.lineWidth = w * 0.025;
     c.setLineDash([w * 0.07, w * 0.05]);
-    c.strokeRect(w * 0.07, w * 0.07, w * 0.86, h - w * 0.14);
+    printEdge(c, w, h, w * 0.07);
     c.setLineDash([]);
   },
 };

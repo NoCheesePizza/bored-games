@@ -55,6 +55,14 @@ export function around(areas: readonly Area[], margin: number): Area {
   };
 }
 
+/** The area of something around its middle, with some space at the edges. */
+export const placeArea = ([x, , z]: readonly [number, number, number], { width, depth }: { width: number; depth: number }, margin = 0.4): Area => ({
+  left: x - width / 2 - margin,
+  right: x + width / 2 + margin,
+  far: z - depth / 2 - margin,
+  near: z + depth / 2 + margin,
+});
+
 /** Which card in a hand is under the mouse, with later cards on top of earlier ones. */
 export function cardUnder(x: number, width: number, count: number, spacing: number, cardWidth: number): number | null {
   const first = width / 2 - ((count - 1) / 2) * spacing - cardWidth / 2;

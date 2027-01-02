@@ -1,3 +1,4 @@
+import type { IconDefinition } from "@fortawesome/free-solid-svg-icons";
 import type { LitArea } from "./Highlight.js";
 import type { Note } from "./Note.js";
 import type { Face } from "./face.js";
@@ -47,6 +48,12 @@ export interface HandArea {
   has: (id: string) => boolean;
 }
 
+/** What a nameplate says, for the list of players at the top. */
+export interface Plate {
+  stats: { icon: IconDefinition; value: string | number }[];
+  area: Area | undefined;
+}
+
 export interface TableState {
   active: Item | null;
   dragging: boolean;
@@ -62,6 +69,8 @@ export interface TableState {
   note: Note | null;
   /** How much the tray covers at the bottom, in pixels. The hand stands on top of it. */
   inset: number;
+  /** What the nameplates say, by player. */
+  plates: Readonly<Record<string, Plate>>;
   /** A card that the player tapped to read it, where the game has nothing to add. */
   inspected: { id: string; face: Face; back?: Face } | null;
 }
@@ -125,7 +134,7 @@ export class TableStore {
   readonly #poses = new Map<string, Pose & { at: number }>();
   readonly #listeners = new Set<() => void>();
   readonly #raycaster = new Raycaster();
-  #state: TableState = { active: null, dragging: false, over: null, reason: null, hovered: null, closeUp: null, note: null, inspected: null, inset: 0 };
+  #state: TableState = { active: null, dragging: false, over: null, reason: null, hovered: null, closeUp: null, note: null, inspected: null, inset: 0, plates: {} };
 
   onSplash(listener: (splash: Splash) => void): () => void {
     this.#splashed.add(listener);

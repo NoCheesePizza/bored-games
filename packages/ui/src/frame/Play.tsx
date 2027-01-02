@@ -69,6 +69,7 @@ export function Play({ room, ui, onClose }: { room: RoomSnapshot; ui: GameUI; on
     share: isWatched ? client.shareGesture : null,
     watched: board.me === null ? client.getGestures : null,
     players,
+    active: game.result ? [] : game.active,
   };
 
   /** In some games everyone can do something at any time, such as talk about a trade. */
@@ -76,8 +77,9 @@ export function Play({ room, ui, onClose }: { room: RoomSnapshot; ui: GameUI; on
   useSoundWhen("turn", isWaitedFor, { atStart: true });
 
   return (
-    <div className={`bg-play ${ui.edgeToEdge ? "bg-play-edge" : ""}`} style={themeStyle(ui)}>
-      <header className={`bg-bar ${isWaitedFor ? "bg-bar-turn" : ""}`}>
+    // Somebody playing alone knows that it is their turn.
+    <div className={`bg-play ${ui.edgeToEdge ? "bg-play-edge" : ""} ${isWaitedFor && players.length > 1 ? "bg-my-turn" : ""}`} style={themeStyle(ui)}>
+      <header className="bg-bar">
         <div className="bg-bar-status" role="status">
           {ui.Status && !game.result ? <ui.Status {...board} /> : <DefaultStatus {...board} />}
         </div>

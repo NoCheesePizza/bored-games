@@ -1,6 +1,6 @@
 import {
   CardThing, cluster, Disc, DropZone, Hand, Label, Lamp, OtherHand, Piece, Pile, Sheet, Slab, Table, Thing, useWide,
-  around, CARD_HEIGHT, CARD_THICKNESS, CARD_WIDTH, Highlight, Nameplate, type CardFinish, type CloseUpProps, type LitArea, type Face, type Item, type TableLight, type Vec3,
+  around, CARD_HEIGHT, CARD_THICKNESS, CARD_WIDTH, Highlight, Nameplate, type Area, type CardFinish, type CloseUpProps, type LitArea, type Face, type Item, type TableLight, type Vec3,
 } from "@bored/table";
 import { faBan, faHatCowboy, faPersonHiking, faPlay, faStar, faTrash } from "@fortawesome/free-solid-svg-icons";
 import { Button, Tray, UndoButton, useColor, useSoundWhen, type BoardProps, type PlayerInfo } from "@bored/ui";
@@ -42,9 +42,9 @@ export default function Board(props: Props) {
   useSoundWhen("chime", canAct && (view.phase.name === "arrow" || view.phase.name === "city"));
   return (
     <Table
-      home={(wide) => makeLayout(wide, players.length, watching).home}
+      home={(wide) => makeLayout(wide, watching).home}
       field={(wide) => {
-        const layout = makeLayout(wide, players.length, watching);
+        const layout = makeLayout(wide, watching);
         return around([layout.home, ...others.map((_, i) => layout.area(i, others.length))], 0.7);
       }}
       tilt={(wide) => (wide ? 0.55 : 0.4)}
@@ -53,7 +53,7 @@ export default function Board(props: Props) {
       color="#2b1b10"
       surface={planksFace}
       {...(watching && { seatOf: (zone: string, player: string, wide: boolean) => {
-        const layout = makeLayout(wide, players.length);
+        const layout = makeLayout(wide);
         const [kind, color, stone] = zone.split("-") as [string, Color, string?];
         if (kind === "stone") return layout.stone(color, Number(stone));
         if (kind === "discard") return layout.discard(color);
@@ -150,7 +150,7 @@ function Instructions(props: Props) {
 
 function Everything(props: Props & { others: PlayerInfo[]; look: (card: Card) => void }) {
   const { view, me, canAct, act, others } = props;
-  const layout = makeLayout(useWide(), props.players.length, me === null);
+  const layout = makeLayout(useWide(), me === null);
   const { phase } = view;
   const drawing = canAct && phase.name === "draw";
   const turn = view.order[view.turn % view.order.length]!;
@@ -190,20 +190,10 @@ function Everything(props: Props & { others: PlayerInfo[]; look: (card: Card) =>
       ))}
 
       <Explorers {...props} layout={layout} />
-      {props.players.map((p, i) => (
-        <Nameplate
-          key={p.id}
-          player={p}
-          active={false}
-          stats={[pointsOf(view, p.id, !!props.result)]}
-          {...(others.includes(p) && { area: layout.area(others.indexOf(p), others.length) })}
-          size={layout.points.size}
-          position={layout.points.at(i)}
-        />
-      ))}
 
       {me && (
         <>
+          <Nameplate player={props.player(me)} stats={[pointsOf(view, me, !!props.result)]} {...layout.ownName} />
           {COLORS.map((color) => (
             <Lane key={color} color={color} layout={layout} {...props} me={me} />
           ))}
@@ -211,7 +201,7 @@ function Everything(props: Props & { others: PlayerInfo[]; look: (card: Card) =>
         </>
       )}
       {others.map((p, i) => (
-        <OtherPlayer key={p.id} player={p} view={view} look={props.look} layout={layout} centre={layout.areaCentre(i, others.length)} />
+        <OtherPlayer key={p.id} player={p} view={view} over={!!props.result} look={props.look} layout={layout} centre={layout.areaCentre(i, others.length)} name={layout.otherName(i, others.length)} area={layout.area(i, others.length)} />
       ))}
 
       <Label
@@ -495,7 +485,7 @@ const pointsOf = (view: View, id: string, over = false) => {
 };
 
 /** Another player's side of the table: their cards, explorers waiting to set off, and treasure. */
-function OtherPlayer({ player, view, centre, look, layout }: { player: PlayerInfo; view: View; centre: Vec3; look: (card: Card) => void; layout: Layout }) {
+function OtherPlayer({ player, view, over, centre, name, area, look, layout }: { player: PlayerInfo; view: View; over: boolean; centre: Vec3; name: Vec3; area: Area; look: (card: Card) => void; layout: Layout }) {
   const [x, , z] = centre;
   const seat = view.seats[player.id]!;
   const color = useColor(player.color);
@@ -504,7 +494,7 @@ function OtherPlayer({ player, view, centre, look, layout }: { player: PlayerInf
   return (
     <>
       <Slab {...layout.side(centre)} thickness={0.02} radius={0.3} color="#3a2418" />
-      <Nameplate player={player} stats={[pointsOf(view, player.id)]} size={[2.4, 0.5]} position={[x - 1.7, 0.04, z - 1.8]} />
+      <Nameplate player={player} stats={[pointsOf(view, player.id, over)]} area={area} size={[2.4, 0.5]} position={name} />
       <OtherHand
         {...(seat.hand ? { scale: 0.72, spacing: Math.min(0.9, 5 / Math.max(1, seat.cards - 1)), position: [x - 2.5, 0.03, z - 2.95] as Vec3 } : { position: [x + 0.2, 0.03, z - 1.75] as Vec3 })}
         player={player.id} count={seat.cards} cards={seat.hand?.map((card) => ({ id: card.id, face: cardFace(card), data: card })) ?? null} onTap={(card) => look(card.data as Card)}

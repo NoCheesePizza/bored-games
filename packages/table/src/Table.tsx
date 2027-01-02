@@ -1,5 +1,4 @@
-import { Button, useCurtain, usePrefs } from "@bored/ui";
-import { faExpand } from "@fortawesome/free-solid-svg-icons";
+import { useCurtain, usePrefs } from "@bored/ui";
 import { CameraControls, CameraControlsImpl } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { CuboidCollider, Physics, RigidBody } from "@react-three/rapier";
@@ -12,6 +11,7 @@ import { DAYLIGHT, LightContext, Sky, type TableLight } from "./light.js";
 import { RIM, Sea, type SeaLook } from "./Sea.js";
 import { FinishContext, type CardFinish } from "./finish.js";
 import { LessonHighlight } from "./Highlight.js";
+import { PlayerDrawer } from "./PlayerDrawer.js";
 import { NotePopup } from "./Note.js";
 import type { Face } from "./face.js";
 import type { Vec3 } from "./pose.js";
@@ -60,7 +60,6 @@ export const useWide = () => useContext(WideContext);
 
 const styles = {
   table: { position: "relative", flex: 1, minWidth: 0, minHeight: 0, overflow: "hidden", touchAction: "none", userSelect: "none", WebkitUserSelect: "none" },
-  reset: { position: "absolute", top: 6, right: 6 },
   reason: { position: "absolute", top: "18%", left: "50%", translate: "-50% 0", pointerEvents: "none" },
   corners: { position: "absolute", inset: 0, pointerEvents: "none", background: "radial-gradient(ellipse at 50% 45%, transparent 45%, #000 125%)" },
   overlay: { position: "absolute", left: 0, right: 0, bottom: "calc(var(--bg-tray-height, 0px) + 10px)", display: "flex", justifyContent: "center", pointerEvents: "none" },
@@ -106,7 +105,7 @@ export function Table({ home, field, tilt = 0.32, color = "#16302a", surface, se
           </Scene>
         </Canvas>
         {mood.corners > 0 && <div style={{ ...styles.corners, opacity: mood.corners }} />}
-        <Controls store={store} />
+        <Controls />
         <Watching seatOf={seatOf && ((zone, player) => seatOf(zone, player, store.wide))} />
         <NotePopup />
         {overlay && (
@@ -256,15 +255,11 @@ function Scene({ home, field, tilt, color, surface, sea, light, children }: Pick
   );
 }
 
-function Controls({ store }: { store: TableStore }) {
+function Controls() {
   const { reason } = useTableState();
   return (
     <>
-      <div style={styles.reset}>
-        <Button small icon={faExpand} iconOnly onClick={() => store.focus(null)}>
-          Reset view
-        </Button>
-      </div>
+      <PlayerDrawer />
       {reason && (
         <div className="bg-notice" style={styles.reason} role="status">
           {reason}

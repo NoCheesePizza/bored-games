@@ -10,9 +10,11 @@ export interface GestureLink {
   /** What everyone playing is doing, for someone who is watching. Otherwise null. */
   watched: (() => ReadonlyMap<PlayerId, Gesture>) | null;
   players: PlayerInfo[];
+  /** Everyone the game is waiting for. */
+  active: readonly string[];
 }
 
-const GestureContext = createContext<GestureLink>({ share: null, watched: null, players: [] });
+const GestureContext = createContext<GestureLink>({ share: null, watched: null, players: [], active: [] });
 export const GestureProvider = GestureContext.Provider;
 
 /** For the table, which uses this by itself. Games do not need it. */

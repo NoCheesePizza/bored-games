@@ -48,7 +48,7 @@ is in [AGENTS.md](../../AGENTS.md). `games/lostcities` is a complete example.
 | `Block` | Something unseen that pieces bump into. Piles have one already, and a `Slab` can be `solid`. |
 | `Disc` | A coin, counter or stepping stone. Set `solid` if pieces stand on it. |
 | `Chip` | A poker chip with a number and small stars on top. Goes inside a `Piece`, with `CHIP` for its size. |
-| `Nameplate` | A wooden rack with a tile for a player's name, in their colour, with whether it is you, a bot or offline. The rack is brass on their turn. Give it `stats` for numbers that the table does not show already, such as points, each on a tile of bone, and their `area` if it lies outside the first view: tapping the rack, which then has binoculars on it, looks there. |
+| `Nameplate` | A wooden rack with a tile for a player's name, in their colour, with whether it is you, a bot or offline. The rack is brass on their turn. Give it `stats` for numbers that the table does not show already, such as points, each on a tile of bone, and their `area` if it lies outside the first view: tapping the rack looks there. Show each player only once, on their own side. The table's `PlayerDrawer`, the arrow beside the button that resets the view, slides out everyone by itself, with the same numbers and an outline around whoever the game waits for, and looks at the `area` of whoever is tapped. |
 | `Label` | Words lying on the table. Give every named place a `note` that says what it is for: a small question mark after the words opens it under the mouse, or with a tap (`NoteSpot`, `NotePopup`). Write counts as `Map: 5` or `Log: 0/8`. |
 | `usePicked` | The card or piece the player has tapped, to describe it and offer buttons in the `tray`. |
 | `useWide` | Whether the space is wider than tall, to choose a layout. |
@@ -65,7 +65,7 @@ is in [AGENTS.md](../../AGENTS.md). `games/lostcities` is a complete example.
 - **Card shape:** give `Table` a `cardWidth` if yours are not poker cards.
 - **What to do now:** use `overlay` for something asked now and then, and `tray` if there is always something to say.
 - **Playing cards:** `playingFace` and `playingBack` print ordinary playing cards, for the ids made by `playingCards` in `@bored/engine`. That package also ranks poker hands with `bestHand` and `compareHands`, and `handScore` does it much faster for bots. `printSuit` draws a suit anywhere else.
-- **Pictures:** `picture(url)` is a face made from an image file. Otherwise a `Face` draws onto a canvas. Its `key` must be different for every different picture. `printText`, `printParagraph` and `printIcon` help with drawing, and `faceImage` gives the image for use in a `Picture`.
+- **Pictures:** `picture(url)` is a face made from an image file. Otherwise a `Face` draws onto a canvas. Its `key` must be different for every different picture. `printText`, `printParagraph`, `printIcon` and `printEdge`, for borders as round as the card, help with drawing, and `faceImage` gives the image for use in a `Picture`.
 - **Playing is separate from the game:** throwing a piece around changes nothing. Only a `DropZone` or
   `onTap` sends an action. If the game refuses it, the thing goes back.
 - **Input:** dragging a thing moves it, dragging the table looks around, and pinching or scrolling zooms.

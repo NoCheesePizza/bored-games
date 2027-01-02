@@ -1,5 +1,5 @@
 import {
-  CardThing, Die, Disc, DropZone, Ghost, Hand, HexGlow, Highlight, Label, Nameplate, OtherHand, FACE_DOWN, Piece as Token, Pile, Slab, Spot, Table, useWide, CARD_HEIGHT, CARD_WIDTH,
+  CardThing, Die, Disc, DropZone, Ghost, Hand, HexGlow, Highlight, Label, Nameplate, OtherHand, placeArea, FACE_DOWN, Piece as Token, Pile, Slab, Spot, Table, useWide, CARD_HEIGHT, CARD_WIDTH,
   type CardFinish, type CloseUpProps, type HandCard, type LitArea, type Vec3,
 } from "@bored/table";
 import { Button, mention, Names, Tray, UndoButton, useColor, useSoundWhen, type BoardProps, type PlayerInfo } from "@bored/ui";
@@ -711,7 +711,7 @@ function Seat({ view, id, info, place, layout, me }: Props & { id: string; info:
   return (
     <>
       <Slab size={[SEAT.width, SEAT.depth]} thickness={0.025} radius={0.14} color={acting ? "#6a6250" : WOOD} position={place} />
-      <Nameplate player={info} active={acting} stats={statsOf(seat)} size={NAME_SIZE} position={at(inSeat.name)} />
+      <Nameplate player={info} active={acting} stats={statsOf(seat)} area={placeArea(place, SEAT)} size={NAME_SIZE} position={at(inSeat.name)} />
       <OtherHand
         player={id}
         count={goods}

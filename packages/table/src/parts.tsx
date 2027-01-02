@@ -3,7 +3,7 @@ import { createContext, useContext, useMemo } from "react";
 import { ExtrudeGeometry, LatheGeometry, Shape, ShapeGeometry, Vector2, type BufferGeometry } from "three";
 import { Finish, FinishContext, SURFACES, type Surface } from "./finish.js";
 import { LightContext } from "./light.js";
-import { printText, textWidth, useFace, type Face } from "./face.js";
+import { printEdge, printText, textWidth, useFace, type Face } from "./face.js";
 import { NoteSpot } from "./Note.js";
 import type { Vec3 } from "./pose.js";
 
@@ -145,7 +145,7 @@ export const plainBack: Face = {
     }
     c.strokeStyle = "#c9a227";
     c.lineWidth = w * 0.05;
-    c.strokeRect(w * 0.06, w * 0.06, w * 0.88, h - w * 0.12);
+    printEdge(c, w, h, w * 0.06);
   },
 };
 

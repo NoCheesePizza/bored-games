@@ -22,18 +22,17 @@ const across = (color: Color) => (COLORS.indexOf(color) - 2) * PITCH;
 /** Where the signs are on a tall screen, from near to far. */
 const SIGNS = 6.96;
 
-export function makeLayout(wide: boolean, players: number, watching = false) {
-  // On a tall screen everyone's points are in front, in rows of two.
-  const perRow = players > 2 ? 2 : players;
-  const rows = Math.ceil(players / perRow);
+export function makeLayout(wide: boolean, watching = false) {
   /** `u` is along the paths and `v` is across them. */
   const at = (u: number, v: number, y = 0): Vec3 => (wide ? [u, y, v] : [v, y, -u]);
   const size = (u: number, v: number): [number, number] => (wide ? [u, v] : [v, u]);
   const areaCentre = (index: number, count: number): Vec3 => {
     const x = (index - (count - 1) / 2) * 6.6;
-    return wide ? [x + END / 2, 0, -8.6] : [x, 0, -END - 4.7];
+    return wide ? [x + END / 2, 0, -8.8] : [x, 0, -END - 5.4];
   };
   const behind = watching ? 3.85 : 2.3;
+  /** Their name is at the near edge of their side, so that this player can always see it. */
+  const nameDepth = 2.36;
   return {
     wide,
     pitch: PITCH,
@@ -89,27 +88,29 @@ export function makeLayout(wide: boolean, players: number, watching = false) {
     artifactsLabel: (wide ? [END + 0.2, 0.01, EDGE + 0.1] : [0.75, 0.01, SIGNS]) as Vec3,
     lantern: (wide ? [-1.6, 0, EDGE] : [-EDGE, 0, 1.6]) as Vec3,
     areaCentre,
-    /** Everyone's points: beside the map, or in front of everything. */
-    points: {
-      size: (wide ? [3.5, 0.64] : [(EDGE * 2) / perRow - 0.15, 0.56]) as [number, number],
-      at: (index: number): Vec3 =>
-        wide
-          ? [-6.3, 0.01, (index - (players - 1) / 2) * 0.92]
-          : [((index % perRow) - (perRow - 1) / 2) * ((EDGE * 2) / perRow), 0.01, 7.66 + Math.floor(index / perRow) * 0.72],
+    /** This player's own name and points. */
+    ownName: {
+      size: (wide ? [2.7, 0.56] : [4.4, 0.56]) as [number, number],
+      position: (wide ? [-3.7, 0.01, EDGE] : [0, 0.01, 7.66]) as Vec3,
+    },
+    /** Another player's. Within the first view, even if the rest of their side is not. */
+    otherName: (index: number, count: number): Vec3 => {
+      const [x, , z] = areaCentre(index, count);
+      return [wide ? x : Math.min(EDGE - 0.9, Math.max(0.9 - EDGE, x)), 0.04, z + nameDepth];
     },
     /** The whole side of a player: its middle and its size. */
     side: ([x, , z]: Vec3): { position: Vec3; size: [number, number] } => ({
-      position: [x, 0, z + (2.2 - behind + 0.1) / 2],
-      size: [6.2, 2.2 + behind - 0.1],
+      position: [x, 0, z + (2.7 - behind + 0.1) / 2],
+      size: [6.2, 2.7 + behind - 0.1],
     }),
     home: (watching
-      ? { left: wide ? -8 : -EDGE - 0.5, right: wide ? END + 5.25 : EDGE + 0.5, far: areaCentre(0, 1)[2] - behind - (wide ? 0 : 2), near: wide ? EDGE + 0.5 : 7.34 + rows * 0.72 }
+      ? { left: wide ? -5.4 : -EDGE - 0.5, right: wide ? END + 5.25 : EDGE + 0.5, far: areaCentre(0, 1)[2] - behind - (wide ? 0 : 2), near: wide ? EDGE + 0.5 : 7.34 }
       : wide
-      ? { left: -8, right: END + 5.25, far: -EDGE - 0.5, near: EDGE + 0.5 }
-      : { left: -EDGE - 0.5, right: EDGE + 0.5, far: -END - 2.6, near: 7.34 + rows * 0.72 }) as Area,
+      ? { left: -5.4, right: END + 5.25, far: -7.15, near: EDGE + 0.5 }
+      : { left: -EDGE - 0.5, right: EDGE + 0.5, far: -END - 3.75, near: 8.06 }) as Area,
     area: (index: number, count: number): Area => {
       const [x, , z] = areaCentre(index, count);
-      return { left: x - 3.2, right: x + 3.2, far: z - behind, near: z + 2.3 };
+      return { left: x - 3.2, right: x + 3.2, far: z - behind, near: z + 2.8 };
     },
   };
 }

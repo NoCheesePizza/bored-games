@@ -185,6 +185,7 @@ function ChapterBoard({ room, ui, lessons, me }: { room: RoomSnapshot; ui: GameU
     share: isWatched ? client.shareGesture : null,
     watched: following ? () => new Map([...client.getGestures()].filter(([id]) => id === me)) : null,
     players,
+    active: game.result ? [] : game.active,
   };
 
   return (
@@ -231,7 +232,7 @@ function ChapterBoard({ room, ui, lessons, me }: { room: RoomSnapshot; ui: GameU
         </section>
       </div>
       <style>{focus.map(pointedAt).join()}{focus.length > 0 && "{outline:3px solid var(--bg-accent);outline-offset:-1px;border-radius:var(--bg-radius)}"}</style>
-      <main className="bg-stage">
+      <main className={`bg-stage ${board.canAct && lesson && !practice.reading ? "bg-my-turn" : ""}`}>
         <BoardGuard>
           <Curtain heavy={ui.edgeToEdge} icon={ui.icon} title={practice.chapter.title} least={TITLE_MS} onUp={onUp}>
             <GestureProvider value={gestures}>

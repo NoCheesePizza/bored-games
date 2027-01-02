@@ -79,6 +79,24 @@ export function printIcon(
   canvas.restore();
 }
 
+/**
+ * A line along the edge of a card, in the canvas's own stroke style, with corners as round as the card's. Without an
+ * `inset`, half of its width is on the card, and it also fills the corners outside the curve.
+ */
+export function printEdge(canvas: CanvasRenderingContext2D, width: number, height: number, inset = 0): void {
+  const round = Math.max(width * 0.045, width * 0.08 - inset);
+  canvas.beginPath();
+  if (inset > 0) {
+    canvas.roundRect(inset, inset, width - inset * 2, height - inset * 2, round);
+    return canvas.stroke();
+  }
+  const edge = canvas.lineWidth / 2;
+  canvas.rect(0, 0, width, height);
+  canvas.roundRect(edge, edge, width - edge * 2, height - edge * 2, width * 0.08 - Math.min(edge, width * 0.03));
+  canvas.fillStyle = canvas.strokeStyle;
+  canvas.fill("evenodd");
+}
+
 /** Several lines of text from the top down, shrunk until they fit in the box. */
 export function printParagraph(
   canvas: CanvasRenderingContext2D,

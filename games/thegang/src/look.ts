@@ -1,4 +1,4 @@
-import { CARD_HEIGHT, CARD_WIDTH, playingBack, printIcon, printParagraph, printText, type Face } from "@bored/table";
+import { CARD_HEIGHT, CARD_WIDTH, playingBack, printIcon, printParagraph, printEdge, printText, type Face } from "@bored/table";
 import {
   faBolt, faBroom, faCalculator, faCarSide, faDumbbell, faEarListen, faEye, faFan, faFingerprint, faHatWizard, faLaptopCode, faPeopleArrows,
   faPersonRunning, faPersonWalking, faSackDollar, faStopwatch, faUserNinja, faUserSecret, faVideo, faVolumeHigh, type IconDefinition,
@@ -82,7 +82,7 @@ export const jobBack = (kind: Kind): Face => ({
     c.fillRect(0, 0, w, h);
     c.strokeStyle = KINDS[kind].light;
     c.lineWidth = w * 0.02;
-    c.strokeRect(w * 0.07, w * 0.07, w * 0.86, h - w * 0.14);
+    printEdge(c, w, h, w * 0.07);
     printIcon(c, kind === "challenge" ? faVideo : faUserSecret, { x: w / 2, y: h / 2, size: w * 0.42, color: KINDS[kind].light });
   },
 });

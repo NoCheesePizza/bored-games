@@ -1,5 +1,5 @@
 import type { Draw, Face } from "@bored/table";
-import { printText } from "@bored/table";
+import { printEdge, printText } from "@bored/table";
 import type { Card, Color, Tile } from "./rules.js";
 import { paintScene } from "./scenes.js";
 
@@ -91,7 +91,7 @@ export const cardFace = ({ color, value }: Card): Face => ({
     c.fillRect(0, 0, w, h);
     c.strokeStyle = PARCHMENT;
     c.lineWidth = w * 0.05;
-    c.strokeRect(0, 0, w, h);
+    printEdge(c, w, h);
 
     // The corner is what still shows when other cards lie on top.
     const [tagWidth, tagHeight] = [w * 0.34, h * 0.355];
@@ -129,7 +129,7 @@ export const slotFace = (color: Color, use: "PLAY" | "DISCARD"): Face => ({
     c.strokeStyle = play ? PAINT[color] : "#6b5a48";
     c.lineWidth = w * 0.03;
     c.setLineDash([w * 0.08, w * 0.05]);
-    c.strokeRect(w * 0.07, w * 0.07, w * 0.86, h - w * 0.14);
+    printEdge(c, w, h, w * 0.07);
     c.setLineDash([]);
     symbol(c, color, w / 2, h * 0.4, w * (play ? 0.46 : 0.34), PAINT[color]);
     printText(c, use, { x: w / 2, y: h * 0.75, size: h * 0.15, maxWidth: w * 0.74, color: play ? PARCHMENT : "#b9ab98" });
@@ -168,7 +168,7 @@ export const tileFace = (tile: Tile): Face => ({
     c.fillRect(0, 0, w, h);
     c.strokeStyle = "rgba(0,0,0,.35)";
     c.lineWidth = w * 0.06;
-    c.strokeRect(0, 0, w, h);
+    printEdge(c, w, h);
     if (tile.kind === "points") {
       printText(c, `${tile.value}`, { x: w / 2, y: h / 2, size: h * 0.62, maxWidth: w * 0.8, color: "#14315c" });
     } else if (tile.kind === "arrow") {

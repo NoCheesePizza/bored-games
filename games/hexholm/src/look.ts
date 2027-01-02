@@ -1,5 +1,5 @@
 import { seededRandom } from "@bored/engine";
-import { printIcon, printParagraph, printText, type Face } from "@bored/table";
+import { printIcon, printParagraph, printEdge, printText, type Face } from "@bored/table";
 import {
   faAnchor, faCity, faCubes, faGem, faHatCowboy, faHouse, faLandmark, faPeopleGroup, faRoad, faSackDollar, faScroll, faShieldHalved, faTree, faTrowelBricks,
   faWheatAwn, faCloud, type IconDefinition,
@@ -183,7 +183,7 @@ const back = (key: string, base: string, line: string, icon: IconDefinition): Fa
     c.lineWidth = w * 0.025;
     c.stroke();
     printIcon(c, icon, { x: w / 2, y: h / 2, size: w * 0.28, color: line });
-    c.strokeRect(w * 0.055, w * 0.055, w * 0.89, h - w * 0.11);
+    printEdge(c, w, h, w * 0.055);
   },
 });
 export const GOODS_BACK = back("goods", "#2c5a66", "#e8cf94", faSackDollar);

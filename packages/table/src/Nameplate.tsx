@@ -1,4 +1,4 @@
-import { faBinoculars, faPlugCircleXmark, faRobot, faUser, type IconDefinition } from "@fortawesome/free-solid-svg-icons";
+import { faPlugCircleXmark, faRobot, faUser, type IconDefinition } from "@fortawesome/free-solid-svg-icons";
 import { useColor, type PlayerInfo } from "@bored/ui";
 import { useEffect, useMemo } from "react";
 import { ExtrudeGeometry, Shape, Vector2 } from "three";
@@ -14,7 +14,7 @@ export interface NameplateProps {
   stats?: { icon: IconDefinition; value: string | number }[];
   /** It is their turn. */
   active?: boolean;
-  /** Their part of the table. Tapping the name looks at it, which the binoculars on it show. */
+  /** Their part of the table. Tapping the name looks at it. */
   area?: Area;
   size?: [width: number, height: number];
   position: Vec3;
@@ -77,8 +77,16 @@ function Rack({ width, slope, color }: { width: number; slope: number; color: st
 export function Nameplate({ player, stats = [], active = false, area, size: [width, height] = [2.6, 0.5], position }: NameplateProps) {
   const table = useTable();
   const color = useColor(player.color);
-  const marks = [...(player.isMe ? [faUser] : []), ...(player.bot ? [faRobot] : []), ...(player.connected ? [] : [faPlugCircleXmark]), ...(area ? [faBinoculars] : [])];
+  const marks = [...(player.isMe ? [faUser] : []), ...(player.bot ? [faRobot] : []), ...(player.connected ? [] : [faPlugCircleXmark])];
   const { name } = player;
+  const plate = JSON.stringify([stats.map(({ icon, value }) => [icon.iconName, value]), area]);
+  useEffect(() => {
+    table.set({ plates: { ...table.getState().plates, [player.id]: { stats, area } } });
+    return () => {
+      const { [player.id]: _, ...others } = table.getState().plates;
+      table.set({ plates: others });
+    };
+  }, [table, player.id, plate]);
   const inside = width - 0.06;
   // As wide as what is on them, but the name keeps at least two fifths.
   const wanted = stats.map(({ value }) => height * (1.05 + `${value}`.length * 0.38));
@@ -87,7 +95,7 @@ export function Nameplate({ player, stats = [], active = false, area, size: [wid
   const nameWidth = inside - total * squeeze;
   const glow = player.connected ? 0.42 : 0.1;
   const nameFace: Face = {
-    key: ["nameplate", name, color, player.isMe, player.bot, player.connected, !!area].join(" "),
+    key: ["nameplate", name, color, player.isMe, player.bot, player.connected].join(" "),
     pixels: Math.round(nameWidth * 170),
     draw: (c, w, h) => {
       c.fillStyle = color;
