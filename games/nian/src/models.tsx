@@ -1,8 +1,10 @@
 import { Lamp, printIcon, printText, Slab, useFace, type Face, type Vec3 } from "@bored/table";
+import { usePrefs } from "@bored/ui";
 import type { IconDefinition } from "@fortawesome/free-solid-svg-icons";
 import { useFrame } from "@react-three/fiber";
 import { memo, useMemo, useRef, type ReactNode } from "react";
-import { CatmullRomCurve3, Color, CylinderGeometry, ExtrudeGeometry, Shape, TubeGeometry, Vector3, type Group } from "three";
+import { AdditiveBlending, CatmullRomCurve3, Color, CylinderGeometry, ExtrudeGeometry, Shape, TubeGeometry, Vector3, type Group, type MeshStandardMaterial } from "three";
+import type { LanternSpot } from "./layout.js";
 import { GOLD, RED } from "./look.js";
 import { numberOf, type Animal } from "./rules.js";
 
@@ -304,10 +306,64 @@ export function Rock({ position, seed }: { position: Vec3; seed: number }) {
   );
 }
 
-/** The light of lanterns that hang above the table. */
-export const Lamps = () => (
-  <>
-    <Lamp position={[-2, 5.4, 1.4]} color="#ffc080" intensity={24} distance={18} flicker={0.12} swing={0.25} shadow />
-    <Lamp position={[2, 5, 2]} color="#ffa468" intensity={14} distance={16} flicker={0.16} />
-  </>
-);
+const glow: Face = {
+  key: "nian glow",
+  pixels: 128,
+  draw: (c, w, h) => {
+    const light = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+    light.addColorStop(0, "rgba(255,255,255,.9)");
+    light.addColorStop(0.3, "rgba(255,255,255,.32)");
+    light.addColorStop(1, "rgba(255,255,255,0)");
+    c.fillStyle = light;
+    c.fillRect(0, 0, w, h);
+  },
+};
+const WARM = ["#ff5a36", "#ffa13d", "#ff7a3a", "#ffc766"];
+
+/** How many of the lanterns are real lights. The others only glow, as every light makes the whole table slower to draw. */
+const REAL_LIGHTS = 6;
+
+/** A plain paper lantern on the table, with a candle in it. */
+function TableLantern({ position: [x, y, z], size, color, real }: LanternSpot & { color: string; real: boolean }) {
+  const map = useFace(glow);
+  const paper = useRef<MeshStandardMaterial>(null);
+  const seed = useMemo(() => Math.random() * 9, []);
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime + seed;
+    if (paper.current) paper.current.emissiveIntensity = 1.05 + Math.sin(t * 5.3) * 0.07 + Math.sin(t * 2.1) * 0.1;
+  });
+  return (
+    <group position={[x, y, z]}>
+      <mesh position={[0, 0.024, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={size * 9}>
+        <planeGeometry />
+        <meshBasicMaterial map={map} color={color} transparent opacity={0.5} depthWrite={false} blending={AdditiveBlending} />
+      </mesh>
+      <group scale={size}>
+        <mesh position={[0, 0.95, 0]} scale={[1, 0.85, 1]} rotation={[0, seed, 0]}>
+          <sphereGeometry args={[1, 10, 7]} />
+          <meshStandardMaterial ref={paper} color={color} emissive={color} roughness={0.9} flatShading />
+        </mesh>
+        {[0.14, 1.76].map((height) => (
+          <mesh key={height} position={[0, height, 0]}>
+            <cylinderGeometry args={[0.5, 0.5, 0.2, 8]} />
+            <meshStandardMaterial color="#6b3f1a" emissive={GOLD} emissiveIntensity={0.25} flatShading />
+          </mesh>
+        ))}
+      </group>
+      {real && <Lamp position={[0, size * 2 + 0.95, 0]} color="#ffae62" intensity={size * 40} distance={6.5} flicker={0.2} />}
+    </group>
+  );
+}
+
+/** All the light there is: one large lantern above the table, and many small ones on it. */
+export function Lights({ spots }: { spots: LanternSpot[] }) {
+  const { simpleGraphics } = usePrefs();
+  return (
+    <>
+      <Lamp position={[-1.2, 5.4, 1.5]} color="#ffcf9a" intensity={29} distance={19} flicker={0.08} swing={0.3} shadow />
+      {spots.map((spot, i) => (
+        <TableLantern key={i} {...spot} color={WARM[(i + (i >> 1)) % WARM.length]!} real={i < (simpleGraphics ? 0 : REAL_LIGHTS)} />
+      ))}
+    </>
+  );
+}

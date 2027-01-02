@@ -7,7 +7,7 @@ import { faCheck, faPlay, faRightLeft, faRotateLeft, faStar } from "@fortawesome
 import { useEffect, useState } from "react";
 import { makeLayout, type Layout, type Realm } from "./layout.js";
 import { animalBack, animalFace, ELEMENTS, LAND, landBack, landDetail, landFace, nameOf, numberSlot, paperOf, slotFace, smallAnimalFace, startFace, tableFace, type Paper } from "./look.js";
-import { FIGURE, Figure, Lamps, Lantern, LanternString, Rock, Water } from "./models.js";
+import { FIGURE, Figure, Lantern, LanternString, Lights, Rock, Water } from "./models.js";
 import { ANIMALS, KINDS, neighboursOf, numberOf, rewardOf, ROUNDS, type Action, type Animal, type Config, type Land, type View } from "./rules.js";
 
 type Props = BoardProps<View, Action, Config>;
@@ -15,7 +15,7 @@ type Papers = Record<string, Paper>;
 type Looked = { land: Land } | { animal: Animal; owner: string };
 
 const NIGHT: Partial<TableLight> = {
-  above: "#a9b4f0", below: "#4a1a18", ambient: 0.75, sun: { color: "#b9c6ff", intensity: 0.65, from: [-6, 13, 6] }, background: "#0d0610", cards: 0.6, print: 0.25, corners: 0.45,
+  above: "#9db6e6", below: "#16302c", ambient: 0.6, sun: { color: "#a9c0ff", intensity: 0.5, from: [-6, 13, 6] }, background: "#04080b", cards: 0.55, print: 0.16, corners: 0.5,
 };
 
 /** Everybody around the table, starting with whoever sits in front: this player, or the first one for people watching. */
@@ -57,7 +57,7 @@ export default function Board(props: Props) {
       tilt={(wide) => (wide ? 0.42 : 0.3)}
       light={NIGHT}
       finish={looks.cards as CardFinish}
-      color="#2b0d10"
+      color="#0c201e"
       surface={tableFace}
       tray={<Instructions {...props} chosen={chosen} />}
       closeUp={looking && closeUpOf(props, papers, looking, () => setLooking(null))}
@@ -189,7 +189,7 @@ function Everything(props: Props & { papers: Papers; choose: (land: Land) => voi
   return (
     <>
       <Water {...layout.river} />
-      <Lamps />
+      <Lights spots={layout.lights} />
       <Race {...props} layout={layout} />
       <LanternString from={layout.lantern(0)} length={layout.lantern(view.lanterns.length - 1)[2] - layout.lantern(0)[2]} size={layout.lanternSize} />
       {view.lanterns.map((id, place) => (
@@ -296,7 +296,7 @@ function Side({ view, me, player, realm, paper, look, choose, result }: SideProp
   const shown = seat.pick && view.phase.name !== "over";
   return (
     <>
-      <Slab size={realm.size} thickness={0.018} radius={0.14} color={mine ? "#5c1d1c" : "#3d1417"} position={[realm.middle[0], 0, realm.middle[2]]} />
+      <Slab size={realm.size} thickness={0.018} radius={0.14} color={mine ? "#1f3f3c" : "#142c2c"} position={[realm.middle[0], 0, realm.middle[2]]} />
       <Nameplate
         player={player}
         active={!result && view.actor === id}
@@ -306,14 +306,14 @@ function Side({ view, me, player, realm, paper, look, choose, result }: SideProp
         position={realm.plate.position}
       />
       {KINDS.map((kind) => (
-        <Slab key={kind} size={[CARD_WIDTH * realm.landScale, CARD_HEIGHT * realm.landScale]} radius={0.08} thickness={0.004} color="#1b0a0e" position={at(realm.land(kind, 0, 1), 0.02)} face={slotFace(kind)} />
+        <Slab key={kind} size={[CARD_WIDTH * realm.landScale, CARD_HEIGHT * realm.landScale]} radius={0.08} thickness={0.004} color="#0b1a1c" position={at(realm.land(kind, 0, 1), 0.02)} face={slotFace(kind)} />
       ))}
       {KINDS.flatMap((kind) =>
         seat.lands.filter((land) => land.kind === kind).map((land, i, all) => (
           <CardThing key={land.id} id={land.id} face={landFace(land)} position={realm.land(kind, i, all.length)} scale={realm.landScale} seconds={0.8} from="deck" onTap={() => choose(land)} />
         )),
       )}
-      <Slab size={[CARD_WIDTH * realm.playScale, CARD_HEIGHT * realm.playScale]} radius={0.1} thickness={0.004} color="#1b0a0e" position={at(realm.play, 0.02)} face={startFace(paper.light, paper.icon)} />
+      <Slab size={[CARD_WIDTH * realm.playScale, CARD_HEIGHT * realm.playScale]} radius={0.1} thickness={0.004} color="#0b1a1c" position={at(realm.play, 0.02)} face={startFace(paper.light, paper.icon)} />
       {shown ? (
         <CardThing
           key={cardId(id, seat.pick!)}
@@ -333,7 +333,7 @@ function Side({ view, me, player, realm, paper, look, choose, result }: SideProp
         return seat.used.includes(animal) ? (
           <CardThing key={animal} id={cardId(id, animal)} face={smallAnimalFace(animal, paper)} back={back} position={place} scale={realm.usedScale} from={realm.play} onTap={() => look({ animal, owner: id })} />
         ) : (
-          <Slab key={animal} size={[CARD_WIDTH * realm.usedScale, CARD_HEIGHT * realm.usedScale]} radius={0.04} thickness={0.004} color="#1b0a0e" position={at(place, 0.02)} face={numberSlot(numberOf(animal))} />
+          <Slab key={animal} size={[CARD_WIDTH * realm.usedScale, CARD_HEIGHT * realm.usedScale]} radius={0.04} thickness={0.004} color="#0b1a1c" position={at(place, 0.02)} face={numberSlot(numberOf(animal))} />
         );
       })}
       {me === null && seat.hand && (

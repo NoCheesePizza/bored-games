@@ -1,4 +1,4 @@
-import { printIcon, printParagraph, printEdge, printText, type Face } from "@bored/table";
+import { printIcon, printParagraph, printEdge, printText, type Area, type Face } from "@bored/table";
 import { faCoins, faDroplet, faFire, faLeaf, faMound, type IconDefinition } from "@fortawesome/free-solid-svg-icons";
 import { Color, SRGBColorSpace } from "three";
 import { paintAnimal, paintLand } from "./papercut.js";
@@ -181,7 +181,7 @@ export const slotFace = (kind: Kind): Face => ({
   key: `nian slot ${kind}`,
   draw: (c, w, h) => {
     paintLand(c, kind, w, h, LAND[kind].sky);
-    c.fillStyle = "rgba(24,10,14,.72)";
+    c.fillStyle = "rgba(6,22,24,.72)";
     c.fillRect(0, 0, w, h);
     c.strokeStyle = LAND[kind].paint;
     c.lineWidth = w * 0.03;
@@ -195,12 +195,12 @@ export const numberSlot = (number: number): Face => ({
   key: `nian number ${number}`,
   pixels: 96,
   draw: (c, w, h) => {
-    c.fillStyle = "#2b1418";
+    c.fillStyle = "#0e2223";
     c.fillRect(0, 0, w, h);
-    c.strokeStyle = "#8a5a52";
+    c.strokeStyle = "#4d7a72";
     c.lineWidth = w * 0.05;
     printEdge(c, w, h, w * 0.05);
-    printText(c, `${number}`, { x: w / 2, y: h / 2, size: h * 0.42, maxWidth: w * 0.8, color: "#d9b0a0" });
+    printText(c, `${number}`, { x: w / 2, y: h / 2, size: h * 0.42, maxWidth: w * 0.8, color: "#b4d2c6" });
   },
 });
 
@@ -252,7 +252,7 @@ export const landBack = (lanterns: readonly { color: string; icon: IconDefinitio
 export const startFace = (color: string, icon: IconDefinition): Face => ({
   key: `nian start ${color} ${icon.iconName}`,
   draw: (c, w, h) => {
-    c.fillStyle = "#2b1418";
+    c.fillStyle = "#0e2223";
     c.fillRect(0, 0, w, h);
     c.strokeStyle = color;
     c.lineWidth = w * 0.045;
@@ -262,31 +262,42 @@ export const startFace = (color: string, icon: IconDefinition): Face => ({
   },
 });
 
-/** A large sheet of red New Year paper, with golden clouds and a golden edge. */
-export const tableFace = (wide: boolean): Face => ({
-  key: `nian table ${wide}`,
-  pixels: 1024,
+/** Hills at night, in layers of paper like the river. They are dark and calm, so that the cards stand out. */
+export const tableFace = (wide: boolean, { left, right, far, near }: Area): Face => ({
+  key: `nian hills ${[wide, left, right, far, near].join()}`,
+  pixels: 1536,
   draw: (c, w, h) => {
-    c.fillStyle = "#4a1517";
+    const unit = w / (right - left);
+    const sky = ["#2b6672", "#2f7274", "#307568", "#2e6d5b", "#2a624e", "#265643"];
+    c.fillStyle = sky[0]!;
     c.fillRect(0, 0, w, h);
-    c.strokeStyle = "rgba(224,177,74,.17)";
-    const size = Math.min(w, h) * 0.075;
-    c.lineWidth = size * 0.09;
-    for (let row = 0; row * size * 0.5 < h + size; ++row) {
-      for (let x = row % 2 ? size : 0; x < w + size; x += size * 2) {
-        for (const r of [1, 0.7, 0.4]) {
-          c.beginPath();
-          c.arc(x, row * size * 0.5, size * r, Math.PI, 0);
-          c.stroke();
-        }
-      }
-    }
-    for (const [inset, width] of [[0.25, 0.07], [0.42, 0.025]] as const) {
-      c.strokeStyle = GOLD;
-      c.lineWidth = size * width * 2;
-      c.beginPath();
-      c.roundRect(size * inset, size * inset, w - size * inset * 2, h - size * inset * 2, size * 0.5);
+    const step = 1.15 * unit;
+    for (let i = 0; i * step < h + step; ++i) {
+      const top = (x: number) => i * step + (Math.sin(x / (1.9 * unit) + i * 2.4) * 0.4 + Math.sin(x / (0.83 * unit) + i * 4.1) * 0.13) * unit;
+      const hill = () => {
+        c.beginPath();
+        c.moveTo(-unit, h + unit);
+        for (let x = -unit; x <= w + unit; x += unit / 12) c.lineTo(x, top(x));
+        c.lineTo(w + unit, h + unit);
+        c.closePath();
+      };
+      hill();
+      c.save();
+      c.shadowColor = "rgba(0,10,12,.85)";
+      c.shadowBlur = unit * 0.42;
+      c.shadowOffsetY = -unit * 0.08;
+      c.fillStyle = sky[Math.min(sky.length - 1, Math.floor((i * step * sky.length) / h))]!;
+      c.fill();
+      c.restore();
+      // The cut edge of the paper.
+      c.strokeStyle = "rgba(214,240,214,.55)";
+      c.lineWidth = unit * 0.03;
       c.stroke();
     }
+    c.strokeStyle = GOLD;
+    c.lineWidth = unit * 0.045;
+    c.beginPath();
+    c.roundRect(unit * 0.12, unit * 0.12, w - unit * 0.24, h - unit * 0.24, unit * 0.3);
+    c.stroke();
   },
 });

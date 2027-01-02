@@ -51,6 +51,27 @@ function makeRealm(x: number, top: number, scale: number, open: boolean) {
 }
 export type Realm = ReturnType<typeof makeRealm>;
 
+/** Lanterns in free places, always the same ones. They never stand on something, or right in front of it. */
+function scatter({ left, right, far, near }: Area, taken: Area[], count: number, large: number): LanternSpot[] {
+  const spots: LanternSpot[] = [];
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 900 && spots.length < count; ++i) {
+    const size = large * (0.8 + random() * 0.5);
+    // Left and right in turn, so that they do not all end up on one side.
+    const x = (spots.length % 2 ? 1 : -1) * random() * Math.max(-left, right);
+    const z = far + random() * (near - far);
+    const covers = x < left || x > right || taken.some((t) => x > t.left - size && x < t.right + size && z > t.far - size && z < t.near + size * 2.4);
+    if (!covers && spots.every(({ position: [a, , b] }) => Math.hypot(a - x, b - z) > large * 6)) spots.push({ position: [x, 0, z], size });
+  }
+  return spots;
+}
+export interface LanternSpot {
+  position: Vec3;
+  /** Half as wide as it is. */
+  size: number;
+}
+
 /**
  * Where everything goes. The river is behind the two rows of lands, and this player's side in front. The others are
  * around the table in the order they sit: behind the river on a tall screen, and on both sides of it on a wide one.
@@ -90,9 +111,21 @@ export function makeLayout(wide: boolean, players: number, watching = false) {
   const spread = WIDTH / players;
   const lanternPitch = Math.min(0.5, (CARD_HEIGHT - 0.04) / players);
   const lanternTop = nearRow + 0.08 - ((players - 1) / 2) * lanternPitch;
+  // On a tall screen, the button that resets the view covers the far right corner.
+  const home = around([{ ...table, far: table.far - otherDeep * rows - (wide ? 0.3 : HIGH + 0.4) }, ...realms.map(({ area }) => area)], 0.12);
+  const beside = front.plate.size[0] / 2 + 0.62;
   return {
     wide,
     rows,
+    /** Plain ones that light up the table. The first two stand beside this player's name, where there is always room. */
+    lights: [
+      ...[-1, 1].map((side): LanternSpot => ({ position: [side * beside, 0.02, front.plate.position[2] + 0.06], size: 0.24 })),
+      ...scatter({ left: home.left - 0.25, right: home.right + 0.25, far: home.far, near: home.near + 0.1 }, [
+        ...realms.map(({ area }) => area),
+        { left: -WIDTH / 2 - 0.2, right: WIDTH / 2 + 0.2, far: -HIGH, near: RIVER },
+        { left: column(0) - CARD_WIDTH / 2, right: column(players) + CARD_WIDTH / 2, far: RIVER, near: front.area.far },
+      ], wide ? 12 : 10, wide ? 0.27 : 0.2),
+    ],
     river: { position: [0, 0, RIVER / 2] as Vec3, size: [WIDTH + 0.2, RIVER - 0.1] as [number, number] },
     /** The lanterns hang from top to bottom in the free place below the deck, first to last. */
     lantern: (place: number): Vec3 => [column(players), 0.2, lanternTop + place * lanternPitch],
@@ -109,8 +142,7 @@ export function makeLayout(wide: boolean, players: number, watching = false) {
     deckLabel: [column(players), 0.03, farRow - CARD_HEIGHT / 2 - 0.29] as Vec3,
     slot: [CARD_WIDTH, CARD_HEIGHT] as [number, number],
     realms,
-    // On a tall screen, the button that resets the view covers the far right corner.
-    home: around([{ ...table, far: table.far - otherDeep * rows - (wide ? 0.3 : HIGH + 0.4) }, ...realms.map(({ area }) => area)], 0.12),
+    home,
   };
 }
 export type Layout = ReturnType<typeof makeLayout>;
