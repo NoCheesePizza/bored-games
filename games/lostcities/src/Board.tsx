@@ -6,7 +6,7 @@ import { faBan, faHatCowboy, faPersonHiking, faPlay, faStar, faTrash } from "@fo
 import { Button, Tray, useColor, useSoundWhen, type BoardProps, type PlayerInfo } from "@bored/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { makeLayout, type Layout } from "./layout.js";
-import { BRASS, cardFace, coinFace, INK, PAINT, PARCHMENT, slotFace, stoneFace, tileFace } from "./look.js";
+import { BRASS, cardFace, coinFace, PAINT, PARCHMENT, slotFace, stoneFace, tileFace } from "./look.js";
 import { mapFace, planksFace } from "./map.js";
 import { City, EXPLORER, ExplorerBody, Flag, LANTERN, Lantern, RopeBridge } from "./models.js";
 import {
@@ -188,7 +188,7 @@ function Everything(props: Props & { others: PlayerInfo[]; look: (card: Card) =>
           key={p.id}
           player={p}
           active={false}
-          stats={[{ icon: faStar, value: `${props.result ? view.seats[p.id]!.score.total : view.seats[p.id]!.score.standing}`.replace("-", "\u2212") }]}
+          stats={[pointsOf(view, p.id, !!props.result)]}
           {...(others.includes(p) && { area: layout.area(others.indexOf(p), others.length) })}
           size={layout.points.size}
           position={layout.points.at(i)}
@@ -212,8 +212,6 @@ function Everything(props: Props & { others: PlayerInfo[]; look: (card: Card) =>
         note="An explorer crosses the bridge by stepping onto the 30. Everyone's crossings count. The last one ends the game at once, without picking up what lies there."
         width={2.9}
         height={0.36}
-        color={INK}
-        tag={PARCHMENT}
         position={layout.crossingsLabel}
       />
       {me && (
@@ -222,8 +220,6 @@ function Everything(props: Props & { others: PlayerInfo[]; look: (card: Card) =>
           note="The statues you have found. At the end, none costs you 20 points and one costs 15. Two are worth 10, three 15, four 30, and five or more 50."
           width={2.5}
           height={0.36}
-          color={INK}
-        tag={PARCHMENT}
         position={layout.artifactsLabel}
         />
       )}
@@ -232,8 +228,6 @@ function Everything(props: Props & { others: PlayerInfo[]; look: (card: Card) =>
         note="Draw a card from here, or from a discard pile, to finish your turn. The game ends when the deck runs out."
         width={1.6}
         height={0.36}
-        color={INK}
-        tag={PARCHMENT}
         position={layout.deckLabel}
       />
       <Pile
@@ -325,7 +319,7 @@ function Scenery({ layout, playing, found, lastCrossing }: { layout: Layout; pla
           </group>
         );
       })}
-      <Label text="Discard piles" note="Shared by everyone. Put a card here if you do not want to play one. Anyone can draw the top card of a pile." width={2.7} height={0.36} color={INK} tag={PARCHMENT} position={layout.discardLabel} />
+      <Label text="Discard piles" note="Shared by everyone. Put a card here if you do not want to play one. Anyone can draw the top card of a pile." width={2.7} height={0.36} position={layout.discardLabel} />
       {Array.from({ length: lastCrossing }, (_, i) => (
         <Disc key={i} radius={lastCrossing > 5 ? 0.12 : 0.17} height={0.05} color="#8b8f88" position={layout.peg(i, lastCrossing)} />
       ))}
@@ -487,6 +481,12 @@ const columnPlace = ([x, , z]: Vec3, color: Color, index: number, count: number)
   z - 0.6 + index * Math.min(0.3, 1 / Math.max(1, count - 1)),
 ];
 
+/** Their score so far, which can be below zero until the end. */
+const pointsOf = (view: View, id: string, over = false) => {
+  const { total, standing } = view.seats[id]!.score;
+  return { icon: faStar, value: `${over ? total : standing}`.replace("-", "\u2212") };
+};
+
 /** Another player's side of the table: their cards, explorers waiting to set off, and treasure. */
 function OtherPlayer({ player, view, centre, look, layout }: { player: PlayerInfo; view: View; centre: Vec3; look: (card: Card) => void; layout: Layout }) {
   const [x, , z] = centre;
@@ -497,7 +497,7 @@ function OtherPlayer({ player, view, centre, look, layout }: { player: PlayerInf
   return (
     <>
       <Slab {...layout.side(centre)} thickness={0.02} radius={0.3} color="#3a2418" />
-      <Nameplate player={player} size={[2.4, 0.5]} position={[x - 1.7, 0.04, z - 1.8]} />
+      <Nameplate player={player} stats={[pointsOf(view, player.id)]} size={[2.4, 0.5]} position={[x - 1.7, 0.04, z - 1.8]} />
       <OtherHand
         {...(seat.hand ? { scale: 0.72, spacing: Math.min(0.9, 5 / Math.max(1, seat.cards - 1)), position: [x - 2.5, 0.03, z - 2.95] as Vec3 } : { position: [x + 0.2, 0.03, z - 1.75] as Vec3 })}
         player={player.id} count={seat.cards} cards={seat.hand?.map((card) => ({ id: card.id, face: cardFace(card), data: card })) ?? null} onTap={(card) => look(card.data as Card)}

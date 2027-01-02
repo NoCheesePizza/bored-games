@@ -11,9 +11,7 @@ export const WOOD: Record<Kind, string> = { leaf: "#6f9d55", sun: "#dda63c", wat
 const CARVED: Record<Kind, string> = { leaf: "#2c4a20", sun: "#74480a", water: "#153f66", camp: "#42240f" };
 export const ICONS: Record<Step | "camp", IconDefinition> = { leaf: faLeaf, sun: faSun, water: faDroplet, wild: faStar, camp: faCampground };
 const PALE = "#ecd9b4";
-export const INK = "#2f1f12";
-/** The wood of every sign with words. */
-export const PLAQUE = "#e2c48d";
+const INK = "#2f1f12";
 const FONT = "Georgia, 'Times New Roman', serif";
 
 /** Fine wavy lines, always the same for the same piece of wood. */

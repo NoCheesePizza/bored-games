@@ -1,7 +1,7 @@
 export * from "./pose.js";
 export { around, cluster, type Area } from "./layout.js";
 export { faceImage, picture, printIcon, printParagraph, printText, useFace, type Draw, type Face } from "./face.js";
-export { CARD_HEIGHT, CARD_THICKNESS, CARD_WIDTH, Badge, CardBody, Disc, Label, Pawn, plainBack, Block, Sheet, Slab, useCardWidth } from "./parts.js";
+export { CARD_HEIGHT, CARD_THICKNESS, CARD_WIDTH, CardBody, Disc, Label, Pawn, plainBack, Block, Sheet, Slab, useCardWidth } from "./parts.js";
 export { CardThing, DRAW_SECONDS, drawWait, Hand, OtherHand, Pile, type HandCard, type HandProps, type OtherHandProps, type PileProps } from "./Cards.js";
 export type { CloseUpProps } from "./CloseUp.js";
 export { Chip, CHIP, type ChipProps } from "./Chip.js";

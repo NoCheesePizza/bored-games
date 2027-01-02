@@ -1,6 +1,6 @@
 import { ACE, cardName, HAND_RANKS, handName, JACK, LOWEST_VALUE, readCard, valueLetter, valueName } from "@bored/engine";
 import {
-  Badge, CardThing, Chip, CHIP, Disc, drawWait, DropZone, Hand, Highlight, Label, Nameplate, Lamp, Mark, OtherHand, Piece, Pile, playingFace, Sheet, Slab, Table, useWide,
+  CardThing, Chip, CHIP, Disc, drawWait, DropZone, Hand, Highlight, Label, Nameplate, Lamp, Mark, OtherHand, Piece, Pile, playingFace, Sheet, Slab, Table, useWide,
   CARD_HEIGHT, CARD_WIDTH, type CardFinish, type CloseUpProps, type Item, type LitArea, type TableLight, type Vec3,
 } from "@bored/table";
 import { Button, Dialog, mention, Names, playSound, Tray, useColor, useSoundWhen, type BoardProps, type PlayerInfo } from "@bored/ui";
@@ -8,7 +8,7 @@ import { faArrowRight, faCheck, faEye, faHand, faListOl, faShuffle, faTrash, faU
 import { useEffect, useState } from "react";
 import { USABLE } from "./cards.js";
 import { inSeat, makeLayout, SEAT, type Layout } from "./layout.js";
-import { BACK, CHIPS, DARK_CHIP, deskFace, INK, jobBack, jobCard, jobFace, PAPER, planFace, type Kind } from "./look.js";
+import { BACK, CHIPS, DARK_CHIP, deskFace, jobBack, jobCard, jobFace, planFace, type Kind } from "./look.js";
 import { Alarm, Vault } from "./models.js";
 import { CHIP_COLORS, GOLD_TO_WIN, LAST_ROUND, type Action, type Config, type Scan, type View } from "./rules.js";
 import { list, outcomeText, placeText, sorted, winningCards } from "./words.js";
@@ -368,7 +368,7 @@ function Verdict({ view, id, position }: { view: View; id: string; position: Vec
   if (!view.outcome) return null;
   const wrong = view.outcome.wrong.includes(id);
   if (!wrong && !view.outcome.success) return null;
-  return <Badge icon={wrong ? faXmark : faCheck} color={wrong ? "#e0705f" : "#86cf97"} size={0.42} position={position} />;
+  return <Mark icon={wrong ? faXmark : faCheck} color={wrong ? "#ff6a5a" : "#8ff0a8"} size={0.42} position={position} />;
 }
 
 function Everything(props: Props & Ask) {
@@ -426,8 +426,6 @@ function Everything(props: Props & Ask) {
         note="Every heist that goes well opens the vault a little further. Three gold bars and you win."
         width={2}
         height={0.34}
-        color={INK}
-        tag={PAPER}
         position={plus(layout.vault, [0, 0.02, 1.52])}
       />
       {Array.from({ length: view.alarmLimit }, (_, i) => (
@@ -438,8 +436,6 @@ function Everything(props: Props & Ask) {
         note={`Every heist that goes wrong sets off an alarm. After ${view.alarmLimit}, you lose.`}
         width={1.7}
         height={0.3}
-        color={INK}
-        tag={PAPER}
         position={plus(layout.alarm(0, 1), [0, 0.02, view.alarmLimit === 3 ? 1.52 : 1.16])}
       />
 
@@ -464,8 +460,6 @@ function Everything(props: Props & Ask) {
           note={kind === "challenge" ? (id === view.permanent ? "This challenge stays for the whole game. Tap the card to read it." : "Makes this heist harder. Tap the card to read it.") : "Helps with this heist. Tap the card to read it."}
           width={1.5}
           height={0.3}
-          color={INK}
-          tag={PAPER}
           position={plus(layout.job(i), [0, 0, (CARD_HEIGHT * layout.jobScale) / 2 + 0.22])}
         />
       ))}
@@ -507,7 +501,7 @@ function Everything(props: Props & Ask) {
             onDrop={(item) => take(item.data as number)}
           />
           {placeText(view, me, (id) => player(id).name) && (
-            <Label text={placeText(view, me, (id) => player(id).name)} width={4.4} height={0.34} color={INK} tag={PAPER} position={layout.facts} />
+            <Label text={placeText(view, me, (id) => player(id).name)} width={4.4} height={0.34} position={layout.facts} />
           )}
         </>
       )}
@@ -598,7 +592,7 @@ function Seat({ view, me, id, info, player, place, children }: Props & { id: str
     <>
       <Slab size={[SEAT.width, SEAT.depth]} thickness={0.02} radius={0.25} color={FELT} position={place} />
       <Nameplate player={info} size={[2.5, 0.44]} position={at(inSeat.name)} />
-      {done && <Badge icon={faCheck} color="#86cf97" size={0.36} position={at(inSeat.ready)} />}
+      {done && <Mark icon={faCheck} color="#8ff0a8" size={0.34} position={at(inSeat.ready)} />}
       <Verdict view={view} id={id} position={at(inSeat.ready)} />
       {told && <CardThing {...faceUp(told)} back={BACK} scale={inSeat.cardScale} position={at(plus(first, [0, 0.05, 0]))} from={at([0, 1, 0])} toy />}
       <OtherHand
@@ -614,7 +608,7 @@ function Seat({ view, me, id, info, player, place, children }: Props & { id: str
       {CHIPS.map((chip, i) => (
         <Slot key={chip} color={chip} position={at(inSeat.chip(i + 1))} crossed={view.skipped[i]!} />
       ))}
-      {words && <Label text={words} width={SEAT.width - 0.3} height={0.36} color={INK} tag={PAPER} position={at(inSeat.words)} />}
+      {words && <Label text={words} width={SEAT.width - 0.3} height={0.36} position={at(inSeat.words)} />}
       {children}
     </>
   );

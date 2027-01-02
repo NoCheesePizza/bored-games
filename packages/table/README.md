@@ -49,8 +49,7 @@ is in [AGENTS.md](../../AGENTS.md). `games/lostcities` is a complete example.
 | `Disc` | A coin, counter or stepping stone. Set `solid` if pieces stand on it. |
 | `Chip` | A poker chip with a number and small stars on top. Goes inside a `Piece`, with `CHIP` for its size. |
 | `Nameplate` | A wooden rack with a tile for a player's name, in their colour, with whether it is you, a bot or offline. The rack is brass on their turn. Give it `stats` for numbers that the table does not show already, such as points, each on a tile of bone, and their `area` if it lies outside the first view: tapping the rack, which then has binoculars on it, looks there. |
-| `Label` | Words lying on the table. Give every named place a `note` that says what it is for: a small question mark after the words opens it under the mouse, or with a tap (`NoteSpot`, `NotePopup`). Write counts as `Map: 5` or `Log: 0/8`. Always give it a `tag`, the colour of the plaque they are on: words printed on nothing do not look like part of the table. |
-| `Badge` | A round token with an icon, for something that is true or false, such as who is ready. |
+| `Label` | Words lying on the table. Give every named place a `note` that says what it is for: a small question mark after the words opens it under the mouse, or with a tap (`NoteSpot`, `NotePopup`). Write counts as `Map: 5` or `Log: 0/8`. |
 | `usePicked` | The card or piece the player has tapped, to describe it and offer buttons in the `tray`. |
 | `useWide` | Whether the space is wider than tall, to choose a layout. |
 | `Watching` | `Table` uses it. Shows people who are only watching what each player points at, looks at up close and drags, with their name on it. |

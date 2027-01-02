@@ -75,7 +75,7 @@ or `games/destinationdash` for a single-player one on the table with picture car
 3. **Write `src/ui.tsx`** with a `Board`. Add `settings` (yes or no choices,
    drop-down lists and toggles the room draws for you), `howToPlay` and `Summary` if they apply.
    Show the players and their points on the board itself (`Nameplate` or `PlayerList`), without repeating what is already there.
-   Whatever lies on a 3D table looks like a real thing with some thickness, such as a tile, a plaque or a token.
+   On a 3D table, names and points are real things (`Nameplate`), while words and hints are plain print (`Label`, `Mark`).
 4. **Register it** in `apps/server/src/games.ts` and `apps/web/src/games.ts`, and add the package to
    the `dependencies` of both apps. Then run `npm install`.
 5. **Write `src/walkthrough.ts`** so that people can learn it by playing. See "Teaching a game" below.
