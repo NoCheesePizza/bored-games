@@ -3,12 +3,14 @@ import { ANIMALS, KINDS, type Kind } from "./rules.js";
 
 /** How wide everything in the middle is. */
 const WIDTH = 8.4;
-const PITCH = 1.38;
+const PITCH = 1.42;
 /** From one row of lands to the next, with its sign. */
-const ROW = 2.16;
+const ROW = 2.3;
 const RIVER = 2.05;
 const PLATE = 0.58;
-const GAP = 0.25;
+const GAP = 0.52;
+/** Room behind the lands, where their label is. */
+const BEHIND = 0.62;
 /** Room behind the river for the heads of the animals. */
 const HIGH = 0.22;
 
@@ -69,7 +71,7 @@ function scatter({ left, right, far, near }: Area, taken: Area[], count: number,
   const spots: Spot[] = [];
   let seed = 7 + others.length;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 1500 && spots.length < count; ++i) {
+  for (let i = 0; i < 6000 && spots.length < count; ++i) {
     const size = large * (0.8 + random() * 0.5);
     // Left and right in turn, so that they do not all end up on one side.
     const x = (spots.length % 2 ? 1 : -1) * random() * Math.max(-left, right);
@@ -96,7 +98,7 @@ export function makeLayout(wide: boolean, players: number, watching = false) {
   const otherDeep = makeRealm(0, 0, small, watching).size[1] + GAP;
   const rows = wide ? 0 : Math.ceil(others / 2);
   const river = { far: 0, near: RIVER };
-  const farRow = RIVER + 0.38 + CARD_HEIGHT / 2;
+  const farRow = RIVER + BEHIND + CARD_HEIGHT / 2;
   const nearRow = farRow + ROW;
   const front = makeRealm(0, nearRow + CARD_HEIGHT / 2 + GAP, 1, watching, true);
 
@@ -110,7 +112,7 @@ export function makeLayout(wide: boolean, players: number, watching = false) {
       const count = left ? onLeft : others - onLeft;
       const deep = front.area.near;
       const top = count === 1 ? (deep - otherDeep) / 2 : deep - otherDeep - back * Math.max(otherDeep, deep - otherDeep);
-      return makeRealm((left ? -1 : 1) * ((WIDTH / 2) * (1 + small) + 0.45), top, small, watching);
+      return makeRealm((left ? -1 : 1) * ((WIDTH / 2) * (1 + small) + 0.85), top, small, watching);
     }
     const left = index < others / 2;
     const back = left ? index : others - 1 - index;
@@ -128,8 +130,9 @@ export function makeLayout(wide: boolean, players: number, watching = false) {
   const home = around([{ ...table, far: table.far - otherDeep * rows - (wide ? 0.3 : HIGH + 0.4) }, ...realms.map(({ area }) => area)], 0.12);
   const stone = (place: number): Vec3 => [(place - (players - 1) / 2) * Math.min(1.9, spread), 0.22, 1.38];
   const field = around([home], 0.7);
+  const margin = wide ? 0.4 : 0.14;
   /** Where the lands lie. */
-  const meadow: Area = { left: column(0) - CARD_WIDTH / 2 - 0.05, right: column(players) + CARD_WIDTH / 2 + 0.05, far: RIVER - 0.04, near: front.area.far };
+  const meadow: Area = { left: column(0) - CARD_WIDTH / 2 - margin, right: column(players) + CARD_WIDTH / 2 + margin, far: RIVER, near: front.area.far - 0.46 };
   // It comes out of the hills and goes back into them. On a tall screen the other players are there, so it goes straight on.
   const course: [x: number, z: number][] = wide
     ? [[-5, field.far - 1], [-4, 0.55], [-3, 1], [3, 1], [4, 0.55], [5, field.far - 1]]
@@ -137,22 +140,22 @@ export function makeLayout(wide: boolean, players: number, watching = false) {
   const half = 0.98;
   const stones = Array.from({ length: players }, (_, i) => stone(i));
   const beside = front.plate.size[0] / 2 + 0.62;
-  const taken: Area[] = [...realms.map(({ area }) => area), meadow, { left: -WIDTH / 2 - 0.2, right: WIDTH / 2 + 0.2, far: -HIGH, near: RIVER }];
-  const space = { left: home.left - 0.3, right: home.right + 0.3, far: home.far - 0.2, near: home.near + 0.3 };
+  /** The edge of a rock or the meadow is a bit outside of what lies on it. */
+  const taken: Area[] = [...[...realms.map(({ area }) => area), meadow].map((area) => around([area], 0.33)), { left: -WIDTH / 2 - 0.2, right: WIDTH / 2 + 0.2, far: -HIGH, near: RIVER }];
+  const space = around([field], -0.24);
   const lights: Spot[] = [
+    // These stand on the rock itself.
     ...[-1, 1].map((side): Spot => ({ position: [side * beside, 0, front.plate.position[2] + 0.06], size: 0.24 })),
-    ...scatter(space, taken, wide ? 12 : 10, wide ? 0.27 : 0.2),
+    ...scatter(space, taken, wide ? 12 : 10, wide ? 0.27 : 0.17),
   ];
   const dry = (x: number, z: number) => !wide || Math.abs(x) > 5.4 || z > RIVER || z < -0.4;
-  const hills = scatter(space, taken, wide ? 8 : 6, wide ? 0.48 : 0.26, lights, dry);
-  const trees = scatter(space, taken, wide ? 30 : 18, wide ? 0.3 : 0.21, [...lights, ...hills], dry);
+  const trees = scatter(space, taken, wide ? 26 : 16, wide ? 0.3 : 0.18, lights, dry);
   return {
     wide,
     rows,
     /** Plain lanterns that light up the table. The first two stand beside this player's name, where there is always room. */
     lights,
     trees,
-    hills,
     field,
     meadow,
     stones,
@@ -168,8 +171,7 @@ export function makeLayout(wide: boolean, players: number, watching = false) {
     nearLabel: [-0.7, 0.03, nearRow - CARD_HEIGHT / 2 - 0.19] as Vec3,
     farLabel: [-0.7, 0.03, farRow - CARD_HEIGHT / 2 - 0.19] as Vec3,
     deck: [column(players), 0.01, farRow] as Vec3,
-    /** Above the table, as the deck is thick and would hide it. */
-    deckLabel: [column(players), 0.3, farRow - CARD_HEIGHT / 2 - 0.34] as Vec3,
+    deckLabel: [column(players), 0.03, farRow - CARD_HEIGHT / 2 - 0.3] as Vec3,
     slot: [CARD_WIDTH, CARD_HEIGHT] as [number, number],
     realms,
     home,

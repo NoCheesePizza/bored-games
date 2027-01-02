@@ -5,7 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import { memo, useMemo, useRef, type ReactNode } from "react";
 import { AdditiveBlending, CatmullRomCurve3, Color, TubeGeometry, Vector3, type Group, type MeshStandardMaterial } from "three";
 import type { Spot } from "./layout.js";
-import { standingOn, type Terrain } from "./terrain.js";
+import { isEven, standingOn, type Terrain } from "./terrain.js";
 import { GOLD, RED } from "./look.js";
 import { numberOf, type Animal } from "./rules.js";
 
@@ -297,7 +297,7 @@ export const Lights = memo(({ spots, terrain }: { spots: Spot[]; terrain: Terrai
   return (
     <>
       <Lamp position={[-1.2, 5.4, 1.5]} color="#ffcf9a" intensity={29} distance={19} flicker={0.08} swing={0.3} shadow />
-      {spots.map(({ position: [x, , z], size }, i) => (
+      {spots.filter((spot) => isEven(terrain, spot)).map(({ position: [x, , z], size }, i) => (
         <Piece key={i} id={`lamp-${i}`} kind="toy" position={[x, standingOn(terrain, x, z), z]} solid={{ radius: size, height: size * 1.85 }}>
           <TableLantern size={size} color={WARM[(i + (i >> 1)) % WARM.length]!} real={i < (simpleGraphics ? 0 : REAL_LIGHTS)} />
         </Piece>

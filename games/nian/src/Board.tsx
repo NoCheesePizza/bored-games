@@ -196,7 +196,7 @@ function Everything(props: Props & { papers: Papers; choose: (land: Land) => voi
     <>
       <Landscape terrain={terrain} field={layout.field} id={place} />
       <River layout={layout} terrain={terrain} id={place} />
-      <Forest trees={layout.trees} hills={layout.hills} terrain={terrain} id={place} />
+      <Forest trees={layout.trees} terrain={terrain} id={place} />
       <Lights spots={layout.lights} terrain={terrain} id={place} />
       <Race {...props} layout={layout} />
       <LanternString from={layout.lantern(0)} length={layout.lantern(view.lanterns.length - 1)[2] - layout.lantern(0)[2]} size={layout.lanternSize} />
@@ -217,13 +217,13 @@ function Everything(props: Props & { papers: Papers; choose: (land: Land) => voi
         note="Everyone takes one of these in turn. The lowest animal goes first, and the lanterns settle ties from top to bottom."
       />
       <Label
-        text={`Deck: ${view.deck}`} width={1.36} height={0.3} position={layout.deckLabel} background="#1d4438"
+        text={`Deck: ${view.deck}`} width={1.36} height={0.3} position={layout.deckLabel}
         note="Its back shows the order of the lanterns. The Horse swaps with the top card, and the Dog with the bottom one."
       />
       {view.near.map((land, i) => landCard(land, layout.near(i), taking))}
       {view.far.map((land, i) => landCard(land, layout.far(i), false))}
       {/* Lower than it is, or it would hide what is behind it. */}
-      <Pile count={Math.ceil(view.deck / 6)} position={layout.deck} topId="deck" back={back} />
+      <Pile count={Math.ceil(view.deck / 9)} position={layout.deck} topId="deck" back={back} />
 
       {seats.map((id, i) => (
         <Side key={id} {...props} player={player(id)} realm={layout.realms[i]!} paper={papers[id]!} look={look} choose={choose} />

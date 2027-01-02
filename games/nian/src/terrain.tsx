@@ -2,12 +2,19 @@ import { GROUND, PaperLayers, Piece, useDrag, useTable, type Area, type Vec3 } f
 import { RigidBody } from "@react-three/rapier";
 import { useFrame } from "@react-three/fiber";
 import { memo, useMemo, useRef } from "react";
-import { BufferGeometry, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, Shape, Vector3, type Mesh } from "three";
+import { BufferGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Vector3, type Mesh } from "three";
 import type { Layout, Spot } from "./layout.js";
 
 /** The valley is below the cards, so that hills and waves have room to stand up. */
 export const VALLEY = -0.72;
 const WATER = -0.55;
+/** The flat land, a little below the cards. */
+const GRASS = -0.26;
+/** How much higher every layer of a hill is. */
+const LAYER = 0.14;
+/** There are few hills, and only where there is room for a broad and gentle one. */
+const MOST_HILLS = 6;
+const HILL = { narrowest: 0.95, widest: 2.1, steep: 0.26 };
 
 const smooth = (from: number, to: number, v: number) => {
   const t = Math.min(1, Math.max(0, (v - from) / (to - from)));
@@ -38,22 +45,48 @@ export function makeTerrain({ realms, meadow, river, field }: Layout) {
     const r = 0.7;
     return outside({ left: field.left + r, right: field.right - r, far: field.far + r, near: field.near - r }, x, z) < r - 0.02;
   };
-  const rock = (x: number, z: number) => (onTable(x, z) ? 0.15 - Math.max(0, toRock(x, z)) * 1.7 + (toRock(x, z) > 0 ? wobble(x, z) * 0.09 : 0) : -9);
-  const grass = (x: number, z: number) => (onTable(x, z) ? 0.1 - Math.max(0, outside(meadow, x, z)) * 1.5 + (outside(meadow, x, z) > 0 ? wobble(z, x) * 0.05 : 0) : -9);
+  const toMeadow = (x: number, z: number) => outside(meadow, x, z);
+  // Two steps down to the grass around it, and just one for the meadow.
+  const rock = (x: number, z: number) => (onTable(x, z) ? 0.12 - Math.max(0, toRock(x, z)) * 0.8 + (toRock(x, z) > 0 ? wobble(x, z) * 0.03 : 0) : -9);
+  const grass = (x: number, z: number) => (onTable(x, z) ? 0.1 - Math.max(0, toMeadow(x, z)) * 0.7 + (toMeadow(x, z) > 0 ? wobble(z, x) * 0.025 : 0) : -9);
+  /** How far it is to anything that a hill should stay away from. */
+  const room = (x: number, z: number) =>
+    Math.min(toRock(x, z), toMeadow(x, z), toRiver(x, z) - 0.3, -outside(field, x, z));
+  const hills: { x: number; z: number; radius: number; top: number }[] = [];
+  while (hills.length < MOST_HILLS) {
+    // Always the largest free place that is left.
+    let best = { x: 0, z: 0, radius: 0 };
+    for (let x = field.left; x <= field.right; x += 0.2) {
+      for (let z = field.far; z <= field.near; z += 0.2) {
+        const radius = Math.min(HILL.widest, room(x, z), ...hills.map((hill) => Math.hypot(x - hill.x, z - hill.z) - hill.radius));
+        if (radius > best.radius + 0.01) best = { x, z, radius };
+      }
+    }
+    if (best.radius < HILL.narrowest) break;
+    // No layer that would only be a tiny peak.
+    const rise = best.radius * HILL.steep;
+    const layers = [3, 2, 1].find((n) => (n * LAYER - 0.02) / rise < 0.68) ?? 1;
+    hills.push({ ...best, top: (layers + 1) * LAYER - 0.04 });
+  }
   const land = (x: number, z: number) => {
     if (!onTable(x, z)) return -9;
-    const hills = 0.12 + 0.34 * (1 + Math.sin(x * 1.15 + z * 0.7) * 0.55 + Math.sin(z * 1.9 - x * 0.45 + 2) * 0.45);
-    // Lower around everything flat, so that it stands out and nothing hides it.
-    const free = smooth(0.1, 0.95, Math.min(toRock(x, z), outside(meadow, x, z)));
-    return Math.min(-0.24 + (hills + 0.24) * free, -0.5 + toRiver(x, z) * 1.5);
+    const hill = Math.max(0, ...hills.map((h) => {
+      const [dx, dz] = [x - h.x, z - h.z];
+      const angle = Math.atan2(dz, dx);
+      const edge = h.radius * (0.92 + Math.sin(angle * 2 + h.x) * 0.06 + Math.sin(angle * 3 + h.z) * 0.03);
+      return Math.min(h.top, (1 - Math.hypot(dx, dz) / edge) * h.radius * HILL.steep);
+    }));
+    // The banks are gentle too, except where the meadow or a rock stands beside the water.
+    const bank = Math.max(-0.5 + toRiver(x, z) * 0.7, -0.2 - Math.max(0, Math.min(toRock(x, z), toMeadow(x, z)) - 0.12) * 1.4);
+    return Math.min(GRASS + 0.02 + hill, bank);
   };
   return { rock, grass, land, toRiver };
 }
 export type Terrain = ReturnType<typeof makeTerrain>;
 
-const LAND = ["#1c4640", "#215248", "#265f4c", "#2c6b4e", "#347850", "#408653", "#4a8f55", "#549858", "#5fa15c", "#6cab62", "#7ab569"].map((color, i) => ({ y: -0.56 + i * 0.125, color }));
-const MEADOW = [{ y: -0.42, color: "#235447" }, { y: -0.28, color: "#28604b" }, { y: -0.14, color: "#2d6a4d" }, { y: -0.006, color: "#2b5f49" }];
-const ROCK = [{ y: -0.45, color: "#4b5a60" }, { y: -0.3, color: "#5a696d" }, { y: -0.15, color: "#69777a" }, { y: -0.005, color: "#31444b" }];
+const LAND = [{ y: -0.5, color: "#245a48" }, { y: GRASS, color: "#2f7049" }, { y: GRASS + LAYER, color: "#3a7f4e" }, { y: GRASS + LAYER * 2, color: "#478d53" }, { y: GRASS + LAYER * 3, color: "#559a59" }];
+const MEADOW = [{ y: -0.006, color: "#2b5f49" }];
+const ROCK = [{ y: -0.14, color: "#5f6d71" }, { y: -0.005, color: "#31444b" }];
 
 /** Hills, a meadow and rocks, all cut out of paper. */
 export const Landscape = memo(({ terrain, field, id }: { terrain: Terrain; field: Area; id: string }) => (
@@ -201,37 +234,10 @@ const Tree = memo(({ size, kind }: { size: number; kind: number }) => (
   </group>
 ));
 
-/** From the back to the front: how high, how far to the side, and how far forward each sheet stands. */
-const FOLDS = [[1.5, 0.12, -0.42, "#4f9a68"], [1.15, -0.3, 0, "#74b86f"], [0.72, 0.28, 0.42, "#a5d47c"]] as const;
-const sheetOf = (height: number, aside: number) => {
-  const shape = new Shape();
-  shape.moveTo(aside - 0.85, 0);
-  shape.bezierCurveTo(aside - 0.55, height * 0.25, aside - 0.4, height, aside, height);
-  shape.bezierCurveTo(aside + 0.4, height, aside + 0.5, height * 0.2, aside + 0.85, 0);
-  return new ExtrudeGeometry(shape, { depth: 0.09, bevelEnabled: false, curveSegments: 10 });
-};
-const FOLDED = FOLDS.map(([height, aside]) => sheetOf(height, aside));
-/** Hills as in a pop-up book: three sheets of paper that stand one behind the other. */
-const Hill = memo(({ size }: { size: number }) => (
-  <group scale={size}>
-    {FOLDS.map(([, , z, color], i) => (
-      <mesh key={i} geometry={FOLDED[i]!} position={[0, 0, z]} rotation={[-0.5, 0, 0]} castShadow receiveShadow>
-        <meshStandardMaterial attach="material-0" color={color} emissive={color} emissiveIntensity={0.12} roughness={0.95} />
-        <meshStandardMaterial attach="material-1" color="#dcebcd" roughness={0.95} />
-      </mesh>
-    ))}
-  </group>
-));
-
-/** The trees along the river and on the hills, and pop-up hills. They can be picked up and thrown like any piece. */
-export const Forest = memo(({ trees, hills, terrain }: { trees: Spot[]; hills: Spot[]; terrain: Terrain; id: string }) => (
+/** The trees along the river and on the grass. They can be picked up and thrown like any piece. */
+export const Forest = memo(({ trees, terrain }: { trees: Spot[]; terrain: Terrain; id: string }) => (
   <>
-    {hills.map(({ position: [x, , z], size }, i) => (
-      <Piece key={`${x} ${z}`} id={`hill-${i}`} kind="toy" position={[x, Math.max(...[-0.5, 0, 0.5].map((dx) => standingOn(terrain, x + dx * size, z))), z]} solid={{ size: [size * 1.9, size * 1.4, size * 1.05] }}>
-        <Hill size={size} />
-      </Piece>
-    ))}
-    {trees.map(({ position: [x, , z], size }, i) => (
+    {trees.filter((tree) => isEven(terrain, tree)).map(({ position: [x, , z], size }, i) => (
       <Piece key={`${x} ${z}`} id={`tree-${i}`} kind="toy" position={[x, standingOn(terrain, x, z), z]} solid={{ radius: size * 0.5, height: size * 2.1 }}>
         <Tree size={size} kind={i % 7} />
       </Piece>
@@ -242,3 +248,7 @@ export const Forest = memo(({ trees, hills, terrain }: { trees: Spot[]; hills: S
 const top = (layers: readonly { y: number }[], height: number) => layers.reduce((y, layer) => (layer.y <= height ? layer.y : y), VALLEY);
 /** How high the paper is there. */
 export const standingOn = ({ land, grass, rock }: Terrain, x: number, z: number): number => Math.max(top(LAND, land(x, z)), top(MEADOW, grass(x, z)), top(ROCK, rock(x, z)));
+
+/** Whether something can stand there without hanging over the edge of a layer. */
+export const isEven = (terrain: Terrain, { position: [x, , z], size }: Spot): boolean =>
+  Array.from({ length: 8 }, (_, i) => (i * Math.PI) / 4).every((angle) => standingOn(terrain, x + Math.cos(angle) * size * 0.75, z + Math.sin(angle) * size * 0.75) === standingOn(terrain, x, z));
